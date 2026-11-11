@@ -160,6 +160,7 @@ CREATE TABLE IF NOT EXISTS user_prefs (
   guild_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
   dm INTEGER NOT NULL DEFAULT 1,
+  tz TEXT,
   PRIMARY KEY (guild_id, user_id)
 );
 `);
@@ -176,6 +177,7 @@ addMissingColumns('raids', {
   mention_role_id: 'TEXT', want_thread: 'INTEGER NOT NULL DEFAULT 0', reminded: "TEXT NOT NULL DEFAULT ''",
 });
 addMissingColumns('signups', { note: 'TEXT', group_no: 'INTEGER' });
+addMissingColumns('user_prefs', { tz: 'TEXT' });
 addMissingColumns('guild_settings', {
   log_channel_id: 'TEXT', calendar_channel_id: 'TEXT', calendar_message_id: 'TEXT', reminders: 'TEXT',
   dm_reminders: 'INTEGER NOT NULL DEFAULT 1', discord_events: 'INTEGER NOT NULL DEFAULT 1', dkp_per_raid: 'INTEGER NOT NULL DEFAULT 0',
@@ -376,6 +378,9 @@ const settings = {
 
 const prefs = {
   wantsDm: (g, u) => (db.prepare('SELECT dm FROM user_prefs WHERE guild_id=? AND user_id=?').get(g, u)?.dm ?? 1) === 1,
+  tz: (g, u) => db.prepare('SELECT tz FROM user_prefs WHERE guild_id=? AND user_id=?').get(g, u)?.tz || null,
+  setTz: (g, u, tz) => db.prepare(`INSERT INTO user_prefs (guild_id,user_id,tz) VALUES (?,?,?)
+                                   ON CONFLICT(guild_id,user_id) DO UPDATE SET tz=excluded.tz`).run(g, u, tz),
   setDm: (g, u, on) => db.prepare(`INSERT INTO user_prefs (guild_id,user_id,dm) VALUES (?,?,?)
                                    ON CONFLICT(guild_id,user_id) DO UPDATE SET dm=excluded.dm`).run(g, u, on ? 1 : 0),
 };

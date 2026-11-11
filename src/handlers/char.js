@@ -2,7 +2,8 @@
 const { EmbedBuilder } = require('discord.js');
 const config = require('../config');
 const { chars, raids, signups, prefs } = require('../db');
-const { say, syncDiscordRoles, refreshRaid } = require('../services');
+const { say, syncDiscordRoles, refreshRaid, zoneFor } = require('../services');
+const { isZone } = require('../time');
 const view = require('../view');
 
 const tidyName = (raw) => {
@@ -106,13 +107,20 @@ async function meCommand(i) {
     prefs.setDm(i.guildId, i.user.id, on);
     return say(i, on ? '📬 I\'ll DM you raid reminders.' : '🔕 No more DMs from me. (Channel pings still happen.)');
   }
+  if (sub === 'timezone') {
+    const zone = i.options.getString('zone').trim();
+    if (!isZone(zone)) return say(i, `I don't know the timezone "${zone}". Start typing your city and pick one from the list, e.g. **America/Chicago** or **Europe/London**.`);
+    prefs.setTz(i.guildId, i.user.id, zone === config.timezone ? null : zone);
+    const nowTs = Math.floor(Date.now() / 1000);
+    return say(i, `🌍 Got it — times you type (like "thursday 8pm") are now read as **${zone}**. Your clock should say <t:${nowTs}:t> right now; if it doesn't, pick a different zone.\n-# Raid posts already show everyone their own local time automatically.`);
+  }
   const lines = raids.upcoming(i.guildId).map((r) => {
     const s = signups.get(r.id, i.user.id);
     const c = s?.char_id ? chars.get(s.char_id) : null;
     const state = s ? `**${s.status === 'confirmed' ? 'signed' : s.status}**${c ? ` as ${c.name}` : ''}` : '*no answer yet*';
     return `<t:${r.start_ts}:F> — [${r.title}](${view.raidLink(r) || 'https://discord.com'}) · ${state}`;
   });
-  return say(i, lines.length ? lines.join('\n') : 'Nothing scheduled.');
+  return say(i, `${lines.length ? lines.join('\n') : 'Nothing scheduled.'}\n-# Times you type are read as ${zoneFor(i)} · change with /me timezone`);
 }
 
 module.exports = { charCommand, rosterCommand, meCommand, resolveRole, tidyName };

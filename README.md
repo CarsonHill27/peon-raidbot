@@ -6,6 +6,8 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Raid posts.** An officer posts a raid with a time like "thursday 8pm". The bot puts up a live signup card: the time shown in each person's own timezone, a countdown, and the roster split into Tanks / Healers / Melee / Ranged with a class count at the bottom.
 
+**Timezones.** Every date on a raid post, the calendar, polls and reminders uses Discord's own timestamps, so each person sees it in their local time with no setup. Discord doesn't tell bots what timezone someone is in, so when a person *types* a time ("thursday 8pm") it's read as Eastern by default — anyone elsewhere runs `/me timezone` once and their typed times are read in their own zone from then on.
+
 **One-press signup.** Buttons for Sign Up, Late, Tentative, Bench and Absent, plus Character (bring an alt), Note (tell the leader something), Soft Reserve, and Remove me. Someone brand new just presses Sign Up — the bot asks for their class, spec and character name right there, once, and remembers it.
 
 **Role caps, bench and auto-promote.** Each raid has slots per role. If tanks are full, the next tank lands on the bench automatically. When a spot opens, the first person in line is moved up and pinged. People who chose Bench on purpose are left alone.
@@ -54,6 +56,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /sr list | Anyone | Soft reserves on a raid |
 | /loot history · /dkp show · /dkp standings | Anyone | Loot and points |
 | /attendance show · standings | Anyone | Attendance |
+| /me timezone | Anyone | Set the timezone used for times you type |
 | /me dms | Anyone | Turn your DM reminders on or off |
 | /raid create · edit · reschedule | Officers | Post and change raids |
 | /raid lock · unlock · cancel · finish | Officers, raid leader | Control a raid |

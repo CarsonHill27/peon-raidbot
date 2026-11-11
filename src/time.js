@@ -35,6 +35,8 @@ function resetWeek(ts, zone = config.timezone, reset = config.reset) {
   return { start: Math.floor(start.toSeconds()), end: Math.floor(start.plus({ weeks: 1 }).toSeconds()) };
 }
 
-const fmt = (ts, zone = config.timezone) => DateTime.fromSeconds(ts, { zone }).toFormat('ccc LLL d, h:mm a');
+// Plain-text time for places Discord can't localise by itself (menus, thread names). Always says which zone it is.
+const fmt = (ts, zone = config.timezone) => DateTime.fromSeconds(ts, { zone }).toFormat('ccc LLL d, h:mm a ZZZZ');
+const isZone = (zone) => typeof zone === 'string' && DateTime.local().setZone(zone).isValid;
 
-module.exports = { parseWhen, resetWeek, fmt };
+module.exports = { parseWhen, resetWeek, fmt, isZone };

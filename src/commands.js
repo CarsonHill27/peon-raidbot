@@ -32,7 +32,7 @@ const char = new SlashCommandBuilder().setName('char').setDescription('Manage yo
 const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid signups and rosters')
   .addSubcommand((s) => s.setName('create').setDescription('Post a raid signup')
     .addStringOption((o) => o.setName('raid').setDescription('Raid').setRequired(true).addChoices(...raidChoices))
-    .addStringOption((o) => o.setName('when').setDescription('e.g. "thursday 8pm" or "12/9 7:30pm" (server time)').setRequired(true))
+    .addStringOption((o) => o.setName('when').setDescription('e.g. "thursday 8pm" or "12/9 7:30pm" — your timezone (/me timezone)').setRequired(true))
     .addStringOption((o) => o.setName('title').setDescription('Custom title').setMaxLength(80))
     .addStringOption((o) => o.setName('notes').setDescription('Notes (requirements, consumables, loot rules…)').setMaxLength(500))
     .addIntegerOption((o) => o.setName('repeat').setDescription('Re-post automatically after it ends').addChoices(...repeatChoices))
@@ -143,6 +143,8 @@ const rosterCmd = new SlashCommandBuilder().setName('roster').setDescription('Gu
 
 const me = new SlashCommandBuilder().setName('me').setDescription('Your raids and reminder settings')
   .addSubcommand((s) => s.setName('raids').setDescription('What you\'re signed up for'))
+  .addSubcommand((s) => s.setName('timezone').setDescription('Set the timezone used when YOU type a raid time')
+    .addStringOption((o) => o.setName('zone').setDescription('Start typing your city or region, e.g. "chicago" or "london"').setRequired(true).setAutocomplete(true)))
   .addSubcommand((s) => s.setName('dms').setDescription('Turn the bot\'s DM reminders on or off for you')
     .addBooleanOption((o) => o.setName('on').setDescription('Send me DMs').setRequired(true)));
 

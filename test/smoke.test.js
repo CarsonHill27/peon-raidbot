@@ -67,6 +67,23 @@ const now = () => Math.floor(Date.now() / 1000);
   i = await run('autocomplete', 'lead', { command: 'char', sub: 'main', focused: 'name', opts: { name: '' } });
   assert.strictEqual(i.out[0].list.length, 2);
 
+  // ---- personal timezone: a Pacific officer typing "8pm" means 8pm Pacific ----
+  w.user('west', { admin: true });
+  i = await run('autocomplete', 'west', { command: 'me', sub: 'timezone', focused: 'zone', opts: { zone: 'los ang' } });
+  assert.deepStrictEqual(i.out[0].list.map((x) => x.value), ['America/Los_Angeles']);
+  assert.ok((await cmd('west', 'me', 'timezone', { zone: 'Narnia/Lamppost' })).text().includes("don't know"));
+  await cmd('west', 'me', 'timezone', { zone: 'America/Los_Angeles' });
+  await cmd('west', 'raid', 'create', { raid: 'custom', when: 'in 6 days at 8pm', title: 'West coast test' }, { admin: true });
+  await officer('raid', 'create', { raid: 'custom', when: 'in 6 days at 8pm', title: 'East coast test' });
+  const tzTest = (t) => raids.upcoming('G1').find((r) => r.title === t);
+  assert.strictEqual(tzTest('West coast test').start_ts - tzTest('East coast test').start_ts, 3 * 3600);
+  i = await run('autocomplete', 'west', { command: 'raid', sub: 'lock', focused: 'raid', opts: { raid: 'west' } });
+  assert.ok(/8:00 PM P[SD]T/.test(i.out[0].list[0].name), i.out[0].list[0].name);
+  i = await run('autocomplete', 'lead', { command: 'raid', sub: 'lock', focused: 'raid', opts: { raid: 'west' } });
+  assert.ok(/11:00 PM E[SD]T/.test(i.out[0].list[0].name));
+  await officer('raid', 'cancel', { raid: tzTest('West coast test').id });
+  await officer('raid', 'cancel', { raid: tzTest('East coast test').id });
+
   // ---- raid create ----
   i = await cmd('pleb', 'raid', 'create', { raid: 'barrow', when: 'tomorrow 8pm' });
   assert.ok(i.text().includes('Only officers'));
@@ -75,7 +92,7 @@ const now = () => Math.floor(Date.now() / 1000);
   i = await officer('raid', 'create', {
     raid: 'barrow', when: 'tomorrow 8pm', notes: 'Bring pots', repeat: 7, mention: 'R_RAIDER', deadline: 2, soft_reserves: 2, thread: true, hours: 2.5,
   });
-  let raid = raids.upcoming('G1')[0];
+  let raid = raids.upcoming('G1').find((r) => r.kind === 'barrow');
   assert.ok(raid.message_id && raid.thread_id && raid.event_id, 'post, thread and Discord event exist');
   assert.strictEqual(raid.duration_min, 150);
   assert.strictEqual(card(raid).content, '<@&R_RAIDER> — new signup is up!');
@@ -327,7 +344,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(i.out[0].embeds[0].title.includes('mains'));
   await cmd('d1', 'roster', null, { class: 'Druid', alts: true });
   i = await cmd('d1', 'help');
-  assert.strictEqual(i.out[0].embeds[0].fields.length, 7);
+  assert.strictEqual(i.out[0].embeds[0].fields.length, 8);
   await cmd('lead', 'char', 'remove', { name: 'Peonlord' });
   assert.strictEqual(chars.main('G1', 'lead').name, 'Bearbro');
 

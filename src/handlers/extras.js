@@ -5,7 +5,7 @@ const { chars, raids, signups, reserves, loot, dkp, attendance, away, polls, now
 const roster = require('../roster');
 const view = require('../view');
 const { parseWhen } = require('../time');
-const { EPHEMERAL, say, isOfficer, refreshRaid, log } = require('../services');
+const { EPHEMERAL, say, isOfficer, zoneFor, refreshRaid, log } = require('../services');
 
 const ATTENDED = ['present', 'late', 'bench'];
 const STATUS_ICON = { present: '✅', late: '⏰', bench: '🪑', absent: '🚫', noshow: '❌', excused: '➖' };
@@ -176,8 +176,8 @@ async function awayCommand(i) {
     return say(i, n ? 'Your away dates are cleared. Raids you were auto-marked Absent on stay that way — press Sign Up on any you can make.' : 'You had no away dates.');
   }
 
-  const from = parseWhen(i.options.getString('from'), { needTime: false });
-  const to = parseWhen(i.options.getString('to'), { needTime: false, endOfDay: true });
+  const from = parseWhen(i.options.getString('from'), { needTime: false, zone: zoneFor(i) });
+  const to = parseWhen(i.options.getString('to'), { needTime: false, endOfDay: true, zone: zoneFor(i) });
   if (from.error || to.error) return say(i, from.error || to.error);
   if (to.ts < from.ts) return say(i, 'The **to** date is before the **from** date.');
   if (to.ts < now()) return say(i, 'Those dates are already over.');
@@ -207,7 +207,7 @@ async function scheduleCommand(i) {
     if (parts.length < 2 || parts.length > 10) return say(i, 'Give me between 2 and 10 times, separated by commas — like `tue 8pm, wed 8pm, thu 9pm`.');
     const times = [];
     for (const p of parts) {
-      const w = parseWhen(p);
+      const w = parseWhen(p, { zone: zoneFor(i) });
       if (w.error) return say(i, `Option "${p}": ${w.error}`);
       times.push(w.ts);
     }
@@ -259,6 +259,7 @@ async function helpCommand(i) {
       { name: '🎁 Loot', value: '**Soft Reserve** button on raid posts · `/sr list`\n`/loot history` · `/dkp show` · `/dkp standings`' },
       { name: '📊 Attendance', value: '`/attendance show` · `/attendance standings`' },
       { name: '🔔 Reminders', value: 'I ping the roster before each raid and DM you once. `/me dms` turns the DMs off.' },
+      { name: '🌍 Timezones', value: `Times on raid posts show in **your** local time automatically. When you *type* a time ("thursday 8pm"), I read it as ${config.timezone} unless you set your own with \`/me timezone\`.` },
       { name: '🛡️ Officers', value: '`/raid create` (repeat, deadline, soft reserves, role ping, thread) · `/raid edit` · `/raid reschedule`\n`/raid lock` · `/raid unlock` · `/raid cancel` · `/raid finish`\n`/raid add` · `/raid remove` · `/raid group` · `/raid ping` · `/raid export`\n`/loot add` · `/loot remove` · `/dkp award` · `/attendance mark` · `/sr clear`\n`/schedule poll` — find a time that works · `/schedule close`' },
       { name: '⚙️ Admins', value: '`/setup show` · `/setup officer` · `/setup roles` · `/setup calendar` · `/setup log` · `/setup reminders` · `/setup events` · `/setup dkp`' },
     );

@@ -20,7 +20,7 @@ async function setupCommand(i) {
       `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
       `Discord Events tab: ${s.discord_events ? 'on' : 'off'}`,
       `Automatic DKP: ${s.dkp_per_raid ? `${s.dkp_per_raid} per raid attended` : 'off'}`,
-      `Raid times are read as: ${config.timezone}`,
+      `Typed raid times are read as: ${config.timezone} (each person can override with /me timezone). Raid posts always show in the viewer's own local time.`,
     ].join('\n'));
   }
 

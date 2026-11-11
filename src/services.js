@@ -7,6 +7,8 @@ const view = require('./view');
 
 const EPHEMERAL = { flags: MessageFlags.Ephemeral };
 const say = (i, content) => (i.deferred || i.replied ? i.followUp({ content, ...EPHEMERAL }) : i.reply({ content, ...EPHEMERAL }));
+// The timezone a person's typed times are read in: their own if they set one, otherwise the guild default.
+const zoneFor = (i) => prefs.tz(i.guildId, i.user.id) || config.timezone;
 const isLive = (raid) => raid && (raid.status === 'open' || raid.status === 'locked');
 
 // Officer = Manage Server / Manage Events, the configured officer role, or the leader of the raid in question.
@@ -223,6 +225,6 @@ function chunk(parts, sep = ' ', max = 1800) {
 }
 
 module.exports = {
-  EPHEMERAL, say, isLive, isOfficer, log, updateCalendar, touchCalendar, refreshRaid, announcePromotions,
+  EPHEMERAL, say, isLive, zoneFor, isOfficer, log, updateCalendar, touchCalendar, refreshRaid, announcePromotions,
   syncEvent, createRaid, finishRaid, syncDiscordRoles, dm, chunk,
 };

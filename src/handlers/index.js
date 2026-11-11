@@ -2,7 +2,13 @@
 const config = require('../config');
 const { chars, raids, polls } = require('../db');
 const { fmt } = require('../time');
-const { EPHEMERAL } = require('../services');
+const { EPHEMERAL, zoneFor } = require('../services');
+
+// Common zones first, then every zone the machine knows.
+const ZONES = [...new Set(['America/New_York', 'America/Chicago', 'America/Denver', 'America/Phoenix', 'America/Los_Angeles', 'America/Anchorage',
+  'Pacific/Honolulu', 'America/Toronto', 'America/Vancouver', 'America/Sao_Paulo', 'Europe/London', 'Europe/Paris', 'Europe/Berlin',
+  'Europe/Stockholm', 'Europe/Helsinki', 'Europe/Moscow', 'Asia/Dubai', 'Asia/Kolkata', 'Asia/Singapore', 'Asia/Tokyo', 'Asia/Seoul',
+  'Australia/Perth', 'Australia/Sydney', 'Pacific/Auckland', ...Intl.supportedValuesOf('timeZone')])];
 const { charCommand, rosterCommand, meCommand } = require('./char');
 const { raidCommand, lfgCommand } = require('./raid');
 const { setupCommand } = require('./setup');
@@ -35,6 +41,9 @@ async function autocomplete(i) {
     options = chars.list(i.guildId, i.options.get('user')?.value || i.user.id).map(charLabel);
   } else if (focused.name === 'dungeon') {
     options = config.dungeons.map((d) => ({ name: d, value: d }));
+  } else if (focused.name === 'zone') {
+    const words = q.replace(/[\s/]+/g, '_');
+    return i.respond(ZONES.filter((z) => z.toLowerCase().includes(words)).slice(0, 25).map((z) => ({ name: z.replace(/_/g, ' '), value: z })));
   } else if (focused.name === 'poll') {
     options = polls.open(i.guildId).map((p) => ({ name: `#${p.id} ${p.title}`.slice(0, 100), value: p.id }));
   } else if (focused.name === 'raid') {
@@ -44,7 +53,7 @@ async function autocomplete(i) {
     const past = ['loot', 'dkp', 'attendance', 'sr'].includes(i.commandName) || sub === 'export' || sub === 'groups';
     const list = past ? raids.recent(i.guildId) : raids.upcoming(i.guildId);
     const flag = { done: ' ✅', locked: ' 🔒', open: '' };
-    options = list.map((r) => ({ name: `#${r.id} ${r.title} — ${fmt(r.start_ts)}${flag[r.status] ?? ''}`.slice(0, 100), value: r.id }));
+    options = list.map((r) => ({ name: `#${r.id} ${r.title} — ${fmt(r.start_ts, zoneFor(i))}${flag[r.status] ?? ''}`.slice(0, 100), value: r.id }));
   }
   return i.respond(options.filter((o) => o.name.toLowerCase().includes(q)).slice(0, 25));
 }

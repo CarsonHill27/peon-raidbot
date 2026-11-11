@@ -6,7 +6,7 @@ const roster = require('../roster');
 const view = require('../view');
 const { parseWhen } = require('../time');
 const {
-  EPHEMERAL, say, isLive, isOfficer, refreshRaid, announcePromotions, syncEvent, createRaid, finishRaid, log, chunk, touchCalendar,
+  EPHEMERAL, say, isLive, zoneFor, isOfficer, refreshRaid, announcePromotions, syncEvent, createRaid, finishRaid, log, chunk, touchCalendar,
 } = require('../services');
 
 const pingList = (list) => list.map((s) => `<@${s.user_id}>`);
@@ -28,7 +28,7 @@ async function create(i) {
   const preset = config.raids[kind];
   const size = preset ? preset.size : i.options.getInteger('size') || 10;
   const comp = preset ? preset.comp : config.customComps[size];
-  const when = parseWhen(i.options.getString('when'));
+  const when = parseWhen(i.options.getString('when'), { zone: zoneFor(i) });
   if (when.error) return say(i, when.error);
   const title = i.options.getString('title') || (preset ? preset.name : 'Guild event');
   const channel = i.options.getChannel('channel') || i.channel;
@@ -51,7 +51,7 @@ async function create(i) {
     return i.editReply(`Couldn't post in ${channel} — I need View Channel, Send Messages and Embed Links there. (${e.message})`);
   }
   await log(i.client, i.guildId, `🆕 <@${i.user.id}> posted #${raid.id} **${raid.title}** for <t:${raid.start_ts}:F>`);
-  return i.editReply(`Posted **${raid.title}** #${raid.id} in ${channel} for <t:${raid.start_ts}:F>. ${view.raidLink(raid)}`);
+  return i.editReply(`Posted **${raid.title}** #${raid.id} in ${channel} for <t:${raid.start_ts}:F>. ${view.raidLink(raid)}\n-# I read "${i.options.getString('when')}" as ${zoneFor(i)} time. Wrong zone? \`/me timezone\`, then \`/raid reschedule\`.`);
 }
 
 async function edit(i, raid) {
@@ -162,7 +162,7 @@ async function raidCommand(i) {
   }
 
   if (sub === 'reschedule') {
-    const when = parseWhen(i.options.getString('when'));
+    const when = parseWhen(i.options.getString('when'), { zone: zoneFor(i) });
     if (when.error) return say(i, when.error);
     raids.update(raid.id, { start_ts: when.ts, reminded: '', deadline_done: 0 });
     await refreshRaid(i.client, raid.id);
@@ -218,7 +218,7 @@ async function raidCommand(i) {
 }
 
 async function lfgCommand(i) {
-  const when = parseWhen(i.options.getString('when'));
+  const when = parseWhen(i.options.getString('when'), { zone: zoneFor(i) });
   if (when.error) return say(i, when.error);
   const d = config.dungeon;
   await i.deferReply(EPHEMERAL);
