@@ -63,7 +63,7 @@ async function setupCommand(i) {
   if (sub === 'events') {
     const on = i.options.getBoolean('on');
     settings.set(g, { discord_events: on ? 1 : 0 });
-    return say(i, on ? '🗓️ New raids will also show in the server\'s Events tab (I need the Manage Events / Create Events permission).' : 'Raids won\'t be added to the Events tab anymore.');
+    return say(i, on ? '🗓️ New raids and dungeon runs will also show in the server\'s Events tab (I need the Manage Events / Create Events permission).' : 'Raids won\'t be added to the Events tab anymore.');
   }
 
   if (sub === 'dkp') {

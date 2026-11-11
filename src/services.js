@@ -4,6 +4,7 @@ const config = require('./config');
 const { chars, raids, signups, settings, attendance, dkp, away, prefs } = require('./db');
 const roster = require('./roster');
 const view = require('./view');
+const questData = require('./quests');
 
 const EPHEMERAL = { flags: MessageFlags.Ephemeral };
 const say = (i, content) => (i.deferred || i.replied ? i.followUp({ content, ...EPHEMERAL }) : i.reply({ content, ...EPHEMERAL }));
@@ -87,9 +88,17 @@ async function announcePromotions(client, raid, userIds) {
   }
 }
 
-// Mirrors a raid into the server's Events tab. Quietly does nothing if the bot lacks the permission.
+// Where an event takes place, for the Events tab: the dungeon's zone if we know it, otherwise just "Azeroth".
+function eventPlace(raid) {
+  const keys = questData.lookup(raid.title, raid.kind);
+  return keys.length ? `${questData.instances[keys[0]].where}` : `Azeroth · ${config.guild.name}`;
+}
+
+// Mirrors a raid or dungeon run into the server's Events tab. Quietly does nothing if the bot lacks the permission.
 async function syncEvent(client, raid, action) {
-  if (raid.kind === 'dungeon' || !settings.get(raid.guild_id).discord_events) return;
+  if (!settings.get(raid.guild_id).discord_events) return;
+  // Discord only accepts events that start in the future, so "/lfg now" runs are left out.
+  if (action !== 'delete' && raid.start_ts < Math.floor(Date.now() / 1000) + 300) return;
   try {
     const guild = await client.guilds.fetch(raid.guild_id);
     if (action === 'delete') {
@@ -103,8 +112,14 @@ async function syncEvent(client, raid, action) {
       scheduledEndTime: new Date((raid.start_ts + raid.duration_min * 60) * 1000),
       privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly,
       entityType: GuildScheduledEventEntityType.External,
-      entityMetadata: { location: `Sign up: ${view.raidLink(raid) || 'see the raid channel'}`.slice(0, 100) },
-      description: view.cut(raid.notes || `${config.guild.name} raid — sign up on the raid post.`, 1000),
+      entityMetadata: { location: view.cut(eventPlace(raid), 100) },
+      description: view.cut([
+        `➡️ Sign up here: ${view.raidLink(raid) || `<#${raid.channel_id}>`}`,
+        `👑 Led by <@${raid.leader_id}> · ${raid.size} players (${raid.cap_tank} tanks / ${raid.cap_healer} healers / ${raid.cap_dps} DPS)`,
+        raid.sr_count ? `🎁 Soft reserves: ${raid.sr_count} per player` : null,
+        raid.notes ? `\n📝 ${raid.notes}` : null,
+        `\nPressing "Interested" here is not a signup — use the buttons on the raid post.`,
+      ].filter(Boolean).join('\n'), 1000),
     };
     if (raid.event_id) await guild.scheduledEvents.edit(raid.event_id, data);
     else raids.update(raid.id, { event_id: (await guild.scheduledEvents.create(data)).id });
@@ -172,6 +187,8 @@ async function finishRaid(client, raid) {
     }
   }
   await refreshRaid(client, raid.id);
+  // Closed early (before it even started)? Take it off the Events tab; otherwise Discord ends the event by itself.
+  if (raid.event_id && Math.floor(Date.now() / 1000) < raid.start_ts) await syncEvent(client, raid, 'delete');
 
   if (raid.repeat_days > 0) {
     let next = raid.start_ts + raid.repeat_days * 86400;

@@ -76,7 +76,7 @@ async function edit(i, raid) {
   // Bigger caps may free up room for people who were auto-benched.
   if (fresh.status === 'open') await announcePromotions(i.client, fresh, roster.promote(fresh));
   await refreshRaid(i.client, raid.id);
-  if ('title' in changes || 'notes' in changes) await syncEvent(i.client, raids.get(raid.id), 'upsert');
+  if (['title', 'notes', 'leader_id', 'sr_count', 'cap_tank', 'cap_healer', 'cap_dps'].some((k) => k in changes)) await syncEvent(i.client, raids.get(raid.id), 'upsert');
   await log(i.client, i.guildId, `✏️ <@${i.user.id}> edited #${raid.id} ${fresh.title} (${Object.keys(changes).join(', ')})`);
   return say(i, `Updated #${raid.id}.`);
 }
@@ -229,7 +229,7 @@ async function lfgCommand(i) {
       leader_id: i.user.id, notes: i.options.getString('notes'), duration_min: 120,
     }, { signLeader: true }); // the poster is signed in with their main
     touchCalendar(i.client, i.guildId);
-    return i.editReply(`Group posted for **${raid.title}**. ${chars.main(i.guildId, i.user.id) ? 'You\'re signed in with your main.' : 'Press Sign Up on it to join your own group.'}`);
+    return i.editReply(`Group posted for **${raid.title}**${raid.event_id ? ' (and added to the Events tab)' : ''}. ${chars.main(i.guildId, i.user.id) ? 'You\'re signed in with your main.' : 'Press Sign Up on it to join your own group.'}`);
   } catch (e) {
     return i.editReply(`Couldn't post here — I need Send Messages and Embed Links in this channel. (${e.message})`);
   }

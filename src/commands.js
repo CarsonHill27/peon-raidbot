@@ -165,7 +165,7 @@ const setup = new SlashCommandBuilder().setName('setup').setDescription('Server 
   .addSubcommand((s) => s.setName('reminders').setDescription('When to ping the roster before a raid')
     .addStringOption((o) => o.setName('minutes').setDescription('Minutes before start, e.g. "60, 15" (or "off")').setRequired(true))
     .addBooleanOption((o) => o.setName('dms').setDescription('Also DM people on the first reminder')))
-  .addSubcommand((s) => s.setName('events').setDescription('Mirror raids into the server\'s Events tab')
+  .addSubcommand((s) => s.setName('events').setDescription('Mirror raids and dungeon runs into the server\'s Events tab')
     .addBooleanOption((o) => o.setName('on').setDescription('On or off').setRequired(true)))
   .addSubcommand((s) => s.setName('dkp').setDescription('Automatic DKP for attending a raid')
     .addIntegerOption((o) => o.setName('points').setDescription('Points per raid attended (0 = off)').setRequired(true).setMinValue(0).setMaxValue(10000)));

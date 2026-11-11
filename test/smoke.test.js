@@ -237,7 +237,13 @@ const now = () => Math.floor(Date.now() / 1000);
   await cmd('d1', 'lfg', null, { dungeon: 'Blackmaw Hold', when: 'now' });
   const D = raids.upcoming('G1').find((r) => r.kind === 'dungeon').id;
   assert.strictEqual(status(D, 'd1'), 'confirmed');
-  assert.strictEqual(w.guild.events.length, 3, 'dungeons stay out of the Events tab; cancelled raid removed');
+  assert.strictEqual(w.guild.events.length, 3, '"now" dungeon runs stay out of the Events tab; cancelled raid removed');
+  await cmd('d1', 'lfg', null, { dungeon: 'Zul\'Farrak', when: 'tomorrow 7pm' });
+  const zfEvent = w.guild.events.find((e) => e.name === "Zul'Farrak");
+  assert.ok(zfEvent && zfEvent.entityMetadata.location === 'Tanaris' && zfEvent.description.includes('https://discord.com/channels/'), 'scheduled dungeon runs get an event');
+  await officer('raid', 'cancel', { raid: raids.upcoming('G1').find((r) => r.title === "Zul'Farrak").id });
+  assert.strictEqual(w.guild.events.length, 3);
+  assert.strictEqual(w.guild.events.find((e) => e.name === "Onyxia's Lair").entityMetadata.location, 'Dustwallow Marsh');
 
   // ---- away ----
   i = await cmd('h1', 'away', 'set', { from: 'today', to: 'in 5 days', reason: 'Vacation' });

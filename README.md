@@ -34,7 +34,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Lockout and attunement warnings.** If someone signs the same character into the same raid twice in one weekly reset, they get a heads-up. On Onyxia posts, anyone not yet marked as having the Drakefire Amulet shows a key icon.
 
-**Calendar channel.** An always-current list of upcoming raids in a channel of your choice. Raids also appear in Discord's own Events tab.
+**Calendar channel.** An always-current list of upcoming raids in a channel of your choice. Every raid and scheduled dungeon run also appears in Discord's own Events tab, with the time, place, leader, notes and a link back to the signup. The event follows the raid: reschedule, edit or cancel it and the event updates or disappears. (Dungeon runs posted for "now" are skipped — Discord only takes future events.)
 
 **Quest sheets.** Every dungeon and raid has an Alliance quest sheet: which quests to grab before you go and from whom, which start inside, the chains that lead up to them, and keys or attunements (the full Onyxia chain is in there). It's on a 📜 Quests button on every signup and under `/quests`. New Forever dungeons that nobody has documented yet say so rather than guess.
 
