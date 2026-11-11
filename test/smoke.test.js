@@ -23,7 +23,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 (async () => {
   // ---- every slash command and option in commands.js has a handler path we exercise below ----
-  assert.strictEqual(commands.length, 13);
+  assert.strictEqual(commands.length, 14);
 
   // ---- setup ----
   await officer('setup', 'roles');
@@ -97,7 +97,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.strictEqual(raid.duration_min, 150);
   assert.strictEqual(card(raid).content, '<@&R_RAIDER> — new signup is up!');
   assert.strictEqual(card(raid).components.length, 2);
-  assert.strictEqual(card(raid).components[1].components.length, 4, 'Character, Note, Soft Reserve, Remove me');
+  assert.strictEqual(card(raid).components[1].components.length, 5, 'Character, Note, Soft Reserve, Quests, Remove me');
   assert.strictEqual(w.guild.events.length, 1);
   const B = raid.id;
 
@@ -333,6 +333,28 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok((await officer('dkp', 'award', { amount: 5, reason: 'x' })).text().includes('Pick either'));
   await cmd('t3', 'dkp', 'show');
   await cmd('t3', 'dkp', 'standings');
+
+  // ---- quest sheets ----
+  const questData = require('../src/quests');
+  const { questMessage } = require('../src/view');
+  const { check } = require('./fake');
+  for (const key of Object.keys(questData.instances)) check(questMessage(key), `quest sheet ${key}`); // all fit Discord's limits
+  for (const d of require('../src/config').dungeons) assert.ok(questData.lookup(d).length, `no quest sheet for ${d}`);
+  assert.deepStrictEqual(questData.lookup('Dire Maul'), ['dm_east', 'dm_west', 'dm_north']);
+  assert.deepStrictEqual(questData.lookup('BRD lava run'), ['brd']);
+  assert.deepStrictEqual(questData.lookup('Stormwind RP night'), []);
+  assert.deepStrictEqual(questData.lookup('whatever farm title', 'onyxia'), ['onyxia']);
+  i = await press('d1', `q:${O}`);
+  assert.ok(i.out[0].embeds[0].description.includes('Drakefire Amulet') && i.out[0].embeds[0].description.includes('11. '));
+  i = await press('d1', `q:${D}`); // the Blackmaw Hold /lfg post
+  assert.ok(i.out[0].embeds[0].title.includes('Blackmaw Hold'));
+  i = await run('autocomplete', 'd1', { command: 'quests', focused: 'instance', opts: { instance: 'deadm' } });
+  assert.deepStrictEqual(i.out[0].list.map((x) => x.value), ['deadmines']);
+  i = await cmd('d1', 'quests', null, { instance: 'deadmines' });
+  assert.ok(i.out[0].embeds[0].description.includes('Gryan Stoutmantle') && i.out[0].components[0].components[0].url.includes('warcrafttavern'));
+  i = await cmd('d1', 'quests', null, { instance: 'stratholme', share: true });
+  assert.strictEqual(i.out.length, 2, 'both Stratholme wings');
+  assert.ok((await cmd('d1', 'quests', null, { instance: 'karazhan' })).text().includes("don't have"));
 
   // ---- finish by hand, roster, help, char remove ----
   await officer('raid', 'finish', { raid: O });

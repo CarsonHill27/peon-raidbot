@@ -5,6 +5,7 @@ const { chars, raids, signups, reserves, loot, dkp, attendance, away, polls, now
 const roster = require('../roster');
 const view = require('../view');
 const { parseWhen } = require('../time');
+const questData = require('../quests');
 const { EPHEMERAL, say, isOfficer, zoneFor, refreshRaid, log } = require('../services');
 
 const ATTENDED = ['present', 'late', 'bench'];
@@ -249,13 +250,35 @@ async function pollSelect(i) {
   return i.update(view.pollMessage(poll));
 }
 
+// ---------- quests ----------
+// Sends one quest sheet per wing (Dire Maul and friends have several).
+async function sendQuestSheets(i, keys, isPublic) {
+  const extra = isPublic ? {} : EPHEMERAL;
+  await i.reply({ ...view.questMessage(keys[0]), ...extra });
+  for (const k of keys.slice(1)) await i.followUp({ ...view.questMessage(k), ...extra });
+}
+
+async function questsCommand(i) {
+  const typed = i.options.getString('instance');
+  const keys = questData.instances[typed] ? [typed] : questData.lookup(typed);
+  if (!keys.length) return say(i, `I don't have a dungeon or raid called "${typed}". Start typing and pick one from the list.`);
+  return sendQuestSheets(i, keys, i.options.getBoolean('share') === true);
+}
+
+async function questsButton(i) {
+  const raid = raids.get(Number(i.customId.split(':')[1]));
+  const keys = raid ? questData.lookup(raid.title, raid.kind) : [];
+  if (!keys.length) return say(i, 'No quest sheet for this one — try `/quests`.');
+  return sendQuestSheets(i, keys, false);
+}
+
 // ---------- help ----------
 async function helpCommand(i) {
   const e = embed(`${config.guild.name} Raid Bot`)
     .setDescription('Sign up for raids with the buttons on each raid post. First time? Just press **Sign Up** — I\'ll ask for your class, spec and character name.')
     .addFields(
       { name: '🧙 Characters', value: '`/char add` · `/char list` · `/char main` · `/char remove` · `/char attune`\n`/roster` — everyone\'s mains by role and class' },
-      { name: '📅 Raids', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lfg` — post a 5-man dungeon group\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
+      { name: '📅 Raids', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lfg` — post a 5-man dungeon group\n`/quests` — Alliance quests and chains for any dungeon or raid (also the 📜 button on signups)\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
       { name: '🎁 Loot', value: '**Soft Reserve** button on raid posts · `/sr list`\n`/loot history` · `/dkp show` · `/dkp standings`' },
       { name: '📊 Attendance', value: '`/attendance show` · `/attendance standings`' },
       { name: '🔔 Reminders', value: 'I ping the roster before each raid and DM you once. `/me dms` turns the DMs off.' },
@@ -266,4 +289,4 @@ async function helpCommand(i) {
   return i.reply({ embeds: [e], ...EPHEMERAL });
 }
 
-module.exports = { srCommand, lootCommand, dkpCommand, attendanceCommand, awayCommand, scheduleCommand, pollSelect, helpCommand, attendanceFor };
+module.exports = { questsCommand, questsButton, srCommand, lootCommand, dkpCommand, attendanceCommand, awayCommand, scheduleCommand, pollSelect, helpCommand, attendanceFor };

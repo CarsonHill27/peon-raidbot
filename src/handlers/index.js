@@ -18,9 +18,9 @@ const signup = require('./signup');
 const COMMANDS = {
   char: charCommand, roster: rosterCommand, me: meCommand, raid: raidCommand, lfg: lfgCommand, setup: setupCommand,
   sr: extras.srCommand, loot: extras.lootCommand, dkp: extras.dkpCommand, attendance: extras.attendanceCommand,
-  away: extras.awayCommand, schedule: extras.scheduleCommand, help: extras.helpCommand,
+  away: extras.awayCommand, schedule: extras.scheduleCommand, help: extras.helpCommand, quests: extras.questsCommand,
 };
-const BUTTONS = { su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton };
+const BUTTONS = { su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton };
 const SELECTS = { pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect };
 const MODALS = { qn: signup.quickName, notem: signup.noteModal, srm: signup.reserveModal };
 
@@ -41,6 +41,9 @@ async function autocomplete(i) {
     options = chars.list(i.guildId, i.options.get('user')?.value || i.user.id).map(charLabel);
   } else if (focused.name === 'dungeon') {
     options = config.dungeons.map((d) => ({ name: d, value: d }));
+  } else if (focused.name === 'instance') {
+    const { instances } = require('../quests');
+    options = Object.entries(instances).map(([key, inst]) => ({ name: `${inst.name}${inst.type === 'raid' ? ' (raid)' : ''}`, value: key }));
   } else if (focused.name === 'zone') {
     const words = q.replace(/[\s/]+/g, '_');
     return i.respond(ZONES.filter((z) => z.toLowerCase().includes(words)).slice(0, 25).map((z) => ({ name: z.replace(/_/g, ' '), value: z })));

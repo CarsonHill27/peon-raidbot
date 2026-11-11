@@ -36,6 +36,8 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Calendar channel.** An always-current list of upcoming raids in a channel of your choice. Raids also appear in Discord's own Events tab.
 
+**Quest sheets.** Every dungeon and raid has an Alliance quest sheet: which quests to grab before you go and from whom, which start inside, the chains that lead up to them, and keys or attunements (the full Onyxia chain is in there). It's on a 📜 Quests button on every signup and under `/quests`. New Forever dungeons that nobody has documented yet say so rather than guess.
+
 **Dungeon groups.** Anyone can post a quick 5-man for any of Forever's 28 dungeons.
 
 **Discord roles.** Optional: the bot creates Raider, Tank/Healer/Melee/Ranged and one role per class, and keeps each member's tags matched to their main — so you can ping @Healer or @Shaman.
@@ -52,6 +54,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /raid list · /me raids | Anyone | What's coming up, and what you answered |
 | /raid groups · /raid missing | Anyone | Party layout; who hasn't answered |
 | /lfg | Anyone | Post a 5-man dungeon group |
+| /quests | Anyone | Alliance quests and chains for a dungeon or raid |
 | /away set · list · clear | Anyone | Time off |
 | /sr list | Anyone | Soft reserves on a raid |
 | /loot history · /dkp show · /dkp standings | Anyone | Loot and points |
@@ -91,7 +94,7 @@ One caution: this folder currently lives inside OneDrive. That's fine for the co
 
 ## Tweaking it
 
-Everything you'd want to change is in `src/config.js`, written to be readable without knowing code: raid sizes and role caps, the class and spec list, the icon used for each class and role (swap in custom server emojis), default reminder times, the weekly reset day, the dungeon list, and loot types. When Blizzard adds raids, add a line there and run `npm run deploy` so it appears in the raid picker.
+Everything you'd want to change is in `src/config.js`, written to be readable without knowing code: raid sizes and role caps, the class and spec list, the icon used for each class and role (swap in custom server emojis), default reminder times, the weekly reset day, the dungeon list, and loot types. The quest sheets live in `src/quests.js`, one readable line per quest — fix or add lines there as the guild learns more. When Blizzard adds raids, add a line there and run `npm run deploy` so it appears in the raid picker.
 
 Two things in there are educated guesses to adjust once you know better:
 

@@ -137,6 +137,10 @@ const lfg = new SlashCommandBuilder().setName('lfg').setDescription('Post a 5-ma
   .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "tomorrow 7pm"').setRequired(true))
   .addStringOption((o) => o.setName('notes').setDescription('Notes').setMaxLength(300));
 
+const questsCmd = new SlashCommandBuilder().setName('quests').setDescription('Alliance quests and quest chains for a dungeon or raid')
+  .addStringOption((o) => o.setName('instance').setDescription('Dungeon or raid — start typing').setRequired(true).setAutocomplete(true))
+  .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: only you see it)'));
+
 const rosterCmd = new SlashCommandBuilder().setName('roster').setDescription('Guild roster overview — mains by role and class')
   .addStringOption((o) => o.setName('class').setDescription('Only this class').addChoices(...classChoices))
   .addBooleanOption((o) => o.setName('alts').setDescription('Include alts'));
@@ -168,4 +172,4 @@ const setup = new SlashCommandBuilder().setName('setup').setDescription('Server 
 
 const help = new SlashCommandBuilder().setName('help').setDescription('What this bot can do');
 
-module.exports = [char, raid, sr, loot, dkp, attendance, awayCmd, schedule, lfg, rosterCmd, me, setup, help].map((c) => c.toJSON());
+module.exports = [char, raid, sr, loot, dkp, attendance, awayCmd, schedule, lfg, questsCmd, rosterCmd, me, setup, help].map((c) => c.toJSON());

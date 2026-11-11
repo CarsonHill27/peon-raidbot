@@ -3,6 +3,7 @@ const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelect
 const config = require('./config');
 const { signups, reserves, raids, polls } = require('./db');
 const { buildGroups, isIn } = require('./roster');
+const quests = require('./quests');
 
 const COLORS = { open: 0x2ecc71, locked: 0xf1c40f, cancelled: 0xe74c3c, done: 0x7f8c8d, info: 0x5865f2 };
 const STATUS_TEXT = { open: '🟢 Signups open', locked: '🔒 Roster locked', cancelled: '❌ Cancelled', done: '✅ Finished' };
@@ -102,6 +103,7 @@ function build(raid, all, line, limit) {
     btn(`note:${raid.id}`, 'Note', '📝', ButtonStyle.Secondary),
   ];
   if (raid.sr_count) row2.push(btn(`sr:${raid.id}`, 'Soft Reserve', '🎁', ButtonStyle.Secondary));
+  if (quests.lookup(raid.title, raid.kind).length) row2.push(btn(`q:${raid.id}`, 'Quests', '📜', ButtonStyle.Secondary));
   row2.push(btn(`leave:${raid.id}`, 'Remove me', '🗑️', ButtonStyle.Secondary));
   return {
     embeds: [embed],
@@ -163,6 +165,35 @@ function reservesEmbed(raid) {
     .setDescription(desc || 'No reserves yet.').setFooter({ text: `${rows.length} reserves from ${new Set(rows.map((r) => r.user_id)).size} players` });
 }
 
+// Alliance quest sheet for one dungeon or raid.
+function questMessage(key) {
+  const inst = quests.instances[key];
+  const line = (q) => {
+    const head = [`**${q.n}**`, q.cls ? `${q.cls} only` : null, q.l ? `lvl ${q.l}+` : null, q.g || null].filter(Boolean).join(' · ');
+    const sub = [q.c?.length ? `⛓ ${q.c.join(' → ')}` : null, q.o ? `🎯 ${q.o}` : null].filter(Boolean).join(' · ');
+    return sub ? `${head}\n-# ${sub}` : head;
+  };
+  const general = inst.quests.filter((q) => !q.cls);
+  const sections = [
+    ['🧭 Pick up before you go', general.filter((q) => !q.in)],
+    ['🚪 Starts inside', general.filter((q) => q.in)],
+    ['🎓 Class quests', inst.quests.filter((q) => q.cls)],
+  ].filter(([, list]) => list.length);
+
+  const parts = [`📍 ${inst.where}${inst.levels ? ` · levels ${inst.levels}` : ''}`];
+  if (inst.note) parts.push(inst.note);
+  if (inst.steps) parts.push(`**🔑 Attunement, step by step**\n${inst.steps.map((s, n) => `${n + 1}. ${s}`).join('\n')}`);
+  for (const [title, list] of sections) parts.push(`**${title} (${list.length})**\n${list.map(line).join('\n')}`);
+  if (!sections.length && !inst.steps && !inst.note) parts.push('No Alliance quests known for this one yet.');
+
+  const embed = new EmbedBuilder().setColor(COLORS.info)
+    .setTitle(`📜 ${inst.name} — Alliance quests`)
+    .setDescription(cut(parts.join('\n\n'), 4000))
+    .setFooter({ text: `⛓ = do these first, in order · From Warcraft Tavern's Forever guides; double-check against the in-game Dungeon Journal` });
+  const link = new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Full guide with rewards').setURL(inst.link);
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(link)] };
+}
+
 function pollMessage(poll) {
   const votes = polls.votes(poll.id);
   const voters = new Set(votes.map((v) => v.user_id));
@@ -189,6 +220,6 @@ function pollMessage(poll) {
 }
 
 module.exports = {
-  raidMessage, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage,
+  raidMessage, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage,
   classEmoji, roleEmoji, describeChar, raidLink, hasAttune, attuneKey, cut, COLORS, TAG,
 };
