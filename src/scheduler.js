@@ -1,0 +1,71 @@
+// The background timer. Once a minute it: closes signups at the deadline, sends reminders,
+// wraps up finished raids (attendance, DKP, repeats) and keeps the calendar's "in 2 hours" text honest.
+const { raids, signups, settings, now } = require('./db');
+const roster = require('./roster');
+const { refreshRaid, finishRaid, dm, chunk, updateCalendar, log } = require('./services');
+const { reminderList } = require('./handlers/setup');
+const view = require('./view');
+
+async function sendReminder(client, raid, minutes, firstOne) {
+  const people = signups.forRaid(raid.id).filter((s) => roster.isIn(s) || s.status === 'tentative');
+  if (!people.length) return;
+  try {
+    const ch = await client.channels.fetch(raid.thread_id || raid.channel_id);
+    const parts = chunk(people.map((s) => `<@${s.user_id}>`));
+    await ch.send(`⏰ **${raid.title}** starts <t:${raid.start_ts}:R>! ${minutes >= 45 ? 'Sort your consumables and repairs.' : 'Get online and head to the entrance.'}\n${parts[0]}`);
+    for (const p of parts.slice(1)) await ch.send(p);
+  } catch (e) {
+    console.warn(`Reminder for #${raid.id} failed:`, e.message);
+  }
+  if (firstOne) {
+    for (const s of people) {
+      await dm(client, raid.guild_id, s.user_id, `⏰ **${raid.title}** starts <t:${raid.start_ts}:R> (<t:${raid.start_ts}:t>). You're ${s.status === 'tentative' ? 'tentative' : `on the roster${s.name ? ` as ${s.name}` : ''}`}. ${view.raidLink(raid)}\n-# Turn these off with /me dms in the server.`);
+    }
+  }
+}
+
+async function tick(client) {
+  const t = now();
+  for (const raid of raids.live()) {
+    try {
+      // 1. Finished?
+      if (t >= raid.start_ts + raid.duration_min * 60) {
+        await finishRaid(client, raid);
+        continue;
+      }
+      // 2. Signup deadline passed → lock once (an officer can still unlock).
+      if (raid.status === 'open' && raid.deadline_min && !raid.deadline_done && t >= raid.start_ts - raid.deadline_min * 60) {
+        raids.update(raid.id, { status: 'locked', deadline_done: 1 });
+        await refreshRaid(client, raid.id);
+        await log(client, raid.guild_id, `🔒 Signups for #${raid.id} ${raid.title} closed at the deadline`);
+      }
+      // 3. Reminders. Each mark fires once; if several are overdue (bot was offline) only one message goes out.
+      if (t < raid.start_ts) {
+        const marks = reminderList(settings.get(raid.guild_id));
+        const sent = raid.reminded.split(',').filter(Boolean).map(Number);
+        const due = marks.filter((m) => !sent.includes(m) && t >= raid.start_ts - m * 60);
+        if (due.length) {
+          raids.update(raid.id, { reminded: [...sent, ...due].join(',') });
+          await sendReminder(client, raid, Math.min(...due), sent.length === 0);
+        }
+      }
+    } catch (e) {
+      console.error(`Scheduler problem on raid #${raid.id}:`, e);
+    }
+  }
+}
+
+function start(client) {
+  let busy = false;
+  const run = async () => {
+    if (busy) return;
+    busy = true;
+    try { await tick(client); } catch (e) { console.error('Scheduler error:', e); } finally { busy = false; }
+  };
+  run();
+  setInterval(run, 60_000);
+  // Calendars get a full refresh on startup in case anything changed while the bot was off.
+  for (const s of settings.withCalendar()) updateCalendar(client, s.guild_id);
+}
+
+module.exports = { start, tick };

@@ -1,0 +1,383 @@
+// All saved data lives in one SQLite file: data/raidbot.db. Back that file up and you've backed up everything.
+// Uses the SQLite that ships inside Node itself, so there is nothing extra to compile or install.
+const { DatabaseSync } = require('node:sqlite');
+const path = require('path');
+const fs = require('fs');
+
+const file = process.env.DB_PATH || path.join(__dirname, '..', 'data', 'raidbot.db');
+if (file !== ':memory:') fs.mkdirSync(path.dirname(file), { recursive: true });
+
+const raw = new DatabaseSync(file);
+let inTransaction = false;
+const db = {
+  exec: (sql) => raw.exec(sql),
+  prepare: (sql) => {
+    const st = raw.prepare(sql);
+    st.setAllowUnknownNamedParameters(true); // lets us pass a whole row and use only the columns named in the SQL
+    return st;
+  },
+  // Runs a function as one all-or-nothing change.
+  transaction: (fn) => (...args) => {
+    if (inTransaction) return fn(...args);
+    raw.exec('BEGIN');
+    inTransaction = true;
+    try {
+      const result = fn(...args);
+      raw.exec('COMMIT');
+      return result;
+    } catch (e) {
+      raw.exec('ROLLBACK');
+      throw e;
+    } finally {
+      inTransaction = false;
+    }
+  },
+};
+if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
+db.exec('PRAGMA foreign_keys = ON');
+
+db.exec(`
+CREATE TABLE IF NOT EXISTS characters (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  class TEXT NOT NULL,
+  spec TEXT NOT NULL,
+  role TEXT NOT NULL,
+  is_main INTEGER NOT NULL DEFAULT 0,
+  attunes TEXT NOT NULL DEFAULT '',
+  UNIQUE (guild_id, user_id, name COLLATE NOCASE)
+);
+CREATE TABLE IF NOT EXISTS raids (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  channel_id TEXT NOT NULL,
+  message_id TEXT,
+  thread_id TEXT,
+  event_id TEXT,
+  kind TEXT NOT NULL,
+  title TEXT NOT NULL,
+  start_ts INTEGER NOT NULL,
+  duration_min INTEGER NOT NULL DEFAULT 180,
+  size INTEGER NOT NULL,
+  cap_tank INTEGER NOT NULL,
+  cap_healer INTEGER NOT NULL,
+  cap_dps INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  leader_id TEXT NOT NULL,
+  notes TEXT,
+  repeat_days INTEGER NOT NULL DEFAULT 0,
+  deadline_min INTEGER NOT NULL DEFAULT 0,
+  deadline_done INTEGER NOT NULL DEFAULT 0,
+  sr_count INTEGER NOT NULL DEFAULT 0,
+  mention_role_id TEXT,
+  want_thread INTEGER NOT NULL DEFAULT 0,
+  reminded TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS signups (
+  raid_id INTEGER NOT NULL REFERENCES raids(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  char_id INTEGER REFERENCES characters(id) ON DELETE SET NULL,
+  status TEXT NOT NULL,
+  auto_bench INTEGER NOT NULL DEFAULT 0,
+  note TEXT,
+  group_no INTEGER,
+  signed_at INTEGER NOT NULL,
+  PRIMARY KEY (raid_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS reserves (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  raid_id INTEGER NOT NULL REFERENCES raids(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  item TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS loot (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  raid_id INTEGER REFERENCES raids(id) ON DELETE SET NULL,
+  user_id TEXT NOT NULL,
+  char_name TEXT,
+  item TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'ms',
+  cost INTEGER NOT NULL DEFAULT 0,
+  by_id TEXT NOT NULL,
+  ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS dkp_log (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  reason TEXT,
+  raid_id INTEGER,
+  by_id TEXT,
+  ts INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS attendance (
+  raid_id INTEGER NOT NULL REFERENCES raids(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  char_name TEXT,
+  status TEXT NOT NULL,
+  PRIMARY KEY (raid_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS away (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  from_ts INTEGER NOT NULL,
+  to_ts INTEGER NOT NULL,
+  reason TEXT
+);
+CREATE TABLE IF NOT EXISTS polls (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  channel_id TEXT NOT NULL,
+  message_id TEXT,
+  title TEXT NOT NULL,
+  options TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'open',
+  creator_id TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS poll_votes (
+  poll_id INTEGER NOT NULL REFERENCES polls(id) ON DELETE CASCADE,
+  user_id TEXT NOT NULL,
+  option_idx INTEGER NOT NULL,
+  PRIMARY KEY (poll_id, user_id, option_idx)
+);
+CREATE TABLE IF NOT EXISTS guild_settings (
+  guild_id TEXT PRIMARY KEY,
+  officer_role_id TEXT,
+  log_channel_id TEXT,
+  calendar_channel_id TEXT,
+  calendar_message_id TEXT,
+  reminders TEXT,
+  dm_reminders INTEGER NOT NULL DEFAULT 1,
+  discord_events INTEGER NOT NULL DEFAULT 1,
+  dkp_per_raid INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS user_prefs (
+  guild_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  dm INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (guild_id, user_id)
+);
+`);
+
+// Upgrades a database made by the first version of the bot (adds any columns it didn't have).
+function addMissingColumns(table, columns) {
+  const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
+  for (const [name, ddl] of Object.entries(columns)) if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
+}
+addMissingColumns('characters', { attunes: "TEXT NOT NULL DEFAULT ''" });
+addMissingColumns('raids', {
+  thread_id: 'TEXT', event_id: 'TEXT', duration_min: 'INTEGER NOT NULL DEFAULT 180', repeat_days: 'INTEGER NOT NULL DEFAULT 0',
+  deadline_min: 'INTEGER NOT NULL DEFAULT 0', deadline_done: 'INTEGER NOT NULL DEFAULT 0', sr_count: 'INTEGER NOT NULL DEFAULT 0',
+  mention_role_id: 'TEXT', want_thread: 'INTEGER NOT NULL DEFAULT 0', reminded: "TEXT NOT NULL DEFAULT ''",
+});
+addMissingColumns('signups', { note: 'TEXT', group_no: 'INTEGER' });
+addMissingColumns('guild_settings', {
+  log_channel_id: 'TEXT', calendar_channel_id: 'TEXT', calendar_message_id: 'TEXT', reminders: 'TEXT',
+  dm_reminders: 'INTEGER NOT NULL DEFAULT 1', discord_events: 'INTEGER NOT NULL DEFAULT 1', dkp_per_raid: 'INTEGER NOT NULL DEFAULT 0',
+});
+
+const now = () => Math.floor(Date.now() / 1000);
+const LIVE = "('open','locked')";
+
+// ---------- characters ----------
+const chars = {
+  list: (g, u) => db.prepare('SELECT * FROM characters WHERE guild_id=? AND user_id=? ORDER BY is_main DESC, name').all(g, u),
+  get: (id) => db.prepare('SELECT * FROM characters WHERE id=?').get(id),
+  byName: (g, u, name) => db.prepare('SELECT * FROM characters WHERE guild_id=? AND user_id=? AND name=? COLLATE NOCASE').get(g, u, name),
+  main: (g, u) => db.prepare('SELECT * FROM characters WHERE guild_id=? AND user_id=? ORDER BY is_main DESC, id LIMIT 1').get(g, u),
+  mains: (g) => db.prepare('SELECT * FROM characters WHERE guild_id=? AND is_main=1 ORDER BY class, name').all(g),
+  all: (g) => db.prepare('SELECT * FROM characters WHERE guild_id=? ORDER BY name').all(g),
+
+  // Adds or updates a character. First character becomes main automatically.
+  upsert: db.transaction((g, u, { name, cls, spec, role, makeMain }) => {
+    const existing = chars.byName(g, u, name);
+    const hasAny = chars.list(g, u).length > 0;
+    let id;
+    if (existing) {
+      db.prepare('UPDATE characters SET name=?, class=?, spec=?, role=? WHERE id=?').run(name, cls, spec, role, existing.id);
+      id = existing.id;
+    } else {
+      id = db.prepare('INSERT INTO characters (guild_id,user_id,name,class,spec,role) VALUES (?,?,?,?,?,?)').run(g, u, name, cls, spec, role).lastInsertRowid;
+    }
+    if (makeMain || !hasAny) chars.setMain(g, u, id);
+    return chars.get(id);
+  }),
+  setMain: (g, u, id) => db.prepare('UPDATE characters SET is_main = (id = ?) WHERE guild_id=? AND user_id=?').run(id, g, u),
+  setAttune: (id, key, done) => {
+    const c = chars.get(id);
+    const set = new Set(c.attunes.split(',').filter(Boolean));
+    if (done) set.add(key); else set.delete(key);
+    db.prepare('UPDATE characters SET attunes=? WHERE id=?').run([...set].join(','), id);
+  },
+  remove: db.transaction((g, u, id) => {
+    const c = chars.get(id);
+    if (!c || c.guild_id !== g || c.user_id !== u) return false;
+    db.prepare('DELETE FROM characters WHERE id=?').run(id);
+    if (c.is_main) {
+      const next = db.prepare('SELECT id FROM characters WHERE guild_id=? AND user_id=? ORDER BY id LIMIT 1').get(g, u);
+      if (next) chars.setMain(g, u, next.id);
+    }
+    return true;
+  }),
+};
+
+// ---------- raids ----------
+const RAID_DEFAULTS = {
+  notes: null, repeat_days: 0, deadline_min: 0, sr_count: 0, mention_role_id: null, want_thread: 0, duration_min: 180,
+};
+const raids = {
+  create: (r) =>
+    db.prepare(`INSERT INTO raids (guild_id,channel_id,kind,title,start_ts,duration_min,size,cap_tank,cap_healer,cap_dps,leader_id,notes,
+                  repeat_days,deadline_min,sr_count,mention_role_id,want_thread)
+                VALUES (@guild_id,@channel_id,@kind,@title,@start_ts,@duration_min,@size,@cap_tank,@cap_healer,@cap_dps,@leader_id,@notes,
+                  @repeat_days,@deadline_min,@sr_count,@mention_role_id,@want_thread)`)
+      .run({ ...RAID_DEFAULTS, ...r }).lastInsertRowid,
+  get: (id) => db.prepare('SELECT * FROM raids WHERE id=?').get(id),
+  // Only the listed columns can be changed this way.
+  update: (id, fields) => {
+    const ok = ['message_id', 'thread_id', 'event_id', 'title', 'start_ts', 'duration_min', 'size', 'cap_tank', 'cap_healer', 'cap_dps',
+      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id'];
+    const keys = Object.keys(fields).filter((k) => ok.includes(k));
+    if (!keys.length) return;
+    db.prepare(`UPDATE raids SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE id=@id`).run({ ...fields, id });
+  },
+  upcoming: (g) => db.prepare(`SELECT * FROM raids WHERE guild_id=? AND status IN ${LIVE} ORDER BY start_ts`).all(g),
+  recent: (g, limit = 25) => db.prepare("SELECT * FROM raids WHERE guild_id=? AND status != 'cancelled' ORDER BY start_ts DESC LIMIT ?").all(g, limit),
+  live: () => db.prepare(`SELECT * FROM raids WHERE status IN ${LIVE} ORDER BY start_ts`).all(),
+  // Other posts of the same raid in the same lockout week where this character already has a spot.
+  sameLockout: (raid, charId, from, to) =>
+    db.prepare(`SELECT r.* FROM raids r JOIN signups s ON s.raid_id = r.id
+                WHERE s.char_id=? AND r.id != ? AND r.guild_id=? AND r.kind=? AND r.status != 'cancelled'
+                  AND r.start_ts >= ? AND r.start_ts < ? AND s.status IN ('confirmed','late')`)
+      .all(charId, raid.id, raid.guild_id, raid.kind, from, to),
+};
+
+// ---------- signups ----------
+const signups = {
+  // Joined with character info, oldest signup first (that's bench priority too).
+  forRaid: (raidId) =>
+    db.prepare(`SELECT s.*, c.name, c.class, c.spec, c.role, c.attunes
+                FROM signups s LEFT JOIN characters c ON c.id = s.char_id
+                WHERE s.raid_id=? ORDER BY s.signed_at, s.rowid`).all(raidId),
+  get: (raidId, u) => db.prepare('SELECT * FROM signups WHERE raid_id=? AND user_id=?').get(raidId, u),
+  put: (raidId, u, charId, status, autoBench, keepTime) => {
+    const existing = signups.get(raidId, u);
+    const signedAt = keepTime && existing ? existing.signed_at : now();
+    db.prepare(`INSERT INTO signups (raid_id,user_id,char_id,status,auto_bench,signed_at) VALUES (?,?,?,?,?,?)
+                ON CONFLICT(raid_id,user_id) DO UPDATE SET char_id=excluded.char_id, status=excluded.status,
+                auto_bench=excluded.auto_bench, signed_at=excluded.signed_at`)
+      .run(raidId, u, charId, status, autoBench ? 1 : 0, signedAt);
+  },
+  setNote: (raidId, u, note) => db.prepare('UPDATE signups SET note=? WHERE raid_id=? AND user_id=?').run(note || null, raidId, u),
+  setGroup: (raidId, u, n) => db.prepare('UPDATE signups SET group_no=? WHERE raid_id=? AND user_id=?').run(n, raidId, u),
+  clearGroups: (raidId) => db.prepare('UPDATE signups SET group_no=NULL WHERE raid_id=?').run(raidId),
+  remove: (raidId, u) => db.prepare('DELETE FROM signups WHERE raid_id=? AND user_id=?').run(raidId, u).changes > 0,
+};
+
+// ---------- soft reserves ----------
+const reserves = {
+  forRaid: (raidId) => db.prepare('SELECT * FROM reserves WHERE raid_id=? ORDER BY item COLLATE NOCASE, id').all(raidId),
+  forUser: (raidId, u) => db.prepare('SELECT * FROM reserves WHERE raid_id=? AND user_id=? ORDER BY id').all(raidId, u),
+  set: db.transaction((raidId, u, items) => {
+    db.prepare('DELETE FROM reserves WHERE raid_id=? AND user_id=?').run(raidId, u);
+    const ins = db.prepare('INSERT INTO reserves (raid_id,user_id,item) VALUES (?,?,?)');
+    items.forEach((item) => ins.run(raidId, u, item));
+  }),
+  clear: (raidId, u) => (u
+    ? db.prepare('DELETE FROM reserves WHERE raid_id=? AND user_id=?').run(raidId, u).changes
+    : db.prepare('DELETE FROM reserves WHERE raid_id=?').run(raidId).changes),
+};
+
+// ---------- loot ----------
+const loot = {
+  add: (row) => db.prepare(`INSERT INTO loot (guild_id,raid_id,user_id,char_name,item,kind,cost,by_id,ts)
+                            VALUES (@guild_id,@raid_id,@user_id,@char_name,@item,@kind,@cost,@by_id,@ts)`).run({ ts: now(), ...row }).lastInsertRowid,
+  get: (id) => db.prepare('SELECT * FROM loot WHERE id=?').get(id),
+  remove: (id) => db.prepare('DELETE FROM loot WHERE id=?').run(id).changes > 0,
+  history: (g, { userId, raidId, item, limit = 20 } = {}) => {
+    const where = ['guild_id=?']; const args = [g];
+    if (userId) { where.push('user_id=?'); args.push(userId); }
+    if (raidId) { where.push('raid_id=?'); args.push(raidId); }
+    if (item) { where.push('item LIKE ?'); args.push(`%${item}%`); }
+    return db.prepare(`SELECT * FROM loot WHERE ${where.join(' AND ')} ORDER BY ts DESC, id DESC LIMIT ?`).all(...args, limit);
+  },
+  counts: (g) => db.prepare('SELECT user_id, COUNT(*) AS n FROM loot WHERE guild_id=? AND kind != \'de\' GROUP BY user_id ORDER BY n DESC').all(g),
+};
+
+// ---------- DKP ----------
+const dkp = {
+  add: (g, u, amount, reason, { raidId = null, byId = null } = {}) =>
+    db.prepare('INSERT INTO dkp_log (guild_id,user_id,amount,reason,raid_id,by_id,ts) VALUES (?,?,?,?,?,?,?)').run(g, u, amount, reason, raidId, byId, now()),
+  balance: (g, u) => db.prepare('SELECT COALESCE(SUM(amount),0) AS n FROM dkp_log WHERE guild_id=? AND user_id=?').get(g, u).n,
+  standings: (g) => db.prepare('SELECT user_id, SUM(amount) AS n FROM dkp_log WHERE guild_id=? GROUP BY user_id ORDER BY n DESC').all(g),
+  history: (g, u, limit = 15) => db.prepare('SELECT * FROM dkp_log WHERE guild_id=? AND user_id=? ORDER BY ts DESC, id DESC LIMIT ?').all(g, u, limit),
+};
+
+// ---------- attendance ----------
+const attendance = {
+  set: (raidId, u, charName, status) =>
+    db.prepare(`INSERT INTO attendance (raid_id,user_id,char_name,status) VALUES (?,?,?,?)
+                ON CONFLICT(raid_id,user_id) DO UPDATE SET status=excluded.status, char_name=COALESCE(excluded.char_name, char_name)`)
+      .run(raidId, u, charName, status),
+  forRaid: (raidId) => db.prepare('SELECT * FROM attendance WHERE raid_id=?').all(raidId),
+  // Finished raids (not dungeons) since a timestamp, each with this user's record if any.
+  userHistory: (g, u, since) =>
+    db.prepare(`SELECT r.id, r.title, r.start_ts, a.status, a.char_name FROM raids r
+                LEFT JOIN attendance a ON a.raid_id = r.id AND a.user_id = ?
+                WHERE r.guild_id=? AND r.status='done' AND r.kind != 'dungeon' AND r.start_ts >= ? ORDER BY r.start_ts DESC`).all(u, g, since),
+  users: (g) => db.prepare(`SELECT DISTINCT a.user_id FROM attendance a JOIN raids r ON r.id=a.raid_id WHERE r.guild_id=?`).all(g).map((r) => r.user_id),
+};
+
+// ---------- away (leave of absence) ----------
+const away = {
+  add: (g, u, from, to, reason) => db.prepare('INSERT INTO away (guild_id,user_id,from_ts,to_ts,reason) VALUES (?,?,?,?,?)').run(g, u, from, to, reason || null).lastInsertRowid,
+  current: (g, ts) => db.prepare('SELECT * FROM away WHERE guild_id=? AND to_ts >= ? ORDER BY from_ts').all(g, ts),
+  covering: (g, ts) => db.prepare('SELECT * FROM away WHERE guild_id=? AND from_ts <= ? AND to_ts >= ?').all(g, ts, ts),
+  clear: (g, u) => db.prepare('DELETE FROM away WHERE guild_id=? AND user_id=?').run(g, u).changes,
+};
+
+// ---------- schedule polls ----------
+const polls = {
+  create: (p) => db.prepare('INSERT INTO polls (guild_id,channel_id,title,options,creator_id) VALUES (@guild_id,@channel_id,@title,@options,@creator_id)').run(p).lastInsertRowid,
+  get: (id) => {
+    const p = db.prepare('SELECT * FROM polls WHERE id=?').get(id);
+    return p ? { ...p, options: JSON.parse(p.options) } : undefined;
+  },
+  open: (g) => db.prepare("SELECT * FROM polls WHERE guild_id=? AND status='open' ORDER BY id DESC").all(g),
+  update: (id, fields) => {
+    const keys = Object.keys(fields).filter((k) => ['message_id', 'status'].includes(k));
+    db.prepare(`UPDATE polls SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE id=@id`).run({ ...fields, id });
+  },
+  vote: db.transaction((pollId, u, idxs) => {
+    db.prepare('DELETE FROM poll_votes WHERE poll_id=? AND user_id=?').run(pollId, u);
+    const ins = db.prepare('INSERT INTO poll_votes (poll_id,user_id,option_idx) VALUES (?,?,?)');
+    idxs.forEach((n) => ins.run(pollId, u, n));
+  }),
+  votes: (pollId) => db.prepare('SELECT * FROM poll_votes WHERE poll_id=? ORDER BY rowid').all(pollId),
+};
+
+// ---------- settings ----------
+const SETTING_KEYS = ['officer_role_id', 'log_channel_id', 'calendar_channel_id', 'calendar_message_id', 'reminders', 'dm_reminders', 'discord_events', 'dkp_per_raid'];
+const settings = {
+  get: (g) => db.prepare('SELECT * FROM guild_settings WHERE guild_id=?').get(g)
+    || { guild_id: g, dm_reminders: 1, discord_events: 1, dkp_per_raid: 0 },
+  set: (g, fields) => {
+    db.prepare('INSERT OR IGNORE INTO guild_settings (guild_id) VALUES (?)').run(g);
+    const keys = Object.keys(fields).filter((k) => SETTING_KEYS.includes(k));
+    if (keys.length) db.prepare(`UPDATE guild_settings SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE guild_id=@g`).run({ ...fields, g });
+  },
+  withCalendar: () => db.prepare('SELECT * FROM guild_settings WHERE calendar_channel_id IS NOT NULL').all(),
+};
+
+const prefs = {
+  wantsDm: (g, u) => (db.prepare('SELECT dm FROM user_prefs WHERE guild_id=? AND user_id=?').get(g, u)?.dm ?? 1) === 1,
+  setDm: (g, u, on) => db.prepare(`INSERT INTO user_prefs (guild_id,user_id,dm) VALUES (?,?,?)
+                                   ON CONFLICT(guild_id,user_id) DO UPDATE SET dm=excluded.dm`).run(g, u, on ? 1 : 0),
+};
+
+module.exports = { db, chars, raids, signups, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };

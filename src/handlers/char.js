@@ -1,0 +1,118 @@
+// /char, /roster and /me
+const { EmbedBuilder } = require('discord.js');
+const config = require('../config');
+const { chars, raids, signups, prefs } = require('../db');
+const { say, syncDiscordRoles, refreshRaid } = require('../services');
+const view = require('../view');
+
+const tidyName = (raw) => {
+  const n = raw.trim().replace(/\s+/g, '');
+  return n.charAt(0).toUpperCase() + n.slice(1);
+};
+
+// Checks a class/spec/role combo against config. Returns { role } or { error }.
+function resolveRole(cls, spec, wantedRole) {
+  const specs = config.classes[cls]?.specs;
+  if (!specs) return { error: `**${cls}** isn't a class I know.` };
+  const allowed = specs[spec];
+  if (!allowed) return { error: `**${spec}** isn't a ${cls} spec. Pick one of: ${Object.keys(specs).join(', ')}.` };
+  if (wantedRole && !allowed.includes(wantedRole)) {
+    return { error: `${spec} ${cls} can be: ${allowed.map((r) => config.roles[r].name).join(' or ')}. Pick a different spec for ${config.roles[wantedRole].name}.` };
+  }
+  return { role: wantedRole || allowed[0], choice: allowed.length > 1 && !wantedRole };
+}
+
+async function charCommand(i) {
+  const sub = i.options.getSubcommand();
+  const g = i.guildId;
+
+  if (sub === 'add') {
+    const name = tidyName(i.options.getString('name'));
+    const cls = i.options.getString('class');
+    const spec = i.options.getString('spec');
+    const r = resolveRole(cls, spec, i.options.getString('role'));
+    if (r.error) return say(i, r.error);
+    const c = chars.upsert(g, i.user.id, { name, cls, spec, role: r.role, makeMain: i.options.getBoolean('main') });
+    const notes = [];
+    if (r.choice) notes.push(`-# ${spec} can also be ${config.classes[cls].specs[spec].slice(1).map((x) => config.roles[x].name).join('/')} — run this again with the **role** option to switch.`);
+    if (c.is_main && !(await syncDiscordRoles(i.member, c))) notes.push('-# (Couldn\'t update your Discord roles — an admin needs to run `/setup roles` and put my role above them.)');
+    return say(i, [`Saved ${view.describeChar(c)}`, ...notes].join('\n'));
+  }
+
+  if (sub === 'list') {
+    const user = i.options.getUser('user') || i.user;
+    const list = chars.list(g, user.id);
+    if (!list.length) return say(i, user.id === i.user.id ? 'No characters yet — add one with `/char add`.' : `${user} hasn't added any characters.`);
+    const lines = list.map((c) => {
+      const att = c.attunes.split(',').filter(Boolean).map((k) => config.attunements[k]?.name).filter(Boolean);
+      return view.describeChar(c) + (att.length ? `\n-# 🔑 Attuned: ${att.join(', ')}` : '');
+    });
+    return say(i, `**${user.username}'s characters**\n${lines.join('\n')}`);
+  }
+
+  const c = chars.byName(g, i.user.id, i.options.getString('name'));
+  if (!c) return say(i, 'You don\'t have a character by that name.');
+
+  if (sub === 'main') {
+    chars.setMain(g, i.user.id, c.id);
+    await syncDiscordRoles(i.member, chars.get(c.id));
+    return say(i, `${c.name} is now your main ⭐`);
+  }
+  if (sub === 'remove') {
+    chars.remove(g, i.user.id, c.id);
+    await syncDiscordRoles(i.member, chars.main(g, i.user.id));
+    return say(i, `Deleted **${c.name}**.`);
+  }
+  if (sub === 'attune') {
+    const key = i.options.getString('attunement');
+    const done = i.options.getBoolean('done') ?? true;
+    chars.setAttune(c.id, key, done);
+    // Any live raid posts showing the 🔑 marker for this character need a refresh.
+    for (const r of raids.upcoming(g)) {
+      if (config.raids[r.kind]?.attune === key && signups.get(r.id, i.user.id)?.char_id === c.id) await refreshRaid(i.client, r.id);
+    }
+    const a = config.attunements[key];
+    return say(i, done ? `🔑 **${c.name}** is attuned for ${a.name} (${a.item}).` : `**${c.name}** is no longer marked attuned for ${a.name}.`);
+  }
+}
+
+// Guild overview: mains grouped by role, with class counts.
+async function rosterCommand(i) {
+  const cls = i.options.getString('class');
+  const alts = i.options.getBoolean('alts');
+  let list = alts ? chars.all(i.guildId) : chars.mains(i.guildId);
+  if (cls) list = list.filter((c) => c.class === cls);
+  if (!list.length) return say(i, 'Nobody has registered a character yet — `/char add` gets it started.');
+
+  const embed = new EmbedBuilder().setColor(view.COLORS.info)
+    .setTitle(`${config.guild.name} roster — ${list.length} ${alts ? 'characters' : 'mains'}${cls ? ` (${cls})` : ''}`)
+    .setFooter({ text: view.TAG });
+  for (const r of Object.keys(config.roles)) {
+    const members = list.filter((c) => c.role === r);
+    const lines = members.map((c) => `${view.classEmoji(c.class)} ${c.name}${alts && !c.is_main ? ' (alt)' : ''}`);
+    let value = lines.join('\n');
+    if (value.length > 1000) value = lines.map((l) => l.replace(' (alt)', '')).join(', ').slice(0, 1000);
+    embed.addFields({ name: `${config.roles[r].emoji} ${config.roles[r].label} (${members.length})`, value: value || '—', inline: true });
+  }
+  const counts = Object.keys(config.classes).map((k) => [k, list.filter((c) => c.class === k).length]).filter(([, n]) => n);
+  embed.setDescription(counts.map(([k, n]) => `${view.classEmoji(k)} ${k} **${n}**`).join(' · '));
+  return i.reply({ embeds: [embed] });
+}
+
+async function meCommand(i) {
+  const sub = i.options.getSubcommand();
+  if (sub === 'dms') {
+    const on = i.options.getBoolean('on');
+    prefs.setDm(i.guildId, i.user.id, on);
+    return say(i, on ? '📬 I\'ll DM you raid reminders.' : '🔕 No more DMs from me. (Channel pings still happen.)');
+  }
+  const lines = raids.upcoming(i.guildId).map((r) => {
+    const s = signups.get(r.id, i.user.id);
+    const c = s?.char_id ? chars.get(s.char_id) : null;
+    const state = s ? `**${s.status === 'confirmed' ? 'signed' : s.status}**${c ? ` as ${c.name}` : ''}` : '*no answer yet*';
+    return `<t:${r.start_ts}:F> — [${r.title}](${view.raidLink(r) || 'https://discord.com'}) · ${state}`;
+  });
+  return say(i, lines.length ? lines.join('\n') : 'Nothing scheduled.');
+}
+
+module.exports = { charCommand, rosterCommand, meCommand, resolveRole, tidyName };

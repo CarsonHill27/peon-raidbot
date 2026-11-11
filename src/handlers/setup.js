@@ -1,0 +1,95 @@
+// /setup — server settings for admins
+const config = require('../config');
+const { settings } = require('../db');
+const { EPHEMERAL, say, updateCalendar } = require('../services');
+
+const reminderList = (s) => (s.reminders === null || s.reminders === undefined ? config.reminderMinutes : s.reminders.split(',').filter(Boolean).map(Number));
+
+async function setupCommand(i) {
+  const sub = i.options.getSubcommand();
+  const g = i.guildId;
+
+  if (sub === 'show') {
+    const s = settings.get(g);
+    const mins = reminderList(s);
+    return say(i, [
+      '**Raid bot settings**',
+      `Officer role: ${s.officer_role_id ? `<@&${s.officer_role_id}>` : 'not set (Manage Server / Manage Events only)'}`,
+      `Calendar channel: ${s.calendar_channel_id ? `<#${s.calendar_channel_id}>` : 'off'}`,
+      `Log channel: ${s.log_channel_id ? `<#${s.log_channel_id}>` : 'off'}`,
+      `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
+      `Discord Events tab: ${s.discord_events ? 'on' : 'off'}`,
+      `Automatic DKP: ${s.dkp_per_raid ? `${s.dkp_per_raid} per raid attended` : 'off'}`,
+      `Raid times are read as: ${config.timezone}`,
+    ].join('\n'));
+  }
+
+  if (sub === 'officer') {
+    const role = i.options.getRole('role');
+    settings.set(g, { officer_role_id: role.id });
+    return say(i, `${role} can now create and manage raids, loot, DKP and attendance.`);
+  }
+
+  if (sub === 'calendar') {
+    const channel = i.options.getChannel('channel');
+    settings.set(g, { calendar_channel_id: channel?.id ?? null, calendar_message_id: null });
+    if (!channel) return say(i, 'Calendar turned off. (You can delete the old calendar message.)');
+    await i.deferReply(EPHEMERAL);
+    await updateCalendar(i.client, g);
+    return i.editReply(settings.get(g).calendar_message_id
+      ? `📅 Calendar is live in ${channel} and will keep itself current. Tip: make that channel read-only for members.`
+      : `I couldn't post in ${channel} — check I can View Channel, Send Messages and Embed Links there, then run this again.`);
+  }
+
+  if (sub === 'log') {
+    const channel = i.options.getChannel('channel');
+    settings.set(g, { log_channel_id: channel?.id ?? null });
+    return say(i, channel ? `📜 Signup changes and officer actions will be logged in ${channel}.` : 'Logging turned off.');
+  }
+
+  if (sub === 'reminders') {
+    const raw = i.options.getString('minutes').trim().toLowerCase();
+    const dms = i.options.getBoolean('dms');
+    let mins = [];
+    if (raw !== 'off' && raw !== 'none' && raw !== '0') {
+      mins = [...new Set(raw.split(/[,\s]+/).filter(Boolean).map(Number))];
+      if (!mins.length || mins.some((m) => !Number.isInteger(m) || m < 1 || m > 2880)) return say(i, 'Give me whole minutes between 1 and 2880, like `60, 15` — or `off`.');
+      mins.sort((a, b) => b - a);
+    }
+    settings.set(g, { reminders: mins.join(','), ...(dms === null ? {} : { dm_reminders: dms ? 1 : 0 }) });
+    return say(i, `${mins.length ? `⏰ I'll ping the roster ${mins.join(' and ')} minutes before each raid.` : '⏰ Reminder pings are off.'} DMs are ${settings.get(g).dm_reminders ? 'on' : 'off'}.`);
+  }
+
+  if (sub === 'events') {
+    const on = i.options.getBoolean('on');
+    settings.set(g, { discord_events: on ? 1 : 0 });
+    return say(i, on ? '🗓️ New raids will also show in the server\'s Events tab (I need the Manage Events / Create Events permission).' : 'Raids won\'t be added to the Events tab anymore.');
+  }
+
+  if (sub === 'dkp') {
+    const points = i.options.getInteger('points');
+    settings.set(g, { dkp_per_raid: points });
+    return say(i, points ? `🪙 Everyone on the roster or bench gets **${points} DKP** when a raid finishes.` : 'Automatic DKP is off. Officers can still use `/dkp award`.');
+  }
+
+  if (sub === 'roles') {
+    await i.deferReply(EPHEMERAL);
+    const names = [config.raiderRoleName, ...Object.values(config.roles).map((r) => r.name), ...Object.keys(config.classes)];
+    const made = [];
+    try {
+      for (const name of names) {
+        if (!i.guild.roles.cache.some((r) => r.name === name)) {
+          await i.guild.roles.create({ name, mentionable: true, reason: 'Raid bot setup' });
+          made.push(name);
+        }
+      }
+    } catch {
+      return i.editReply('I need the **Manage Roles** permission for that.');
+    }
+    return i.editReply(made.length
+      ? `Created: ${made.join(', ')}.\nMembers get these automatically from their main. Drag my bot role **above** them in Server Settings → Roles so I can hand them out.`
+      : 'All roles already exist. 👍');
+  }
+}
+
+module.exports = { setupCommand, reminderList };

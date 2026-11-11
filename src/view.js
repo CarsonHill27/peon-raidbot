@@ -1,0 +1,194 @@
+// Builds everything the bot posts: raid signup cards, party layouts, the calendar, soft-reserve lists, polls.
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
+const config = require('./config');
+const { signups, reserves, raids, polls } = require('./db');
+const { buildGroups, isIn } = require('./roster');
+
+const COLORS = { open: 0x2ecc71, locked: 0xf1c40f, cancelled: 0xe74c3c, done: 0x7f8c8d, info: 0x5865f2 };
+const STATUS_TEXT = { open: '🟢 Signups open', locked: '🔒 Roster locked', cancelled: '❌ Cancelled', done: '✅ Finished' };
+const TAG = `${config.guild.name} · ${config.guild.faction} · ${config.guild.realmType}`;
+
+const classEmoji = (cls) => config.classes[cls]?.emoji || '❔';
+const roleEmoji = (role) => config.roles[role]?.emoji || '❔';
+const hasAttune = (s, key) => (s.attunes || '').split(',').includes(key);
+const attuneKey = (raid) => config.raids[raid.kind]?.attune;
+const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
+const raidLink = (r) => (r.message_id ? `https://discord.com/channels/${r.guild_id}/${r.channel_id}/${r.message_id}` : '');
+const describeChar = (c) => `${classEmoji(c.class)} **${c.name}** — ${c.spec} ${c.class} (${config.roles[c.role].name})${c.is_main ? ' ⭐' : ''}`;
+
+// Discord caps a whole embed at 6000 chars; big rosters fall back to compact lines.
+const embedLength = (e) => {
+  const d = e.data;
+  return (d.title || '').length + (d.description || '').length + (d.footer?.text || '').length
+    + (d.fields || []).reduce((n, f) => n + f.name.length + f.value.length, 0);
+};
+
+// Discord fields max out at 1024 chars; trim politely for 40-mans.
+function fieldText(lines, limit = 990) {
+  if (!lines.length) return '—';
+  let out = '';
+  for (let i = 0; i < lines.length; i++) {
+    const next = (out ? '\n' : '') + lines[i];
+    if ((out + next).length > limit) return `${out}\n…and ${lines.length - i} more`;
+    out += next;
+  }
+  return out;
+}
+
+function raidMessage(raid) {
+  const all = signups.forRaid(raid.id);
+  const key = attuneKey(raid);
+  const marks = (s) => `${s.status === 'late' ? ' ⏰' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
+  const full = (s) => (s.name
+    ? `${classEmoji(s.class)} **${s.name}** · ${s.spec}${marks(s)} — <@${s.user_id}>${s.note ? ` · *${cut(s.note, 40)}*` : ''}`
+    : `<@${s.user_id}>${s.note ? ` · *${cut(s.note, 40)}*` : ''}`);
+  const compact = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${marks(s)}` : `<@${s.user_id}>`);
+
+  // Try the detailed layout first, then tighter ones until it fits Discord's size limit.
+  for (const [line, limit] of [[full, 990], [compact, 990], [compact, 600]]) {
+    const built = build(raid, all, line, limit);
+    if (embedLength(built.embeds[0]) <= 5700) return built;
+  }
+  return build(raid, all, compact, 300);
+}
+
+function build(raid, all, line, limit) {
+  const rostered = all.filter(isIn);
+  const byRole = (r) => rostered.filter((s) => s.role === r);
+  const dpsCount = byRole('melee').length + byRole('ranged').length;
+  const key = attuneKey(raid);
+  const deadlineTs = raid.deadline_min ? raid.start_ts - raid.deadline_min * 60 : 0;
+  const srUsers = raid.sr_count ? new Set(reserves.forRaid(raid.id).map((r) => r.user_id)).size : 0;
+  const repeat = raid.repeat_days === 7 ? 'weekly' : raid.repeat_days === 14 ? 'every two weeks' : raid.repeat_days ? `every ${raid.repeat_days} days` : null;
+
+  const desc = [
+    `🗓️ <t:${raid.start_ts}:F> (<t:${raid.start_ts}:R>)`,
+    `👑 Led by <@${raid.leader_id}>  ·  ${STATUS_TEXT[raid.status] || raid.status}`,
+    `👥 **${rostered.length}/${raid.size}**  ·  🛡️ ${byRole('tank').length}/${raid.cap_tank}  💚 ${byRole('healer').length}/${raid.cap_healer}  ⚔️ ${dpsCount}/${raid.cap_dps}`,
+    deadlineTs && raid.status === 'open' ? `⏳ Signups close <t:${deadlineTs}:R>` : null,
+    raid.sr_count ? `🎁 Soft reserves: ${raid.sr_count} per player · ${srUsers} in so far` : null,
+    repeat ? `🔁 Repeats ${repeat}` : null,
+    key && rostered.some((s) => s.name && !hasAttune(s, key)) ? `🔑 = still needs the ${config.attunements[key].item}` : null,
+    raid.notes ? `\n📝 ${raid.notes}` : null,
+  ].filter(Boolean).join('\n');
+
+  const embed = new EmbedBuilder().setColor(COLORS[raid.status] || COLORS.open).setTitle(`${raid.title}  ·  #${raid.id}`).setDescription(desc);
+
+  for (const r of ['tank', 'healer', 'melee', 'ranged']) {
+    const list = byRole(r);
+    embed.addFields({ name: `${config.roles[r].emoji} ${config.roles[r].label} (${list.length})`, value: fieldText(list.map(line), limit), inline: false });
+  }
+  const others = [
+    ['🤔 Tentative', all.filter((s) => s.status === 'tentative')],
+    ['🪑 Bench', all.filter((s) => s.status === 'bench')],
+    ['🚫 Absent', all.filter((s) => s.status === 'absent')],
+  ];
+  for (const [name, list] of others) {
+    if (list.length) embed.addFields({ name: `${name} (${list.length})`, value: fieldText(list.map(line), limit), inline: false });
+  }
+
+  // Class breakdown in the footer so leaders can eyeball buffs at a glance.
+  const counts = {};
+  rostered.forEach((s) => s.class && (counts[s.class] = (counts[s.class] || 0) + 1));
+  const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(' · ');
+  embed.setFooter({ text: breakdown ? `${breakdown}\n${TAG}` : TAG });
+
+  const live = raid.status === 'open' || raid.status === 'locked';
+  if (!live) return { embeds: [embed], components: [] };
+
+  const btn = (id, label, emoji, style) => new ButtonBuilder().setCustomId(id).setLabel(label).setEmoji(emoji).setStyle(style);
+  const row2 = [
+    btn(`swap:${raid.id}`, 'Character', '🔁', ButtonStyle.Primary),
+    btn(`note:${raid.id}`, 'Note', '📝', ButtonStyle.Secondary),
+  ];
+  if (raid.sr_count) row2.push(btn(`sr:${raid.id}`, 'Soft Reserve', '🎁', ButtonStyle.Secondary));
+  row2.push(btn(`leave:${raid.id}`, 'Remove me', '🗑️', ButtonStyle.Secondary));
+  return {
+    embeds: [embed],
+    components: [
+      new ActionRowBuilder().addComponents(
+        btn(`su:${raid.id}:confirmed`, 'Sign Up', '✅', ButtonStyle.Success),
+        btn(`su:${raid.id}:late`, 'Late', '⏰', ButtonStyle.Secondary),
+        btn(`su:${raid.id}:tentative`, 'Tentative', '🤔', ButtonStyle.Secondary),
+        btn(`su:${raid.id}:bench`, 'Bench', '🪑', ButtonStyle.Secondary),
+        btn(`su:${raid.id}:absent`, 'Absent', '🚫', ButtonStyle.Danger),
+      ),
+      new ActionRowBuilder().addComponents(...row2),
+    ],
+  };
+}
+
+function groupsEmbed(raid) {
+  const rostered = signups.forRaid(raid.id).filter((s) => isIn(s) && s.role);
+  const groups = buildGroups(rostered);
+  const embed = new EmbedBuilder().setColor(COLORS.info).setTitle(`Parties — ${raid.title} #${raid.id}`)
+    .setDescription('Tanks and healers spread out, melee up top, ranged below. 📌 = placed by an officer (`/raid group`).')
+    .setFooter({ text: TAG });
+  groups.forEach((g, i) => {
+    const value = g.map((s) => `${roleEmoji(s.role)} ${classEmoji(s.class)} ${s.name}${s.group_no ? ' 📌' : ''}`).join('\n') || '—';
+    embed.addFields({ name: `Group ${i + 1}`, value, inline: true });
+  });
+  return embed;
+}
+
+function calendarEmbed(guildId) {
+  const list = raids.upcoming(guildId);
+  const embed = new EmbedBuilder().setColor(COLORS.info).setTitle(`📅 ${config.guild.name} raid calendar`).setFooter({ text: `${TAG} · updates by itself` });
+  if (!list.length) return embed.setDescription('Nothing scheduled right now.');
+  const lines = list.slice(0, 20).map((r) => {
+    const n = signups.forRaid(r.id).filter(isIn).length;
+    const link = raidLink(r);
+    return `**<t:${r.start_ts}:F>** (<t:${r.start_ts}:R>)\n${r.status === 'locked' ? '🔒 ' : ''}${link ? `[${r.title}](${link})` : r.title} · ${n}/${r.size} signed`;
+  });
+  return embed.setDescription(cut(lines.join('\n\n'), 4000));
+}
+
+function reservesEmbed(raid) {
+  const rows = reserves.forRaid(raid.id);
+  const names = new Map(signups.forRaid(raid.id).map((s) => [s.user_id, s.name]));
+  const byItem = new Map();
+  for (const r of rows) {
+    const k = r.item.toLowerCase();
+    if (!byItem.has(k)) byItem.set(k, { item: r.item, who: [] });
+    byItem.get(k).who.push(names.get(r.user_id) || `<@${r.user_id}>`);
+  }
+  const lines = [...byItem.values()].sort((a, b) => b.who.length - a.who.length || a.item.localeCompare(b.item))
+    .map((e) => `**${e.item}** (${e.who.length}) — ${e.who.join(', ')}`);
+  let desc = '';
+  for (let i = 0; i < lines.length; i++) {
+    if ((desc + lines[i]).length > 3900) { desc += `\n…and ${lines.length - i} more items (use /raid export for the full list)`; break; }
+    desc += (desc ? '\n' : '') + lines[i];
+  }
+  return new EmbedBuilder().setColor(COLORS.info).setTitle(`🎁 Soft reserves — ${raid.title} #${raid.id}`)
+    .setDescription(desc || 'No reserves yet.').setFooter({ text: `${rows.length} reserves from ${new Set(rows.map((r) => r.user_id)).size} players` });
+}
+
+function pollMessage(poll) {
+  const votes = polls.votes(poll.id);
+  const voters = new Set(votes.map((v) => v.user_id));
+  const counts = poll.options.map((_, i) => votes.filter((v) => v.option_idx === i));
+  const best = Math.max(0, ...counts.map((c) => c.length));
+  const embed = new EmbedBuilder().setColor(poll.status === 'open' ? COLORS.open : COLORS.done)
+    .setTitle(`🗳️ ${poll.title}`)
+    .setDescription(poll.status === 'open'
+      ? `Pick **every** time you can make from the menu below. ${voters.size} ${voters.size === 1 ? 'person has' : 'people have'} answered.`
+      : `Poll closed — ${voters.size} answered.`)
+    .setFooter({ text: `Poll #${poll.id} · ${TAG}` });
+  poll.options.forEach((ts, i) => {
+    const who = counts[i].map((v) => `<@${v.user_id}>`);
+    embed.addFields({
+      name: `${counts[i].length && counts[i].length === best ? '⭐ ' : ''}${i + 1}. ${counts[i].length} can make it`,
+      value: `<t:${ts}:F>\n${cut(who.join(' ') || '—', 900)}`,
+    });
+  });
+  if (poll.status !== 'open') return { embeds: [embed], components: [] };
+  const menu = new StringSelectMenuBuilder().setCustomId(`poll:${poll.id}`).setPlaceholder('Which times work for you?')
+    .setMinValues(0).setMaxValues(poll.options.length)
+    .addOptions(poll.options.map((ts, i) => ({ label: `Option ${i + 1}`, description: require('./time').fmt(ts), value: String(i) })));
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(menu)] };
+}
+
+module.exports = {
+  raidMessage, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage,
+  classEmoji, roleEmoji, describeChar, raidLink, hasAttune, attuneKey, cut, COLORS, TAG,
+};

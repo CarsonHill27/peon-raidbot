@@ -1,0 +1,228 @@
+// Shared actions used by commands, buttons and the background timer.
+const { MessageFlags, PermissionFlagsBits, GuildScheduledEventPrivacyLevel, GuildScheduledEventEntityType } = require('discord.js');
+const config = require('./config');
+const { chars, raids, signups, settings, attendance, dkp, away, prefs } = require('./db');
+const roster = require('./roster');
+const view = require('./view');
+
+const EPHEMERAL = { flags: MessageFlags.Ephemeral };
+const say = (i, content) => (i.deferred || i.replied ? i.followUp({ content, ...EPHEMERAL }) : i.reply({ content, ...EPHEMERAL }));
+const isLive = (raid) => raid && (raid.status === 'open' || raid.status === 'locked');
+
+// Officer = Manage Server / Manage Events, the configured officer role, or the leader of the raid in question.
+function isOfficer(i, raid) {
+  if (raid && raid.leader_id === i.user.id) return true;
+  const perms = i.memberPermissions;
+  if (perms?.has(PermissionFlagsBits.ManageGuild) || perms?.has(PermissionFlagsBits.ManageEvents)) return true;
+  const { officer_role_id } = settings.get(i.guildId);
+  return Boolean(officer_role_id && i.member?.roles?.cache?.has(officer_role_id));
+}
+
+// ---------- audit log + calendar ----------
+async function log(client, guildId, text) {
+  const { log_channel_id } = settings.get(guildId);
+  if (!log_channel_id) return;
+  try {
+    const ch = await client.channels.fetch(log_channel_id);
+    await ch.send({ content: text, allowedMentions: { parse: [] } });
+  } catch (e) {
+    console.warn('Log channel post failed:', e.message);
+  }
+}
+
+async function updateCalendar(client, guildId) {
+  const s = settings.get(guildId);
+  if (!s.calendar_channel_id) return;
+  try {
+    const ch = await client.channels.fetch(s.calendar_channel_id);
+    const payload = { embeds: [view.calendarEmbed(guildId)] };
+    if (s.calendar_message_id) {
+      try {
+        const msg = await ch.messages.fetch(s.calendar_message_id);
+        await msg.edit(payload);
+        return;
+      } catch { /* message was deleted — post a fresh one below */ }
+    }
+    const msg = await ch.send(payload);
+    settings.set(guildId, { calendar_message_id: msg.id });
+  } catch (e) {
+    console.warn('Calendar update failed:', e.message);
+  }
+}
+
+// Many signups can land at once; refresh the calendar a few seconds after the last change.
+const calendarTimers = new Map();
+function touchCalendar(client, guildId) {
+  if (!settings.get(guildId).calendar_channel_id) return;
+  clearTimeout(calendarTimers.get(guildId));
+  const t = setTimeout(() => { calendarTimers.delete(guildId); updateCalendar(client, guildId); }, 4000);
+  t.unref?.();
+  calendarTimers.set(guildId, t);
+}
+
+// ---------- raid posts ----------
+async function refreshRaid(client, raidId) {
+  const raid = raids.get(raidId);
+  if (!raid) return;
+  touchCalendar(client, raid.guild_id);
+  if (!raid.message_id) return;
+  try {
+    const channel = await client.channels.fetch(raid.channel_id);
+    const msg = await channel.messages.fetch(raid.message_id);
+    await msg.edit(view.raidMessage(raid));
+  } catch (e) {
+    console.warn(`Couldn't refresh raid #${raidId}:`, e.message);
+  }
+}
+
+async function announcePromotions(client, raid, userIds) {
+  if (!userIds.length) return;
+  try {
+    const channel = await client.channels.fetch(raid.thread_id || raid.channel_id);
+    await channel.send(`🎉 ${userIds.map((u) => `<@${u}>`).join(' ')} moved off the bench onto the **${raid.title}** roster.`);
+  } catch (e) {
+    console.warn('Promotion notice failed:', e.message);
+  }
+}
+
+// Mirrors a raid into the server's Events tab. Quietly does nothing if the bot lacks the permission.
+async function syncEvent(client, raid, action) {
+  if (raid.kind === 'dungeon' || !settings.get(raid.guild_id).discord_events) return;
+  try {
+    const guild = await client.guilds.fetch(raid.guild_id);
+    if (action === 'delete') {
+      if (raid.event_id) await guild.scheduledEvents.delete(raid.event_id);
+      raids.update(raid.id, { event_id: null });
+      return;
+    }
+    const data = {
+      name: view.cut(raid.title, 100),
+      scheduledStartTime: new Date(raid.start_ts * 1000),
+      scheduledEndTime: new Date((raid.start_ts + raid.duration_min * 60) * 1000),
+      privacyLevel: GuildScheduledEventPrivacyLevel.GuildOnly,
+      entityType: GuildScheduledEventEntityType.External,
+      entityMetadata: { location: `Sign up: ${view.raidLink(raid) || 'see the raid channel'}`.slice(0, 100) },
+      description: view.cut(raid.notes || `${config.guild.name} raid — sign up on the raid post.`, 1000),
+    };
+    if (raid.event_id) await guild.scheduledEvents.edit(raid.event_id, data);
+    else raids.update(raid.id, { event_id: (await guild.scheduledEvents.create(data)).id });
+  } catch (e) {
+    console.warn(`Discord event for raid #${raid.id} skipped:`, e.message);
+  }
+}
+
+/**
+ * Saves a raid, posts its signup card, and does the extras (role ping, thread, Events tab, away list).
+ * Throws if the card can't be posted; the raid is cancelled in that case.
+ */
+async function createRaid(client, row, { signLeader = false } = {}) {
+  const id = raids.create(row);
+  let raid = raids.get(id);
+
+  // Anyone on leave over this date is marked Absent up front.
+  for (const a of away.covering(raid.guild_id, raid.start_ts)) {
+    signups.put(id, a.user_id, chars.main(raid.guild_id, a.user_id)?.id ?? null, 'absent', false, false);
+    signups.setNote(id, a.user_id, a.reason ? `Away: ${a.reason}` : 'Away');
+  }
+  if (signLeader) {
+    const main = chars.main(raid.guild_id, raid.leader_id);
+    if (main) roster.signUp(raid, raid.leader_id, main, 'confirmed');
+  }
+
+  try {
+    const channel = await client.channels.fetch(raid.channel_id);
+    const payload = view.raidMessage(raid);
+    if (raid.mention_role_id) {
+      payload.content = `<@&${raid.mention_role_id}> — new signup is up!`;
+      payload.allowedMentions = { roles: [raid.mention_role_id] };
+    }
+    const msg = await channel.send(payload);
+    raids.update(id, { message_id: msg.id });
+    if (raid.want_thread) {
+      try {
+        const thread = await msg.startThread({ name: view.cut(`${raid.title} — ${require('./time').fmt(raid.start_ts)}`, 100), autoArchiveDuration: 4320 });
+        raids.update(id, { thread_id: thread.id });
+      } catch (e) {
+        console.warn(`Thread for raid #${id} skipped:`, e.message);
+      }
+    }
+  } catch (e) {
+    raids.update(id, { status: 'cancelled' });
+    throw e;
+  }
+  raid = raids.get(id);
+  await syncEvent(client, raid, 'upsert');
+  touchCalendar(client, raid.guild_id);
+  return raids.get(id);
+}
+
+// Closes a raid: freezes the card, records attendance, awards DKP, and posts the next one if it repeats.
+async function finishRaid(client, raid) {
+  raids.update(raid.id, { status: 'done' });
+  const g = raid.guild_id;
+  if (raid.kind !== 'dungeon') {
+    const map = { confirmed: 'present', late: 'late', bench: 'bench', tentative: 'absent', absent: 'absent' };
+    const perRaid = settings.get(g).dkp_per_raid;
+    for (const s of signups.forRaid(raid.id)) {
+      const status = map[s.status];
+      attendance.set(raid.id, s.user_id, s.name || null, status);
+      if (perRaid > 0 && status !== 'absent') dkp.add(g, s.user_id, perRaid, `Attended ${raid.title}`, { raidId: raid.id });
+    }
+  }
+  await refreshRaid(client, raid.id);
+
+  if (raid.repeat_days > 0) {
+    let next = raid.start_ts + raid.repeat_days * 86400;
+    const t = Math.floor(Date.now() / 1000);
+    while (next < t) next += raid.repeat_days * 86400; // in case the bot was offline a while
+    try {
+      await createRaid(client, { ...raid, start_ts: next });
+    } catch (e) {
+      console.warn(`Repeat of raid #${raid.id} failed:`, e.message);
+    }
+  }
+}
+
+// Keeps a member's Discord class/role tags in sync with their main.
+async function syncDiscordRoles(member, main) {
+  if (!member?.guild?.roles?.cache) return false;
+  const managed = [...Object.keys(config.classes), ...Object.values(config.roles).map((r) => r.name), config.raiderRoleName];
+  const byName = (n) => member.guild.roles.cache.find((r) => r.name === n);
+  const want = main ? [main.class, config.roles[main.role].name, config.raiderRoleName] : [];
+  const add = want.map(byName).filter(Boolean).filter((r) => !member.roles.cache.has(r.id));
+  const remove = managed.filter((n) => !want.includes(n)).map(byName).filter((r) => r && member.roles.cache.has(r.id));
+  try {
+    if (add.length) await member.roles.add(add);
+    if (remove.length) await member.roles.remove(remove);
+    return true;
+  } catch {
+    return false; // missing Manage Roles, or the bot's role sits below these roles
+  }
+}
+
+// DMs someone unless they (or the server) turned DMs off. Never throws — plenty of people block DMs.
+async function dm(client, guildId, userId, content) {
+  if (!settings.get(guildId).dm_reminders || !prefs.wantsDm(guildId, userId)) return false;
+  try {
+    await client.users.send(userId, content);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Splits a long list of mentions/lines into messages that fit Discord's 2000-char limit.
+function chunk(parts, sep = ' ', max = 1800) {
+  const out = [];
+  let cur = '';
+  for (const p of parts) {
+    if (cur && (cur + sep + p).length > max) { out.push(cur); cur = p; } else cur = cur ? cur + sep + p : p;
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+
+module.exports = {
+  EPHEMERAL, say, isLive, isOfficer, log, updateCalendar, touchCalendar, refreshRaid, announcePromotions,
+  syncEvent, createRaid, finishRaid, syncDiscordRoles, dm, chunk,
+};

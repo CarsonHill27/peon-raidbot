@@ -1,0 +1,21 @@
+{
+  "name": "peon-raidbot",
+  "version": "2.0.0",
+  "description": "Discord raid signup, roster, loot and attendance bot for <peon> on WoW: Forever",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/index.js",
+    "deploy": "node src/deploy-commands.js",
+    "invite": "node src/invite.js",
+    "test": "node --disable-warning=ExperimentalWarning test/logic.test.js && node --disable-warning=ExperimentalWarning test/smoke.test.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "chrono-node": "^2.10.3",
+    "discord.js": "^14.28.1",
+    "dotenv": "^16.4.5",
+    "luxon": "^3.7.2"
+  }
+}

@@ -1,0 +1,343 @@
+// Plays through a whole guild week against a pretend Discord: every command, button, menu and pop-up.
+process.env.DB_PATH = ':memory:';
+process.env.TIMEZONE = 'America/New_York';
+const assert = require('assert');
+const { makeWorld } = require('./fake');
+const { handle } = require('../src/handlers');
+const { db, chars, raids, signups, reserves, attendance, dkp, settings, loot } = require('../src/db');
+const scheduler = require('../src/scheduler');
+const commands = require('../src/commands');
+
+const w = makeWorld();
+const run = async (kind, user, spec) => { const i = w.interaction(kind, user, spec); await handle(i); return i; };
+const cmd = (user, command, sub, opts = {}, extra = {}) => run('command', user, { command, sub, opts, ...extra });
+const officer = (command, sub, opts = {}, extra = {}) => cmd('lead', command, sub, opts, { admin: true, ...extra });
+const press = (user, customId) => {
+  const r = raids.get(Number(customId.split(':')[1]));
+  const message = r?.message_id ? w.channel(r.channel_id).sent.find((m) => m.id === r.message_id) : undefined;
+  return run('button', user, { customId, message });
+};
+const status = (raidId, u) => signups.get(raidId, u)?.status;
+const card = (raid) => w.channel(raid.channel_id).sent.find((m) => m.id === raid.message_id).payload;
+const now = () => Math.floor(Date.now() / 1000);
+
+(async () => {
+  // ---- every slash command and option in commands.js has a handler path we exercise below ----
+  assert.strictEqual(commands.length, 13);
+
+  // ---- setup ----
+  await officer('setup', 'roles');
+  assert.ok(w.guild.roles.cache.some((r) => r.name === 'Raider') && w.guild.roles.cache.some((r) => r.name === 'Shaman'));
+  await officer('setup', 'officer', { role: 'R_OFFICER' });
+  await officer('setup', 'calendar', { channel: 'calendar' });
+  assert.strictEqual(w.channel('calendar').sent.length, 1);
+  await officer('setup', 'log', { channel: 'log' });
+  assert.ok((await officer('setup', 'reminders', { minutes: 'banana' })).text().includes('whole minutes'));
+  await officer('setup', 'reminders', { minutes: '60, 15', dms: true });
+  await officer('setup', 'events', { on: true });
+  await officer('setup', 'dkp', { points: 10 });
+  assert.ok((await officer('setup', 'show')).text().includes('60, 15 minutes'));
+
+  // ---- characters ----
+  let i = await cmd('lead', 'char', 'add', { name: 'peonlord', class: 'Warrior', spec: 'Protection' });
+  assert.ok(i.text().includes('Peonlord'));
+  assert.ok(w.user('lead').member.roles.cache.some((r) => r.name === 'Tank'), 'main gets Discord role tags');
+  i = await cmd('lead', 'char', 'add', { name: 'Bearbro', class: 'Druid', spec: 'Feral' });
+  assert.strictEqual(chars.byName('G1', 'lead', 'bearbro').role, 'tank');
+  assert.ok(i.text().includes('can also be Melee'));
+  await cmd('lead', 'char', 'add', { name: 'Bearbro', class: 'Druid', spec: 'Feral', role: 'melee' });
+  assert.strictEqual(chars.byName('G1', 'lead', 'bearbro').role, 'melee');
+  i = await cmd('lead', 'char', 'add', { name: 'X', class: 'Mage', spec: 'Fire', role: 'tank' });
+  assert.ok(i.text().includes('can be: Ranged'));
+  i = await cmd('lead', 'char', 'add', { name: 'X', class: 'Mage', spec: 'Holy' });
+  assert.ok(i.text().includes("isn't a Mage spec"));
+  await cmd('lead', 'char', 'list');
+  await cmd('lead', 'char', 'list', { user: 'nobody' });
+  await cmd('lead', 'char', 'main', { name: 'Bearbro' });
+  assert.ok(w.user('lead').member.roles.cache.some((r) => r.name === 'Melee') && !w.user('lead').member.roles.cache.some((r) => r.name === 'Tank'));
+  await cmd('lead', 'char', 'main', { name: 'Peonlord' });
+  await cmd('lead', 'char', 'attune', { name: 'Peonlord', attunement: 'onyxia' });
+  assert.strictEqual(chars.byName('G1', 'lead', 'Peonlord').attunes, 'onyxia');
+
+  // autocomplete
+  i = await run('autocomplete', 'lead', { command: 'char', sub: 'add', focused: 'spec', opts: { class: 'Shaman', spec: 'enh' } });
+  assert.deepStrictEqual(i.out[0].list.map((x) => x.value), ['Enhancement']);
+  i = await run('autocomplete', 'lead', { command: 'lfg', focused: 'dungeon', opts: { dungeon: 'black' } });
+  assert.strictEqual(i.out[0].list.length, 4);
+  i = await run('autocomplete', 'lead', { command: 'char', sub: 'main', focused: 'name', opts: { name: '' } });
+  assert.strictEqual(i.out[0].list.length, 2);
+
+  // ---- raid create ----
+  i = await cmd('pleb', 'raid', 'create', { raid: 'barrow', when: 'tomorrow 8pm' });
+  assert.ok(i.text().includes('Only officers'));
+  i = await officer('raid', 'create', { raid: 'barrow', when: 'whenever' });
+  assert.ok(i.text().includes("Couldn't read"));
+  i = await officer('raid', 'create', {
+    raid: 'barrow', when: 'tomorrow 8pm', notes: 'Bring pots', repeat: 7, mention: 'R_RAIDER', deadline: 2, soft_reserves: 2, thread: true, hours: 2.5,
+  });
+  let raid = raids.upcoming('G1')[0];
+  assert.ok(raid.message_id && raid.thread_id && raid.event_id, 'post, thread and Discord event exist');
+  assert.strictEqual(raid.duration_min, 150);
+  assert.strictEqual(card(raid).content, '<@&R_RAIDER> — new signup is up!');
+  assert.strictEqual(card(raid).components.length, 2);
+  assert.strictEqual(card(raid).components[1].components.length, 4, 'Character, Note, Soft Reserve, Remove me');
+  assert.strictEqual(w.guild.events.length, 1);
+  const B = raid.id;
+
+  // ---- signups via buttons ----
+  await press('lead', `su:${B}:confirmed`);
+  assert.strictEqual(status(B, 'lead'), 'confirmed');
+
+  // brand-new player: class → spec → name pop-up
+  i = await press('newbie', `su:${B}:confirmed`);
+  assert.strictEqual(i.out[0].components[0].components[0].options.length, 9);
+  i = await run('select', 'newbie', { customId: `qc:${B}:confirmed`, values: ['Shaman'] });
+  const specOpts = i.out[0].components[0].components[0].options.map((o) => o.value);
+  assert.ok(specOpts.includes('Enhancement|tank') && specOpts.includes('Enhancement|melee') && specOpts.length === 4);
+  i = await run('select', 'newbie', { customId: `qs:${B}:confirmed:Shaman`, values: ['Enhancement|tank'] });
+  assert.ok(i.modal && i.modal.custom_id === `qn:${B}:confirmed:Shaman:Enhancement:tank`);
+  i = await run('modal', 'newbie', { customId: i.modal.custom_id, fields: { name: 'totemtank' } });
+  assert.strictEqual(status(B, 'newbie'), 'confirmed');
+  assert.strictEqual(chars.main('G1', 'newbie').name, 'Totemtank');
+  assert.ok(i.text().includes('soft reserves'), 'SR nudge shown');
+
+  // third tank → auto bench (cap 2)
+  await cmd('t3', 'char', 'add', { name: 'Shieldy', class: 'Paladin', spec: 'Protection' });
+  i = await press('t3', `su:${B}:confirmed`);
+  assert.strictEqual(status(B, 't3'), 'bench');
+  assert.ok(i.text().includes('bench'));
+
+  // fill out healers + dps
+  const mk = async (u, name, cls, spec, st = 'confirmed') => { await cmd(u, 'char', 'add', { name, class: cls, spec }); return press(u, `su:${B}:${st}`); };
+  await mk('h1', 'Healone', 'Priest', 'Holy');
+  await mk('h2', 'Healtwo', 'Druid', 'Restoration', 'late');
+  await mk('d1', 'Stabby', 'Rogue', 'Combat');
+  await mk('d2', 'Pewpew', 'Mage', 'Frost', 'tentative');
+  await mk('d3', 'Dots', 'Warlock', 'Affliction', 'absent');
+  assert.strictEqual(status(B, 'h2'), 'late');
+  i = await press('ghost', `su:${B}:absent`); // absent needs no character
+  assert.strictEqual(status(B, 'ghost'), 'absent');
+
+  // late player flips back to on-time without losing their place
+  const before = signups.get(B, 'h2').signed_at;
+  await press('h2', `su:${B}:confirmed`);
+  assert.strictEqual(signups.get(B, 'h2').signed_at, before);
+
+  // character swap
+  i = await press('lead', `swap:${B}`);
+  assert.strictEqual(i.out[0].components[0].components[0].options.length, 2);
+  const bear = chars.byName('G1', 'lead', 'Bearbro');
+  i = await run('select', 'lead', { customId: `pick:${B}`, values: [String(bear.id)] });
+  assert.strictEqual(signups.get(B, 'lead').char_id, bear.id);
+  assert.strictEqual(status(B, 't3'), 'confirmed', 'benched tank auto-promoted when the leader swapped to melee');
+  assert.ok(w.channel(raid.thread_id).sent.some((m) => m.payload.content.includes('moved off the bench')));
+
+  // notes
+  i = await press('d1', `note:${B}`);
+  assert.ok(i.modal);
+  i = await run('modal', 'd1', { customId: `notem:${B}`, fields: { note: 'might be 10 late' } });
+  assert.strictEqual(signups.get(B, 'd1').note, 'might be 10 late');
+  assert.ok(JSON.stringify(card(raids.get(B))).includes('might be 10 late'));
+  assert.ok((await press('stranger', `note:${B}`)).text().includes('Pick a signup option first'));
+
+  // soft reserves
+  i = await press('d1', `sr:${B}`);
+  assert.strictEqual(i.modal.components.length, 2);
+  await run('modal', 'd1', { customId: `srm:${B}`, fields: { item0: 'Blade of the Barrow', item1: '' } });
+  await run('modal', 'h1', { customId: `srm:${B}`, fields: { item0: 'blade of the barrow', item1: 'Warden Robes' } });
+  assert.strictEqual(reserves.forRaid(B).length, 3);
+  assert.ok((await press('d3', `sr:${B}`)).text().includes('Sign up first'));
+  i = await cmd('d1', 'sr', 'list', { raid: B });
+  assert.ok(i.out[0].embeds[0].description.includes('(2)'), 'same item grouped regardless of capitals');
+  assert.ok(JSON.stringify(card(raids.get(B))).includes('2 in so far'));
+
+  // ---- officer tools ----
+  await officer('raid', 'list');
+  await cmd('d1', 'me', 'raids');
+  i = await officer('raid', 'missing', { raid: B });
+  assert.ok(i.text().includes("Everyone") || i.text().includes("haven't answered"));
+  await officer('raid', 'groups', { raid: B });
+  i = await officer('raid', 'group', { raid: B, user: 'd1', number: 2 });
+  assert.ok(i.out[0].embeds[0].fields[1].value.includes('Stabby'));
+  await officer('raid', 'group', { raid: B, user: 'd1', number: 0 });
+  await officer('raid', 'edit', { raid: B, title: 'Barrow Deeps — farm', tanks: 3, notes: 'New notes' });
+  assert.strictEqual(raids.get(B).size, 11);
+  assert.ok((await officer('raid', 'edit', { raid: B })).text().includes('Nothing to change'));
+  await officer('raid', 'add', { raid: B, user: 'd2', as: 'confirmed' });
+  assert.strictEqual(status(B, 'd2'), 'confirmed');
+  await officer('raid', 'add', { raid: B, user: 'nochar', as: 'absent' });
+  assert.ok((await officer('raid', 'add', { raid: B, user: 'nochar2' })).text().includes('no characters'));
+  await officer('raid', 'remove', { raid: B, user: 'nochar' });
+  i = await officer('raid', 'ping', { raid: B });
+  assert.ok(i.out[0].content.includes('<@d1>'));
+  await officer('raid', 'ping', { raid: B, who: 'signed', message: 'pots!' });
+  await cmd('lurker', 'char', 'add', { name: 'Lurks', class: 'Hunter', spec: 'Survival' });
+  i = await officer('raid', 'ping', { raid: B, who: 'missing' });
+  assert.ok(i.out[0].content.includes('<@lurker>'));
+  i = await officer('raid', 'export', { raid: B });
+  assert.ok(i.out[0].content.includes('/invite Stabby') && i.out[0].files.length === 1);
+  i = await cmd('pleb', 'raid', 'lock', { raid: B });
+  assert.ok(i.text().includes('Only officers'));
+  i = await cmd('offi', 'raid', 'lock', { raid: B }, { }); // officer by role
+  w.user('offi').member.roles.cache.set('R_OFFICER', { id: 'R_OFFICER' });
+  await cmd('offi', 'raid', 'lock', { raid: B });
+  assert.strictEqual(raids.get(B).status, 'locked');
+  assert.ok((await press('d2', `su:${B}:tentative`)).text().includes('locked'));
+  await press('d2', `su:${B}:absent`);
+  assert.strictEqual(status(B, 'd2'), 'absent', 'absent still allowed while locked');
+  assert.ok((await press('d1', `sr:${B}`)).text().includes('locked'));
+  await officer('raid', 'unlock', { raid: B });
+  await press('d2', `leave:${B}`);
+  assert.strictEqual(status(B, 'd2'), undefined);
+  i = await officer('raid', 'reschedule', { raid: B, when: 'tomorrow 9pm' });
+  assert.ok(i.out[0].content.includes('moved to'));
+  await officer('sr', 'clear', { raid: B, user: 'h1' });
+  assert.strictEqual(reserves.forRaid(B).length, 1);
+
+  // ---- lockout + attunement warnings ----
+  await officer('raid', 'create', { raid: 'barrow', when: 'tomorrow 10pm', title: 'Barrow alt run' });
+  const B2 = raids.upcoming('G1').find((r) => r.title === 'Barrow alt run').id;
+  i = await press('d1', `su:${B2}:confirmed`);
+  // Only clashes when both runs fall inside the same reset week (they do unless the reset lands between them).
+  const { resetWeek } = require('../src/time');
+  const sameWeek = resetWeek(raids.get(B).start_ts).start === resetWeek(raids.get(B2).start_ts).start;
+  assert.strictEqual(i.text().includes('same weekly lockout'), sameWeek);
+  await officer('raid', 'cancel', { raid: B2 });
+  assert.strictEqual(raids.get(B2).status, 'cancelled');
+  assert.strictEqual(card(raids.get(B2)).components.length, 0);
+
+  await officer('raid', 'create', { raid: 'onyxia', when: 'in 3 days at 8pm' });
+  const O = raids.upcoming('G1').find((r) => r.kind === 'onyxia').id;
+  i = await press('d1', `su:${O}:confirmed`);
+  assert.ok(i.text().includes("isn't marked attuned"));
+  assert.ok(JSON.stringify(card(raids.get(O))).includes('🔑'));
+  await cmd('d1', 'char', 'attune', { name: 'Stabby', attunement: 'onyxia' });
+  assert.ok(!JSON.stringify(card(raids.get(O))).includes('🔑'), 'key marker clears after attuning');
+
+  // custom event + lfg
+  await officer('raid', 'create', { raid: 'custom', when: 'in 4 days at 7pm', title: 'Stormwind RP night', size: 40 });
+  assert.strictEqual(raids.upcoming('G1').find((r) => r.kind === 'custom').size, 40);
+  await cmd('d1', 'lfg', null, { dungeon: 'Blackmaw Hold', when: 'now' });
+  const D = raids.upcoming('G1').find((r) => r.kind === 'dungeon').id;
+  assert.strictEqual(status(D, 'd1'), 'confirmed');
+  assert.strictEqual(w.guild.events.length, 3, 'dungeons stay out of the Events tab; cancelled raid removed');
+
+  // ---- away ----
+  i = await cmd('h1', 'away', 'set', { from: 'today', to: 'in 5 days', reason: 'Vacation' });
+  assert.ok(i.text().includes('Marked you Absent'));
+  assert.strictEqual(status(B, 'h1'), 'absent');
+  await officer('raid', 'create', { raid: 'hyjal', when: 'in 2 days at 8pm' });
+  const H = raids.upcoming('G1').find((r) => r.kind === 'hyjal').id;
+  assert.strictEqual(status(H, 'h1'), 'absent', 'new raids pick up away dates');
+  assert.strictEqual(signups.get(H, 'h1').note, 'Away: Vacation');
+  assert.ok((await cmd('h1', 'away', 'set', { from: '12/20', to: '12/10' })).text().length > 0);
+  await cmd('h1', 'away', 'list');
+  await cmd('h1', 'away', 'clear');
+  assert.ok((await cmd('h1', 'away', 'list')).text().includes('Nobody'));
+
+  // ---- schedule poll ----
+  i = await officer('schedule', 'poll', { title: 'Second Hyjal night?', options: 'tomorrow 8pm, in 2 days at 8pm; in 3 days at 9pm', mention: 'R_RAIDER' });
+  assert.strictEqual(i.out[0].embeds[0].fields.length, 3);
+  await run('select', 'd1', { customId: 'poll:1', values: ['0', '2'] });
+  i = await run('select', 'h1', { customId: 'poll:1', values: ['2'] });
+  assert.ok(i.out[0].embeds[0].fields[2].name.includes('⭐') && i.out[0].embeds[0].fields[2].name.includes('2 can make it'));
+  i = await run('autocomplete', 'lead', { command: 'schedule', sub: 'close', focused: 'poll', opts: {} });
+  assert.strictEqual(i.out[0].list.length, 1);
+  i = await officer('schedule', 'close', { poll: 1 });
+  assert.ok(i.out[0].content.includes('Best time'));
+  assert.ok((await run('select', 'd1', { customId: 'poll:1', values: ['1'] })).text().includes('closed'));
+
+  // ---- scheduler: deadline lock, reminders with DMs, finish → attendance + DKP + weekly repeat ----
+  const set = (id, start) => db.prepare("UPDATE raids SET start_ts=?, reminded='', deadline_done=0 WHERE id=?").run(start, id);
+  set(B, now() + 100 * 60); // 100 min out, deadline is 120 min → should lock
+  await scheduler.tick(w.client);
+  assert.strictEqual(raids.get(B).status, 'locked');
+  assert.strictEqual(w.dms.length, 0);
+  db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() + 50 * 60, B);
+  await scheduler.tick(w.client);
+  assert.strictEqual(raids.get(B).reminded, '60');
+  const thread = w.channel(raids.get(B).thread_id);
+  assert.ok(thread.sent.some((m) => m.payload.content.startsWith('⏰')));
+  const dmCount = w.dms.length;
+  assert.ok(dmCount >= 4, 'first reminder DMs the roster');
+  await cmd('d1', 'me', 'dms', { on: false });
+  db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() + 10 * 60, B);
+  await scheduler.tick(w.client);
+  assert.strictEqual(raids.get(B).reminded, '60,15');
+  assert.strictEqual(w.dms.length, dmCount, 'second reminder is channel-only');
+  await scheduler.tick(w.client);
+  assert.strictEqual(thread.sent.filter((m) => m.payload.content.startsWith('⏰')).length, 2, 'no duplicate reminders');
+
+  db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() - 3 * 3600, B);
+  await scheduler.tick(w.client);
+  assert.strictEqual(raids.get(B).status, 'done');
+  assert.strictEqual(card(raids.get(B)).components.length, 0);
+  const att = Object.fromEntries(attendance.forRaid(B).map((a) => [a.user_id, a.status]));
+  assert.strictEqual(att.d1, 'present');
+  assert.strictEqual(att.h1, 'absent');
+  assert.strictEqual(dkp.balance('G1', 'd1'), 10);
+  assert.strictEqual(dkp.balance('G1', 'h1'), 0);
+  const repeat = raids.upcoming('G1').find((r) => r.title === 'Barrow Deeps — farm');
+  assert.ok(repeat && repeat.id !== B && repeat.repeat_days === 7 && repeat.sr_count === 2 && repeat.message_id, 'weekly repeat posted');
+  assert.ok(repeat.start_ts > now());
+  assert.strictEqual(signups.forRaid(repeat.id).length, 0);
+
+  // ---- attendance ----
+  i = await cmd('d1', 'attendance', 'show');
+  assert.ok(i.out[0].embeds[0].title.includes('100%'));
+  i = await cmd('h1', 'attendance', 'show');
+  assert.ok(i.out[0].embeds[0].title.includes('0%'));
+  await officer('attendance', 'mark', { raid: B, user: 'h1', status: 'excused' });
+  assert.ok((await cmd('h1', 'attendance', 'show')).out[0].embeds[0].title.includes('null') === false);
+  await officer('attendance', 'mark', { raid: B, user: 'd1', status: 'noshow' });
+  assert.ok((await cmd('d1', 'attendance', 'show')).out[0].embeds[0].title.includes('0%'));
+  await officer('attendance', 'standings');
+  assert.ok((await officer('attendance', 'mark', { raid: O, user: 'd1', status: 'present' })).text().includes('once the raid is finished'));
+  await cmd('nobody', 'attendance', 'show');
+
+  // ---- loot + DKP ----
+  i = await run('autocomplete', 'lead', { command: 'loot', sub: 'add', focused: 'raid', opts: {} });
+  assert.ok(i.out[0].list.some((x) => x.value === B), 'finished raids offered for loot');
+  i = await cmd('pleb', 'loot', 'add', { item: 'Thing', user: 'd1' });
+  assert.ok(i.text().includes('Only officers'));
+  i = await officer('loot', 'add', { item: 'Blade of the Barrow', user: 'd1', raid: B, type: 'dkp', cost: 4 });
+  assert.ok(i.out[0].content.includes('soft-reserved') && i.out[0].content.includes('Stabby'));
+  assert.strictEqual(dkp.balance('G1', 'd1'), 6);
+  await officer('loot', 'add', { item: 'Warden Robes', user: 'h1' });
+  i = await cmd('d1', 'loot', 'history', { item: 'blade' });
+  assert.ok(i.out[0].embeds[0].description.includes('Blade of the Barrow'));
+  await cmd('d1', 'loot', 'history', { user: 'h1' });
+  await officer('loot', 'remove', { id: loot.history('G1', { userId: 'd1' })[0].id });
+  assert.strictEqual(dkp.balance('G1', 'd1'), 10, 'deleting loot refunds DKP');
+  await officer('dkp', 'award', { amount: 5, reason: 'First kill', raid: B });
+  assert.strictEqual(dkp.balance('G1', 't3'), 15);
+  await officer('dkp', 'award', { amount: -3, reason: 'Stood in fire', user: 't3' });
+  assert.strictEqual(dkp.balance('G1', 't3'), 12);
+  assert.ok((await officer('dkp', 'award', { amount: 5, reason: 'x' })).text().includes('Pick either'));
+  await cmd('t3', 'dkp', 'show');
+  await cmd('t3', 'dkp', 'standings');
+
+  // ---- finish by hand, roster, help, char remove ----
+  await officer('raid', 'finish', { raid: O });
+  assert.strictEqual(raids.get(O).status, 'done');
+  assert.ok((await officer('raid', 'lock', { raid: O })).text().includes('already done'));
+  assert.ok((await press('d1', `su:${O}:confirmed`)).text().includes('closed'));
+  await officer('raid', 'export', { raid: O });
+  i = await cmd('d1', 'roster', null, {});
+  assert.ok(i.out[0].embeds[0].title.includes('mains'));
+  await cmd('d1', 'roster', null, { class: 'Druid', alts: true });
+  i = await cmd('d1', 'help');
+  assert.strictEqual(i.out[0].embeds[0].fields.length, 7);
+  await cmd('lead', 'char', 'remove', { name: 'Peonlord' });
+  assert.strictEqual(chars.main('G1', 'lead').name, 'Bearbro');
+
+  // calendar message got created once and edited in place (debounced edits may still be pending)
+  await new Promise((r) => setTimeout(r, 4500));
+  assert.strictEqual(w.channel('calendar').sent.length, 1);
+  assert.ok(w.channel('calendar').sent[0].edits >= 1);
+  assert.ok(w.channel('log').sent.length > 20, 'audit log filled in');
+  assert.strictEqual(settings.get('G1').dkp_per_raid, 10);
+
+  console.log('✅ full walkthrough passed (commands, buttons, menus, pop-ups, timer)');
+  process.exit(0);
+})().catch((e) => { console.error(e); process.exit(1); });

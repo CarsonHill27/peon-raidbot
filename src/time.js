@@ -1,0 +1,40 @@
+// Turns things like "thursday 8pm", "12/9 7:30pm", "tomorrow 9pm" into a unix timestamp
+// in the configured timezone, no matter what timezone the bot's machine runs in.
+const chrono = require('chrono-node');
+const { DateTime } = require('luxon');
+const config = require('./config');
+
+// needTime: require an explicit hour. If false, a bare date means the start of that day (or end, with endOfDay).
+function parseWhen(text, { zone = config.timezone, nowMs = Date.now(), needTime = true, endOfDay = false, allowPast = false } = {}) {
+  const wall = DateTime.fromMillis(nowMs, { zone });
+  // chrono works in the machine's local time, so hand it a Date whose local fields = the guild's wall clock.
+  const ref = new Date(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
+  const [result] = chrono.parse(String(text), ref, { forwardDate: true });
+  if (!result) return { error: `Couldn't read "${text}" as a date. Try something like "thursday 8pm" or "12/9 7:30pm".` };
+  const s = result.start;
+  const hasTime = s.isCertain('hour');
+  if (needTime && !hasTime) return { error: `Add a time too, like "thursday 8pm" (got "${text}").` };
+
+  let dt = DateTime.fromObject(
+    { year: s.get('year'), month: s.get('month'), day: s.get('day'), hour: hasTime ? s.get('hour') : 0, minute: hasTime ? s.get('minute') || 0 : 0 },
+    { zone },
+  );
+  if (!dt.isValid) return { error: 'That date doesn\'t look valid.' };
+  if (!hasTime && endOfDay) dt = dt.endOf('day');
+  const ts = Math.floor(dt.toSeconds());
+  // A bare date ("today") is allowed to have started already; an exact time is not.
+  if (!allowPast && hasTime && ts < Math.floor(nowMs / 1000) - 60) return { error: 'That time is in the past.' };
+  return { ts };
+}
+
+// Start and end (unix seconds) of the raid lockout week containing ts.
+function resetWeek(ts, zone = config.timezone, reset = config.reset) {
+  const dt = DateTime.fromSeconds(ts, { zone });
+  let start = dt.set({ weekday: reset.weekday, hour: reset.hour, minute: 0, second: 0, millisecond: 0 });
+  if (start > dt) start = start.minus({ weeks: 1 });
+  return { start: Math.floor(start.toSeconds()), end: Math.floor(start.plus({ weeks: 1 }).toSeconds()) };
+}
+
+const fmt = (ts, zone = config.timezone) => DateTime.fromSeconds(ts, { zone }).toFormat('ccc LLL d, h:mm a');
+
+module.exports = { parseWhen, resetWeek, fmt };

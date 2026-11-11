@@ -1,0 +1,98 @@
+# <peon> Raid Bot
+
+A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles raid signups, rosters, parties, soft reserves, loot, DKP, attendance, time-off and scheduling — the same job as Raid-Helper / RaidPlanner, but ours, and already set up for Forever's classes and the December 9 launch raids: Barrow Deeps (10), Hyjal Summit (20) and Onyxia's Lair (40).
+
+## What it does
+
+**Raid posts.** An officer posts a raid with a time like "thursday 8pm". The bot puts up a live signup card: the time shown in each person's own timezone, a countdown, and the roster split into Tanks / Healers / Melee / Ranged with a class count at the bottom.
+
+**One-press signup.** Buttons for Sign Up, Late, Tentative, Bench and Absent, plus Character (bring an alt), Note (tell the leader something), Soft Reserve, and Remove me. Someone brand new just presses Sign Up — the bot asks for their class, spec and character name right there, once, and remembers it.
+
+**Role caps, bench and auto-promote.** Each raid has slots per role. If tanks are full, the next tank lands on the bench automatically. When a spot opens, the first person in line is moved up and pinged. People who chose Bench on purpose are left alone.
+
+**Deadlines and locking.** A raid can close signups a set number of hours before start, or an officer can lock it by hand. While locked, people can still mark themselves Absent so the leader knows.
+
+**Reminders.** Pings the roster 60 and 15 minutes before start (changeable), and DMs each person once. Anyone can turn their own DMs off.
+
+**Repeating raids.** Mark a raid weekly or every two weeks and the next one posts itself when this one ends, with the same settings.
+
+**Soft reserves.** Turn on 1–5 reserves per player for a raid. People type their items in a pop-up; anyone can see who reserved what, grouped by item.
+
+**Parties.** One command splits the roster into 5-man groups — tanks and healers spread out, melee together, ranged together. Officers can pin specific people to specific groups and the rest fills in around them.
+
+**Export.** Download the roster as a spreadsheet file, plus ready-to-paste in-game invite macros.
+
+**Loot log and DKP.** Record who got what and how (main spec, off spec, soft reserve, DKP…). DKP is optional: award it by hand, per raid, or automatically for attending; spending it on loot comes off the balance.
+
+**Attendance.** Recorded automatically when a raid finishes. Officers can correct no-shows or excuse someone. Everyone can see their own percentage; there's a guild-wide table too.
+
+**Time off.** Members say when they're away; they're marked Absent on every raid in that window, including ones posted later.
+
+**Schedule polls.** Not sure which night works? Post a few candidate times, people tick every one they can make, and the bot shows the winner.
+
+**Lockout and attunement warnings.** If someone signs the same character into the same raid twice in one weekly reset, they get a heads-up. On Onyxia posts, anyone not yet marked as having the Drakefire Amulet shows a key icon.
+
+**Calendar channel.** An always-current list of upcoming raids in a channel of your choice. Raids also appear in Discord's own Events tab.
+
+**Dungeon groups.** Anyone can post a quick 5-man for any of Forever's 28 dungeons.
+
+**Discord roles.** Optional: the bot creates Raider, Tank/Healer/Melee/Ranged and one role per class, and keeps each member's tags matched to their main — so you can ping @Healer or @Shaman.
+
+**Audit log.** Optional channel where every signup change and officer action is noted.
+
+## Commands
+
+| Command | Who | What |
+|---|---|---|
+| /help | Anyone | Short guide inside Discord |
+| /char add · list · main · remove · attune | Anyone | Manage your characters |
+| /roster | Anyone | Everyone's mains by role and class |
+| /raid list · /me raids | Anyone | What's coming up, and what you answered |
+| /raid groups · /raid missing | Anyone | Party layout; who hasn't answered |
+| /lfg | Anyone | Post a 5-man dungeon group |
+| /away set · list · clear | Anyone | Time off |
+| /sr list | Anyone | Soft reserves on a raid |
+| /loot history · /dkp show · /dkp standings | Anyone | Loot and points |
+| /attendance show · standings | Anyone | Attendance |
+| /me dms | Anyone | Turn your DM reminders on or off |
+| /raid create · edit · reschedule | Officers | Post and change raids |
+| /raid lock · unlock · cancel · finish | Officers, raid leader | Control a raid |
+| /raid add · remove · group · ping · export | Officers, raid leader | Manage the roster |
+| /loot add · remove · /dkp award · /attendance mark · /sr clear | Officers | Records |
+| /schedule poll · close | Officers | Find a time that works |
+| /setup … | Admins | Officer role, role tags, calendar, log, reminders, Events tab, automatic DKP |
+
+"Officer" means anyone with Manage Server or Manage Events, plus the role you choose with /setup officer. Whoever posted a raid can always manage that raid.
+
+## Setting it up
+
+The Discord application already exists (it's called **<peon> Raid Bot** in the Developer Portal). What's left:
+
+1. **Get the bot's token.** Developer Portal → <peon> Raid Bot → **Bot** → **Reset Token** → copy it. This is the bot's password; never share or post it.
+2. **Fill in the settings file.** In this folder, make a copy of `.env.example` named `.env`. Paste the token after `DISCORD_TOKEN=`. Put your server's ID after `GUILD_ID=` (in Discord: Settings → Advanced → turn on Developer Mode, then right-click the server icon → Copy Server ID).
+3. **Invite the bot.** Double-click `invite-link.bat` (or run `npm run invite`) and open the link it prints. Pick the <peon> server and approve.
+4. **Start it.** Double-click `start.bat`. The first run installs what it needs and registers the slash commands; after that it just starts. Leave the window open — closing it turns the bot off.
+5. **In Discord:**
+   - `/setup officer` — pick your officer role.
+   - `/setup roles` — optional role tags. Afterwards drag the bot's own role **above** the new roles in Server Settings → Roles.
+   - `/setup calendar` and `/setup log` — optional channels.
+   - Post your first raid with `/raid create`.
+
+No "privileged intents" need switching on in the Developer Portal.
+
+### Keeping it online
+
+The bot only runs while its window is open. For 24/7, put this folder on something that's always on — a cheap VPS, a Raspberry Pi, or a small AWS instance — and run the same start step there. Everything it knows is in one file, `data/raidbot.db`. Back that file up and you've backed up everything.
+
+One caution: this folder currently lives inside OneDrive. That's fine for the code, but OneDrive will try to sync the thousands of small files the install step creates and the live data file. If you run the bot from this PC long-term, move the folder somewhere outside OneDrive (for example `C:\raidbot`).
+
+## Tweaking it
+
+Everything you'd want to change is in `src/config.js`, written to be readable without knowing code: raid sizes and role caps, the class and spec list, the icon used for each class and role (swap in custom server emojis), default reminder times, the weekly reset day, the dungeon list, and loot types. When Blizzard adds raids, add a line there and run `npm run deploy` so it appears in the raid picker.
+
+Two things in there are educated guesses to adjust once you know better:
+
+- **Role caps** (Onyxia 4 tanks / 10 healers / 26 DPS, Hyjal 3/5/12, Barrow 2/3/5).
+- **Weekly reset** — set to Tuesday 10am Eastern. Blizzard has only said Forever raids reset weekly, not the exact time. It's only used for the "same lockout" warning.
+
+`npm test` runs an offline rehearsal — a pretend guild week covering every command, button and pop-up — without touching Discord.
