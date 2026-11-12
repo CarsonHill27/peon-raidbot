@@ -17,6 +17,9 @@ async function setupCommand(i) {
       `Officer role: ${s.officer_role_id ? `<@&${s.officer_role_id}>` : 'not set (Manage Server / Manage Events only)'}`,
       `Calendar channel: ${s.calendar_channel_id ? `<#${s.calendar_channel_id}>` : 'off'}`,
       `Log channel: ${s.log_channel_id ? `<#${s.log_channel_id}>` : 'off'}`,
+      `Raid signups post in: ${s.raid_channel_id ? `<#${s.raid_channel_id}>` : 'wherever /raid create is used'}`,
+      `Dungeon groups post in: ${s.dungeon_channel_id ? `<#${s.dungeon_channel_id}>` : 'wherever /lfg is used'}`,
+      `LFG chat: ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'not set'}`,
       `Voice channels: ${voice.list(g).length ? voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ') : 'none set — add some with /setup voice'}`,
       `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
       `Discord Events tab: ${s.discord_events ? 'on' : 'off'}`,
@@ -46,6 +49,22 @@ async function setupCommand(i) {
     const channel = i.options.getChannel('channel');
     settings.set(g, { log_channel_id: channel?.id ?? null });
     return say(i, channel ? `📜 Signup changes and officer actions will be logged in ${channel}.` : 'Logging turned off.');
+  }
+
+  if (sub === 'channels') {
+    const picked = { raid_channel_id: i.options.getChannel('raids'), dungeon_channel_id: i.options.getChannel('dungeons'), chat_channel_id: i.options.getChannel('chat') };
+    if (i.options.getBoolean('reset')) settings.set(g, { raid_channel_id: null, dungeon_channel_id: null, chat_channel_id: null });
+    const changes = Object.fromEntries(Object.entries(picked).filter(([, ch]) => ch).map(([k, ch]) => [k, ch.id]));
+    settings.set(g, changes);
+    const s = settings.get(g);
+    const show = (id) => (id ? `<#${id}>` : 'wherever the command is used');
+    return say(i, [
+      '**Channel routing**',
+      `Raid signups (\`/raid create\`): ${show(s.raid_channel_id)}`,
+      `Dungeon groups (\`/lfg\`): ${show(s.dungeon_channel_id)}`,
+      `LFG chat (heads-up for each new signup, reminders, bench call-ups, quest sheets): ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'same channel as the signup'}`,
+      '-# Make sure I can View Channel, Send Messages and Embed Links in each of them. To limit which channels people can *type* commands in: Server Settings → Integrations → RaidBot.',
+    ].join('\n'));
   }
 
   if (sub === 'voice') {

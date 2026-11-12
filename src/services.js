@@ -1,5 +1,5 @@
 // Shared actions used by commands, buttons and the background timer.
-const { MessageFlags, PermissionFlagsBits, GuildScheduledEventPrivacyLevel, GuildScheduledEventEntityType, GuildScheduledEventStatus } = require('discord.js');
+const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags, PermissionFlagsBits, GuildScheduledEventPrivacyLevel, GuildScheduledEventEntityType, GuildScheduledEventStatus } = require('discord.js');
 const config = require('./config');
 const { chars, raids, signups, settings, attendance, dkp, away, prefs, voice } = require('./db');
 const roster = require('./roster');
@@ -85,11 +85,15 @@ async function refreshRaid(client, raidId) {
   }
 }
 
+// Where the bot talks about a raid (reminders, bench call-ups, quest sheets): the raid's own thread if it has one,
+// otherwise the server's LFG chat channel if one is set, otherwise the channel the signup is in.
+const chatChannelId = (raid) => raid.thread_id || settings.get(raid.guild_id).chat_channel_id || raid.channel_id;
+
 async function announcePromotions(client, raid, userIds) {
   if (!userIds.length) return;
   try {
-    const channel = await client.channels.fetch(raid.thread_id || raid.channel_id);
-    await channel.send(`🎉 ${userIds.map((u) => `<@${u}>`).join(' ')} moved off the bench onto the **${raid.title}** roster.`);
+    const channel = await client.channels.fetch(chatChannelId(raid));
+    await channel.send(`🎉 ${userIds.map((u) => `<@${u}>`).join(' ')} moved off the bench onto the **${raid.title}** roster. ${view.raidLink(raid)}`);
   } catch (e) {
     console.warn('Promotion notice failed:', e.message);
   }
@@ -218,6 +222,22 @@ async function createRaid(client, row, { signLeader = false } = {}) {
   raid = raids.get(id);
   await syncEvent(client, raid, 'upsert');
   touchCalendar(client, raid.guild_id);
+
+  // Signups live in the recruitment channels; the LFG chat gets a short heads-up that links to the new post.
+  const chatId = settings.get(raid.guild_id).chat_channel_id;
+  if (chatId && chatId !== raid.channel_id) {
+    try {
+      const chat = await client.channels.fetch(chatId);
+      const filled = signups.forRaid(id).filter(roster.isIn).length;
+      await chat.send({
+        content: `📣 <@${raid.leader_id}> is putting together **${raid.title}** — <t:${raid.start_ts}:F> (<t:${raid.start_ts}:R>) · ${filled} of ${raid.size} so far`,
+        components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open the signup').setURL(view.raidLink(raid)))],
+        allowedMentions: { parse: [] },
+      });
+    } catch (e) {
+      console.warn(`Heads-up for raid #${id} in the chat channel failed:`, e.message);
+    }
+  }
   return raids.get(id);
 }
 
@@ -292,5 +312,5 @@ function chunk(parts, sep = ' ', max = 1800) {
 
 module.exports = {
   EPHEMERAL, say, isLive, zoneFor, isOfficer, log, updateCalendar, touchCalendar, refreshRaid, announcePromotions,
-  syncEvent, createRaid, finishRaid, assignVoice, dropRaid, reminderMarks, syncDiscordRoles, dm, chunk,
+  chatChannelId, syncEvent, createRaid, finishRaid, assignVoice, dropRaid, reminderMarks, syncDiscordRoles, dm, chunk,
 };

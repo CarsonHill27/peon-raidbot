@@ -2,16 +2,16 @@
 // wraps up finished raids (attendance, DKP, repeats) and keeps the calendar's "in 2 hours" text honest.
 const { raids, signups, settings, now } = require('./db');
 const roster = require('./roster');
-const { refreshRaid, finishRaid, dm, chunk, updateCalendar, log, reminderMarks } = require('./services');
+const { refreshRaid, finishRaid, dm, chunk, updateCalendar, log, reminderMarks, chatChannelId } = require('./services');
 const view = require('./view');
 
 async function sendReminder(client, raid, minutes, firstOne) {
   const people = signups.forRaid(raid.id).filter((s) => roster.isIn(s) || s.status === 'tentative');
   if (!people.length) return;
   try {
-    const ch = await client.channels.fetch(raid.thread_id || raid.channel_id);
+    const ch = await client.channels.fetch(chatChannelId(raid));
     const parts = chunk(people.map((s) => `<@${s.user_id}>`));
-    await ch.send(`⏰ **${raid.title}** starts <t:${raid.start_ts}:R>! ${minutes >= 45 ? 'Sort your consumables and repairs.' : 'Get online and head to the entrance.'}${raid.voice_channel_id ? ` Voice: <#${raid.voice_channel_id}>` : ''}\n${parts[0]}`);
+    await ch.send(`⏰ **${raid.title}** starts <t:${raid.start_ts}:R>! ${minutes >= 45 ? 'Sort your consumables and repairs.' : 'Get online and head to the entrance.'}${raid.voice_channel_id ? ` Voice: <#${raid.voice_channel_id}>` : ''} ${view.raidLink(raid)}\n${parts[0]}`);
     for (const p of parts.slice(1)) await ch.send(p);
   } catch (e) {
     console.warn(`Reminder for #${raid.id} failed:`, e.message);

@@ -211,6 +211,36 @@ const now = () => Math.floor(Date.now() / 1000);
   await officer('sr', 'clear', { raid: B, user: 'h1' });
   assert.strictEqual(reserves.forRaid(B).length, 1);
 
+  // ---- channel routing: signups land in recruitment channels, the LFG chat gets a heads-up ----
+  i = await officer('setup', 'channels', { raids: 'raid-recruitment', dungeons: 'dungeon-recruitment', chat: 'lfg-chat' });
+  assert.ok(i.text().includes('<#raid-recruitment>') && i.text().includes('<#lfg-chat>'));
+  i = await cmd('d1', 'lfg', null, { dungeon: 'Maraudon', when: 'in 8 days at 8pm' }, { channelId: 'lfg-chat' });
+  const routed = raids.upcoming('G1').find((r) => r.title === 'Maraudon');
+  assert.strictEqual(routed.channel_id, 'dungeon-recruitment');
+  assert.ok(w.channel('dungeon-recruitment').sent.some((m) => m.id === routed.message_id));
+  const headsUp = w.channel('lfg-chat').sent.at(-1).payload;
+  assert.ok(headsUp.content.includes('putting together **Maraudon**') && headsUp.components[0].components[0].url.includes(`/dungeon-recruitment/${routed.message_id}`));
+  assert.ok(i.text().includes('<#dungeon-recruitment>'));
+  await officer('raid', 'create', { raid: 'custom', when: 'in 8 days at 8pm', title: 'Routed raid' }, { channelId: 'lfg-chat' });
+  const routedRaid = raids.upcoming('G1').find((r) => r.title === 'Routed raid');
+  assert.strictEqual(routedRaid.channel_id, 'raid-recruitment');
+  await officer('raid', 'create', { raid: 'custom', when: 'in 8 days at 8pm', title: 'Hand-placed raid', channel: 'officers' });
+  assert.strictEqual(raids.upcoming('G1').find((r) => r.title === 'Hand-placed raid').channel_id, 'officers', 'an explicit channel still wins');
+  // quest sheet from the button goes to the chat channel, once
+  const routedMsg = w.channel('dungeon-recruitment').sent.find((m) => m.id === routed.message_id);
+  i = await run('button', 'h2', { customId: `q:${routed.id}`, message: routedMsg, channelId: 'dungeon-recruitment' });
+  assert.ok(i.out[0].flags && i.text().includes('<#lfg-chat>'));
+  assert.ok(w.channel('lfg-chat').sent.at(-1).payload.embeds[0].title.includes('Maraudon'));
+  i = await run('button', 'h1', { customId: `q:${routed.id}`, message: routedMsg, channelId: 'dungeon-recruitment' });
+  assert.ok(i.text().includes('already posted') && i.text().includes('/lfg-chat/'));
+  // bench call-ups go to the chat too
+  const chatCount = w.channel('lfg-chat').sent.length;
+  await run('button', 'lead', { customId: `su:${routed.id}:confirmed`, message: routedMsg, channelId: 'dungeon-recruitment' }); // lead is on Bearbro (melee)
+  for (const r of raids.upcoming('G1').filter((x) => ['Maraudon', 'Routed raid', 'Hand-placed raid'].includes(x.title))) await officer('raid', 'cancel', { raid: r.id });
+  assert.ok(w.channel('lfg-chat').sent.length >= chatCount);
+  await officer('setup', 'channels', { reset: true });
+  assert.strictEqual(settings.get('G1').raid_channel_id, null);
+
   // ---- voice channels: each raid gets a free one for its time slot ----
   i = await officer('setup', 'voice', { channel: 'VC1' });
   await officer('setup', 'voice', { channel: 'VC2' });

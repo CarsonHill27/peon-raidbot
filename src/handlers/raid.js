@@ -1,7 +1,7 @@
 // /raid and /lfg
 const { AttachmentBuilder } = require('discord.js');
 const config = require('../config');
-const { chars, raids, signups, reserves } = require('../db');
+const { chars, raids, signups, reserves, settings } = require('../db');
 const roster = require('../roster');
 const view = require('../view');
 const { parseWhen } = require('../time');
@@ -31,7 +31,9 @@ async function create(i) {
   const when = parseWhen(i.options.getString('when'), { zone: zoneFor(i) });
   if (when.error) return say(i, when.error);
   const title = i.options.getString('title') || (preset ? preset.name : 'Guild event');
-  const channel = i.options.getChannel('channel') || i.channel;
+  // Where it goes: the channel picked on the command, else the server's raid-recruitment channel, else right here.
+  const homeId = settings.get(i.guildId).raid_channel_id;
+  const channel = i.options.getChannel('channel') || (homeId ? await i.client.channels.fetch(homeId).catch(() => null) : null) || i.channel;
 
   await i.deferReply(EPHEMERAL);
   let raid;
@@ -227,15 +229,15 @@ async function lfgCommand(i) {
   await i.deferReply(EPHEMERAL);
   try {
     const raid = await createRaid(i.client, {
-      guild_id: i.guildId, channel_id: i.channelId, kind: 'dungeon', title: i.options.getString('dungeon'),
+      guild_id: i.guildId, channel_id: settings.get(i.guildId).dungeon_channel_id || i.channelId, kind: 'dungeon', title: i.options.getString('dungeon'),
       start_ts: when.ts, size: d.size, cap_tank: d.comp.tank, cap_healer: d.comp.healer, cap_dps: d.comp.dps,
       leader_id: i.user.id, notes: i.options.getString('notes'), duration_min: 120,
       voice_channel_id: i.options.getChannel('voice')?.id || null,
     }, { signLeader: true }); // the poster is signed in with their main
     touchCalendar(i.client, i.guildId);
-    return i.editReply(`Group posted for **${raid.title}** at <t:${raid.start_ts}:t>${raid.event_id ? ' (and added to the Events tab)' : ''}${raid.voice_channel_id ? ` · voice: <#${raid.voice_channel_id}>` : ''}. ${chars.main(i.guildId, i.user.id) ? 'You\'re signed in with your main.' : 'Press Sign Up on it to join your own group.'}`);
+    return i.editReply(`Group posted in <#${raid.channel_id}> for **${raid.title}** at <t:${raid.start_ts}:t>${raid.event_id ? ' (and added to the Events tab)' : ''}${raid.voice_channel_id ? ` · voice: <#${raid.voice_channel_id}>` : ''}. ${chars.main(i.guildId, i.user.id) ? 'You\'re signed in with your main.' : 'Press Sign Up on it to join your own group.'} ${view.raidLink(raid)}`);
   } catch (e) {
-    return i.editReply(`Couldn't post here — I need Send Messages and Embed Links in this channel. (${e.message})`);
+    return i.editReply(`Couldn't post the group — I need View Channel, Send Messages and Embed Links in ${settings.get(i.guildId).dungeon_channel_id ? `<#${settings.get(i.guildId).dungeon_channel_id}>` : 'this channel'}. (${e.message})`);
   }
 }
 

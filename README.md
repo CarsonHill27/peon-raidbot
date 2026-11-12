@@ -18,6 +18,8 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **In progress and Finished.** When the start time arrives, the card switches to "In progress" and the signup buttons are replaced by a single **Finished** button (plus Quests, and Join in if there's still a spot). A run posted for "right now" keeps its normal signup buttons for its first ten minutes so the group can form. The raid leader or an officer presses it to close the raid, record attendance and end the Discord event; on dungeon runs anyone in the group can. If nobody presses it, the raid still closes by itself at its scheduled end.
 
+**Channel routing.** `/setup channels` sets three places: a raid-recruitment channel where raid signups are posted, a dungeon-recruitment channel where `/lfg` groups are posted, and an LFG chat. People can use the commands from anywhere — the signup always lands in the right recruitment channel, and the LFG chat gets a one-line heads-up with a button that jumps to it. Reminders, bench call-ups and quest sheets also go to the LFG chat, so the recruitment channels stay nothing but signups. (To limit where commands can be typed at all, use Discord's own Server Settings → Integrations.)
+
 **Voice channels.** Tell the bot which voice channels it can use (`/setup voice`, once per channel — each can be for raids, dungeons or both). Every new raid or run is then given the first channel that's free for its whole time slot, so two events never land in the same room. It shows on the signup, in the Discord event and in the reminder ping. If everything is taken the raid simply has no channel; an officer can always set one by hand.
 
 **Deadlines and locking.** A raid can close signups a set number of hours before start, or an officer can lock it by hand. While locked, people can still mark themselves Absent so the leader knows.
@@ -74,7 +76,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /raid add · remove · group · ping · export | Officers, raid leader | Manage the roster |
 | /loot add · remove · /dkp award · /attendance mark · /sr clear | Officers | Records |
 | /schedule poll · close | Officers | Find a time that works |
-| /setup … | Admins | Officer role, role tags, voice channels, calendar, log, reminders, Events tab, automatic DKP |
+| /setup … | Admins | Officer role, role tags, channel routing, voice channels, calendar, log, reminders, Events tab, automatic DKP |
 
 "Officer" means anyone with Manage Server or Manage Events, plus the role you choose with /setup officer. Whoever posted a raid can always manage that raid.
 

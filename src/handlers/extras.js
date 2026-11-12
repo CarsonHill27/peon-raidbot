@@ -6,7 +6,7 @@ const roster = require('../roster');
 const view = require('../view');
 const { parseWhen } = require('../time');
 const questData = require('../quests');
-const { EPHEMERAL, say, isOfficer, zoneFor, refreshRaid, log } = require('../services');
+const { EPHEMERAL, say, isOfficer, zoneFor, refreshRaid, log, chatChannelId } = require('../services');
 
 const ATTENDED = ['present', 'late', 'bench'];
 const STATUS_ICON = { present: '✅', late: '⏰', bench: '🪑', absent: '🚫', noshow: '❌', excused: '➖' };
@@ -271,11 +271,25 @@ async function questsButton(i) {
   if (!keys.length) return say(i, 'No quest sheet for this one — try `/quests`.');
   // Posted for the whole channel, but only once per raid so the button can't be used to spam.
   if (raid.quests_msg_id) {
-    return say(i, `The quest sheet is already posted: https://discord.com/channels/${raid.guild_id}/${i.channelId}/${raid.quests_msg_id}\n-# Want your own copy? \`/quests\``);
+    return say(i, `The quest sheet is already posted: https://discord.com/channels/${raid.guild_id}/${raid.quests_msg_id.includes('/') ? raid.quests_msg_id : `${raid.channel_id}/${raid.quests_msg_id}`}\n-# Want your own copy? \`/quests\``);
+  }
+  // With an LFG chat channel set, the sheet goes there so the recruitment channel stays just signups.
+  const chatId = chatChannelId(raid);
+  if (chatId !== i.channelId) {
+    try {
+      const chat = await i.client.channels.fetch(chatId);
+      let first;
+      for (const k of keys) {
+        const sent = await chat.send({ ...view.questMessage(k), content: first ? undefined : `📜 Quests for **${raid.title}** (<t:${raid.start_ts}:F>)` });
+        first = first || sent;
+      }
+      raids.update(raid.id, { quests_msg_id: `${chatId}/${first.id}` });
+      return say(i, `Posted the quest sheet in <#${chatId}>: https://discord.com/channels/${raid.guild_id}/${chatId}/${first.id}`);
+    } catch { /* can't post there — fall through and post it right here instead */ }
   }
   await sendQuestSheets(i, keys, true);
   const msg = await i.fetchReply().catch(() => null);
-  if (msg) raids.update(raid.id, { quests_msg_id: msg.id });
+  if (msg) raids.update(raid.id, { quests_msg_id: `${i.channelId}/${msg.id}` });
 }
 
 // ---------- help ----------
