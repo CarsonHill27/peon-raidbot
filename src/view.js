@@ -5,7 +5,9 @@ const { signups, reserves, raids, polls } = require('./db');
 const { buildGroups, isIn, inProgress } = require('./roster');
 const quests = require('./quests');
 
-const COLORS = { open: 0x2ecc71, locked: 0xf1c40f, cancelled: 0xe74c3c, done: 0x7f8c8d, info: 0x5865f2 };
+// Open signups: raids are red, dungeon runs green. Cancelled is a dark grey so it never looks like an open raid.
+const COLORS = { open: 0x2ecc71, raid: 0xe74c3c, locked: 0xf1c40f, cancelled: 0x4f545c, done: 0x7f8c8d, info: 0x5865f2 };
+const cardColor = (raid) => (raid.status === 'open' && raid.kind !== 'dungeon' ? COLORS.raid : COLORS[raid.status] || COLORS.open);
 const STATUS_TEXT = { open: '🟢 Signups open', locked: '🔒 Roster locked', cancelled: '❌ Cancelled', done: '✅ Finished' };
 const TAG = `${config.guild.name} · ${config.guild.faction} · ${config.guild.realmType}`;
 
@@ -100,7 +102,7 @@ function build(raid, all, line, limit) {
     raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
   ].filter(Boolean).join('\n\n');
 
-  const embed = new EmbedBuilder().setColor(COLORS[raid.status] || COLORS.open)
+  const embed = new EmbedBuilder().setColor(cardColor(raid))
     .setAuthor({ name: `${kindLabel(raid)} · ${raid.size} players` })
     .setTitle(raid.title).setDescription(`${desc}\n​`);
 

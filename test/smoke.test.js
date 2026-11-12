@@ -173,6 +173,7 @@ const now = () => Math.floor(Date.now() / 1000);
   const noteCard = JSON.stringify(card(raids.get(B)));
   assert.ok(noteCard.includes('line one line \\\\*two\\\\* \\\\_x\\\\_'), 'note flattened and escaped');
   assert.ok(card(raids.get(B)).embeds[0].author.name.startsWith('Raid · '), 'card says what kind of event it is');
+  assert.strictEqual(card(raids.get(B)).embeds[0].color, 0xe74c3c, 'open raids are red');
   await run('modal', 'h1', { customId: `notem:${B}`, fields: { note: '' } });
 
   // ---- officer tools ----
@@ -330,6 +331,7 @@ const now = () => Math.floor(Date.now() / 1000);
   await cmd('d1', 'lfg', null, { dungeon: 'Blackmaw Hold', when: 'now' });
   const D = raids.upcoming('G1').find((r) => r.kind === 'dungeon').id;
   assert.strictEqual(status(D, 'd1'), 'confirmed');
+  assert.strictEqual(card(raids.get(D)).embeds[0].color, 0x2ecc71, 'open dungeon runs stay green');
   assert.strictEqual(w.guild.events.length, 3, '"now" dungeon runs stay out of the Events tab; cancelled raid removed');
   await cmd('d1', 'lfg', null, { dungeon: 'Zul\'Farrak', when: 'tomorrow 7pm' });
   const zfEvent = w.guild.events.find((e) => e.name === "Zul'Farrak");
