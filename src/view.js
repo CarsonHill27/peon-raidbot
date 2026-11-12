@@ -208,6 +208,36 @@ function reservesEmbed(raid) {
       : 'No reserves yet.');
 }
 
+// The professions board: who has what. Used by the panel in #professions and by /professions.
+function professionsBoard(guildId, { panel: isPanel = false } = {}) {
+  const prof = require('./professions');
+  const rows = prof.overview(guildId);
+  const used = rows.filter((r) => r.people.length);
+  const e = panel('⚒️ Guild professions', { footer: isPanel ? 'Updates by itself' : undefined })
+    .setDescription([
+      isPanel ? '**Register yours:** press the button below, or just post them here like "mining and blacksmithing".' : null,
+      used.length ? 'Who to ask for crafts and mats.' : 'Nobody has registered professions yet.',
+    ].filter(Boolean).join('\n') + '\n\u200b');
+  for (const r of used) {
+    const names = r.people.map((p) => (p.name ? plain(p.name, 24) : `<@${p.user_id}>`));
+    e.addFields({ name: `${r.profession} — ${r.people.length}`, value: cut(names.join(', '), 1000), inline: true });
+  }
+  const missing = rows.filter((r) => config.professions[r.profession].primary && !r.people.length).map((r) => r.profession);
+  if (missing.length && used.length) e.addFields({ name: 'Nobody yet', value: missing.join(', '), inline: false });
+  return e;
+}
+
+function professionsPanel(guildId) {
+  return {
+    embeds: [professionsBoard(guildId, { panel: true })],
+    components: [new ActionRowBuilder().addComponents(
+      new ButtonBuilder().setCustomId('pp:set').setLabel('Set my professions').setEmoji('⚒️').setStyle(ButtonStyle.Primary),
+      new ButtonBuilder().setCustomId('pp:find').setLabel('Find a crafter').setStyle(ButtonStyle.Secondary),
+      new ButtonBuilder().setCustomId('pp:clear').setLabel('Clear mine').setStyle(ButtonStyle.Secondary),
+    )],
+  };
+}
+
 // Alliance quest sheet for one dungeon or raid.
 function questMessage(key) {
   const inst = quests.instances[key];
@@ -263,6 +293,6 @@ function pollMessage(poll) {
 }
 
 module.exports = {
-  raidMessage, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage, panel, fitLines, plain, kindLabel,
+  raidMessage, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage, professionsBoard, professionsPanel, panel, fitLines, plain, kindLabel,
   classEmoji, roleEmoji, describeChar, raidLink, hasAttune, attuneKey, cut, COLORS, TAG,
 };

@@ -71,6 +71,10 @@ function start(client) {
   setInterval(run, 60_000);
   // Redraw every live signup on startup, so posts pick up layout changes and anything missed while the bot was off.
   (async () => { for (const r of raids.live()) await refreshRaid(client, r.id); })().catch((e) => console.error('Startup refresh failed:', e));
+  // Professions board: redraw whenever anyone's professions change, and post it now if it's missing.
+  const { updateProfessionPanel, touchProfessionPanel } = require('./services');
+  require('./professions').onChange((g) => touchProfessionPanel(client, g));
+  for (const s of settings.withProfessions()) updateProfessionPanel(client, s.guild_id);
   // Calendars get a full refresh on startup in case anything changed while the bot was off.
   for (const s of settings.withCalendar()) updateCalendar(client, s.guild_id);
 }

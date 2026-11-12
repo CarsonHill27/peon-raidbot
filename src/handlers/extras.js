@@ -313,13 +313,7 @@ async function professionsCommand(i) {
     const r = rows[0];
     return i.reply({ embeds: [embed(`⚒️ ${r.profession} — ${r.people.length}`).setDescription(view.fitLines(r.people.map(who)))], ...EPHEMERAL });
   }
-  const e = embed('⚒️ Guild professions').setDescription('Who to ask for crafts and mats. Pick a profession on `/professions` for the full list.\n\u200b');
-  for (const r of rows) {
-    const names = r.people.map((p) => (p.name ? view.plain(p.name, 24) : `<@${p.user_id}>`));
-    e.addFields({ name: `${r.profession} — ${r.people.length}`, value: view.cut(names.join(', '), 1000), inline: true });
-  }
-  const missing = prof.ALL.filter((p) => require('../config').professions[p].primary && !rows.some((r) => r.profession === p));
-  if (missing.length) e.addFields({ name: 'Nobody yet', value: missing.join(', '), inline: false });
+  const e = view.professionsBoard(i.guildId);
   return i.reply({ embeds: [e], ...EPHEMERAL });
 }
 

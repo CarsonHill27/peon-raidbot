@@ -62,6 +62,36 @@ async function updateCalendar(client, guildId) {
   }
 }
 
+// The registration panel in the professions channel. Edits it in place; posts a new one if it was deleted.
+async function updateProfessionPanel(client, guildId) {
+  const s = settings.get(guildId);
+  if (!s.professions_channel_id) return;
+  try {
+    const ch = await client.channels.fetch(s.professions_channel_id);
+    const payload = view.professionsPanel(guildId);
+    if (s.professions_panel_id) {
+      try {
+        const msg = await ch.messages.fetch(s.professions_panel_id);
+        await msg.edit(payload);
+        return;
+      } catch { /* deleted — post a fresh one */ }
+    }
+    const msg = await ch.send(payload);
+    settings.set(guildId, { professions_panel_id: msg.id });
+    await Promise.resolve(msg.pin?.()).catch(() => {}); // pins it if I'm allowed to; fine if not
+  } catch (e) {
+    console.warn('Professions panel update failed:', e.message);
+  }
+}
+const panelTimers = new Map();
+function touchProfessionPanel(client, guildId) {
+  if (!settings.get(guildId).professions_channel_id) return;
+  clearTimeout(panelTimers.get(guildId));
+  const t = setTimeout(() => { panelTimers.delete(guildId); updateProfessionPanel(client, guildId); }, 3000);
+  t.unref?.();
+  panelTimers.set(guildId, t);
+}
+
 // Many signups can land at once; refresh the calendar a few seconds after the last change.
 const calendarTimers = new Map();
 function touchCalendar(client, guildId) {
@@ -316,5 +346,5 @@ function chunk(parts, sep = ' ', max = 1800) {
 
 module.exports = {
   EPHEMERAL, say, isLive, zoneFor, isOfficer, isAdmin, log, updateCalendar, touchCalendar, refreshRaid, announcePromotions,
-  chatChannelId, syncEvent, createRaid, finishRaid, assignVoice, dropRaid, reminderMarks, syncDiscordRoles, dm, chunk,
+  updateProfessionPanel, touchProfessionPanel, chatChannelId, syncEvent, createRaid, finishRaid, assignVoice, dropRaid, reminderMarks, syncDiscordRoles, dm, chunk,
 };

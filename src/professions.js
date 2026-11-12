@@ -65,16 +65,24 @@ function readPost(text, current = []) {
 
 const key = (name) => String(name || '').toLowerCase().replace(/[^a-z]/g, '');
 const list = (s) => (s ? s.split(',').filter(Boolean) : []);
-const setOn = (charId, profs) => db.prepare('UPDATE characters SET professions=? WHERE id=?').run(profs.join(','), charId);
+// Whoever wants to know when professions change (the board in #professions) registers here.
+let listener = null;
+const onChange = (fn) => { listener = fn; };
+const touch = (g) => { if (g && listener) listener(g); };
+
+const setOn = (charId, profs) => {
+  db.prepare('UPDATE characters SET professions=? WHERE id=?').run(profs.join(','), charId);
+  touch(chars.get(charId)?.guild_id);
+};
 
 // Remembered professions for people who haven't got a matching character yet.
 const claims = {
   put: (g, u, name, profs) => db.prepare(`INSERT INTO profession_claims (guild_id,user_id,name_key,char_name,professions) VALUES (?,?,?,?,?)
                                            ON CONFLICT(guild_id,user_id,name_key) DO UPDATE SET char_name=excluded.char_name, professions=excluded.professions`)
-    .run(g, u, key(name), name || null, profs.join(',')),
+    .run(g, u, key(name), name || null, profs.join(',')) && touch(g),
   forUser: (g, u) => db.prepare('SELECT * FROM profession_claims WHERE guild_id=? AND user_id=?').all(g, u),
   all: (g) => db.prepare('SELECT * FROM profession_claims WHERE guild_id=?').all(g),
-  drop: (g, u, nameKey) => db.prepare('DELETE FROM profession_claims WHERE guild_id=? AND user_id=? AND name_key=?').run(g, u, nameKey),
+  drop: (g, u, nameKey) => db.prepare('DELETE FROM profession_claims WHERE guild_id=? AND user_id=? AND name_key=?').run(g, u, nameKey) && touch(g),
 };
 
 // Puts a person's remembered professions onto their characters where possible. Returns the characters updated.
@@ -166,4 +174,4 @@ function overview(g) {
   return [...by.entries()].map(([profession, people]) => ({ profession, people }));
 }
 
-module.exports = { readPost, find, scan, onPost, applyClaims, record, overview, list, setOn, claims, ALL };
+module.exports = { onChange, touch, readPost, find, scan, onPost, applyClaims, record, overview, list, setOn, claims, ALL };

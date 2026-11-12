@@ -21,8 +21,8 @@ const COMMANDS = {
   away: extras.awayCommand, schedule: extras.scheduleCommand, help: extras.helpCommand, quests: extras.questsCommand,
   professions: extras.professionsCommand,
 };
-const BUTTONS = { su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton };
-const SELECTS = { pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect };
+const BUTTONS = { su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton, pp: (i) => require('./professions').button(i) };
+const SELECTS = { pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect, pp: (i) => require('./professions').select(i) };
 const MODALS = { qn: signup.quickName, notem: signup.noteModal, srm: signup.reserveModal };
 
 async function autocomplete(i) {

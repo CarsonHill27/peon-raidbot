@@ -67,6 +67,7 @@ async function charCommand(i) {
   }
   if (sub === 'remove') {
     chars.remove(g, i.user.id, c.id);
+    prof.touch(g);
     await syncDiscordRoles(i.member, chars.main(g, i.user.id));
     return say(i, `Deleted **${c.name}**.`);
   }

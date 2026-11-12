@@ -516,6 +516,48 @@ const now = () => Math.floor(Date.now() / 1000);
   await cmd('nochar9', 'char', 'add', { name: 'Stitchy', class: 'Mage', spec: 'Frost' });
   assert.ok((await cmd('nochar9', 'char', 'list')).out[0].embeds[0].description.includes('Tailoring, Enchanting'), 'picked up on /char add');
 
+  // ---- the registration panel in #professions ----
+  const { updateProfessionPanel } = require('../src/services');
+  const panelMsg = () => w.channel('professions').sent.find((m) => m.id === settings.get('G1').professions_panel_id);
+  assert.ok(panelMsg(), 'panel posted by /setup professions');
+  assert.deepStrictEqual(panelMsg().payload.components[0].components.map((b) => b.label), ['Set my professions', 'Find a crafter', 'Clear mine']);
+  // one character → straight to the picker, current ones pre-ticked
+  i = await run('button', 'nochar9', { customId: 'pp:set' });
+  const pickMenu = i.out[0].components[0].components[0];
+  assert.strictEqual(pickMenu.custom_id, `pp:pick:${chars.main('G1', 'nochar9').id}`);
+  assert.deepStrictEqual(pickMenu.options.filter((o) => o.default).map((o) => o.value), ['Enchanting', 'Tailoring']);
+  // three main professions → told off, nothing saved
+  i = await run('select', 'nochar9', { customId: pickMenu.custom_id, values: ['Mining', 'Herbalism', 'Skinning'] });
+  assert.ok(i.text().includes('only have two'));
+  i = await run('select', 'nochar9', { customId: pickMenu.custom_id, values: ['Mining', 'Herbalism', 'Fishing'] });
+  assert.ok(i.text().includes('Saved — **Stitchy**: Mining, Herbalism, Fishing'));
+  // someone else can't use your picker
+  assert.ok((await run('select', 'd1', { customId: pickMenu.custom_id, values: ['Mining'] })).text().includes("isn't yours"));
+  // two characters → choose which first
+  i = await run('button', 'lead', { customId: 'pp:set' });
+  assert.strictEqual(i.out[0].components[0].components[0].custom_id, 'pp:char');
+  i = await run('select', 'lead', { customId: 'pp:char', values: [String(chars.byName('G1', 'lead', 'Bearbro').id)] });
+  assert.ok(i.text().includes('Professions for **Bearbro**'));
+  // no character yet → saved for later
+  i = await run('button', 'brandnew', { customId: 'pp:set' });
+  assert.strictEqual(i.out[0].components[0].components[0].custom_id, 'pp:pick:0');
+  i = await run('select', 'brandnew', { customId: 'pp:pick:0', values: ['Alchemy', 'Herbalism'] });
+  assert.ok(i.text().includes('first character you add'));
+  // find a crafter
+  i = await run('button', 'd2', { customId: 'pp:find' });
+  i = await run('select', 'd2', { customId: 'pp:find', values: ['Alchemy'] });
+  assert.ok(i.out[0].embeds[0].title.includes('Alchemy') && i.out[0].embeds[0].description.includes('<@brandnew>'));
+  // board follows the changes
+  await updateProfessionPanel(w.client, 'G1');
+  assert.ok(panelMsg().payload.embeds[0].fields.some((f) => f.name.startsWith('Fishing') && f.value.includes('Stitchy')));
+  // clear mine
+  assert.ok((await run('button', 'nochar9', { customId: 'pp:clear' })).text().includes('Cleared'));
+  assert.deepStrictEqual(require('../src/professions').list(chars.main('G1', 'nochar9').professions), []);
+  // panel deleted by someone → a fresh one is posted
+  w.channel('professions').sent = w.channel('professions').sent.filter((m) => m.id !== settings.get('G1').professions_panel_id);
+  await updateProfessionPanel(w.client, 'G1');
+  assert.ok(panelMsg(), 're-posted after being deleted');
+
   // ---- finish by hand, roster, help, char remove ----
   await officer('raid', 'finish', { raid: O });
   assert.strictEqual(raids.get(O).status, 'done');

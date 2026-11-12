@@ -80,10 +80,12 @@ async function setupCommand(i) {
     } catch (e) {
       return i.editReply(`I couldn't read ${channel} — I need View Channel and Read Message History there. (${e.message})`);
     }
+    if (settings.get(g).professions_channel_id !== channel.id) settings.set(g, { professions_panel_id: null });
     settings.set(g, { professions_channel_id: channel.id });
+    await require('../services').updateProfessionPanel(i.client, g);
     const blank = report.posts && report.applied.length + report.waiting.length === 0;
     return i.editReply(view.cut([
-      `⚒️ Read ${report.posts} posts in ${channel}. From now on I'll pick up new and edited posts there by myself.`,
+      `⚒️ Read ${report.posts} posts in ${channel} and put a registration panel there. From now on I'll pick up new and edited posts by myself.`,
       report.applied.length ? `\n**Added to characters (${report.applied.length})**\n${report.applied.join('\n')}` : null,
       report.waiting.length ? `\n**Waiting for these people to add a character (${report.waiting.length})**\n${report.waiting.join('\n')}` : null,
       blank ? '\nEvery post looked empty to me — the bot needs **Message Content Intent** switched on in the Discord developer portal.' : null,
