@@ -26,9 +26,9 @@ function notices(raid, userId, c, result, isNew, charCount) {
       const clash = raids.sameLockout(raid, c.id, wk.start, wk.end);
       if (clash.length) out.push(`⚠️ **${c.name}** is also on **${clash[0].title}** (<t:${clash[0].start_ts}:f>) in the same weekly lockout.`);
     }
-    if (raid.sr_count && !reserves.forUser(raid.id, userId).length) out.push(`🎁 This raid uses soft reserves — press **Soft Reserve** to pick ${raid.sr_count === 1 ? 'your item' : `up to ${raid.sr_count} items`}.`);
+    if (raid.sr_count && !reserves.forUser(raid.id, userId).length) out.push(`🎁 This raid uses soft reserves — press **Soft reserve** to pick ${raid.sr_count === 1 ? 'your item' : `up to ${raid.sr_count} items`}.`);
   }
-  if (isNew && charCount > 1 && !result.autoBench && c) out.push(`Signed up as **${c.name}**. Press 🔁 **Character** to bring someone else.`);
+  if (isNew && charCount > 1 && !result.autoBench && c) out.push(`Signed up as **${c.name}**. Press **Change character** to bring someone else.`);
   return out;
 }
 

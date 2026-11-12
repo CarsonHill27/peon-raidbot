@@ -64,6 +64,8 @@ function start(client) {
   };
   run();
   setInterval(run, 60_000);
+  // Redraw every live signup on startup, so posts pick up layout changes and anything missed while the bot was off.
+  (async () => { for (const r of raids.live()) await refreshRaid(client, r.id); })().catch((e) => console.error('Startup refresh failed:', e));
   // Calendars get a full refresh on startup in case anything changed while the bot was off.
   for (const s of settings.withCalendar()) updateCalendar(client, s.guild_id);
 }

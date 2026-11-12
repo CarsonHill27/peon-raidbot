@@ -39,20 +39,23 @@ function fieldText(lines, limit = 990) {
 function raidMessage(raid) {
   const all = signups.forRaid(raid.id);
   const key = attuneKey(raid);
-  const marks = (s) => `${s.status === 'late' ? ' ⏰' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
+  const marks = (s) => `${s.status === 'late' ? ' · *running late*' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
+  const note = (s) => (s.note ? `\n> *${cut(s.note, 60)}*` : '');
   const full = (s) => (s.name
-    ? `${classEmoji(s.class)} **${s.name}** · ${s.spec}${marks(s)} — <@${s.user_id}>${s.note ? ` · *${cut(s.note, 40)}*` : ''}`
-    : `<@${s.user_id}>${s.note ? ` · *${cut(s.note, 40)}*` : ''}`);
-  const compact = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${marks(s)}` : `<@${s.user_id}>`);
+    ? `${classEmoji(s.class)} **${s.name}** · ${s.spec} · <@${s.user_id}>${marks(s)}${note(s)}`
+    : `<@${s.user_id}>${note(s)}`);
+  const compact = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${s.status === 'late' ? ' (late)' : ''}${key && !hasAttune(s, key) ? ' 🔑' : ''}` : `<@${s.user_id}>`);
 
   // Try the detailed layout first, then tighter ones until it fits Discord's size limit.
-  for (const [line, limit] of [[full, 990], [compact, 990], [compact, 600]]) {
+  for (const [line, limit] of [[full, 980], [compact, 980], [compact, 600]]) {
     const built = build(raid, all, line, limit);
     if (embedLength(built.embeds[0]) <= 5700) return built;
   }
   return build(raid, all, compact, 300);
 }
 
+// Layout, top to bottom: when + who leads → status and how full it is → any extras → notes → one block per role → footer.
+// One emoji per heading, a blank line between blocks, and plain words everywhere else.
 function build(raid, all, line, limit) {
   const rostered = all.filter(isIn);
   const byRole = (r) => rostered.filter((s) => s.role === r);
@@ -61,59 +64,64 @@ function build(raid, all, line, limit) {
   const deadlineTs = raid.deadline_min ? raid.start_ts - raid.deadline_min * 60 : 0;
   const srUsers = raid.sr_count ? new Set(reserves.forRaid(raid.id).map((r) => r.user_id)).size : 0;
   const repeat = raid.repeat_days === 7 ? 'weekly' : raid.repeat_days === 14 ? 'every two weeks' : raid.repeat_days ? `every ${raid.repeat_days} days` : null;
+  const spotsLeft = raid.size - rostered.length;
+
+  const extras = [
+    deadlineTs && raid.status === 'open' ? `Signups close <t:${deadlineTs}:R>` : null,
+    raid.sr_count ? `Soft reserves: ${raid.sr_count} per player · ${srUsers} in so far` : null,
+    repeat ? `Repeats ${repeat}` : null,
+    key && rostered.some((s) => s.name && !hasAttune(s, key)) ? `🔑 = still needs the ${config.attunements[key].item}` : null,
+  ].filter(Boolean);
 
   const desc = [
-    `🗓️ <t:${raid.start_ts}:F> (<t:${raid.start_ts}:R>)`,
-    `👑 Led by <@${raid.leader_id}>  ·  ${STATUS_TEXT[raid.status] || raid.status}`,
-    `👥 **${rostered.length}/${raid.size}**  ·  🛡️ ${byRole('tank').length}/${raid.cap_tank}  💚 ${byRole('healer').length}/${raid.cap_healer}  ⚔️ ${dpsCount}/${raid.cap_dps}`,
-    deadlineTs && raid.status === 'open' ? `⏳ Signups close <t:${deadlineTs}:R>` : null,
-    raid.sr_count ? `🎁 Soft reserves: ${raid.sr_count} per player · ${srUsers} in so far` : null,
-    repeat ? `🔁 Repeats ${repeat}` : null,
-    key && rostered.some((s) => s.name && !hasAttune(s, key)) ? `🔑 = still needs the ${config.attunements[key].item}` : null,
-    raid.notes ? `\n📝 ${raid.notes}` : null,
-  ].filter(Boolean).join('\n');
+    `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? 'Ran' : 'Starts'} <t:${raid.start_ts}:R> · led by <@${raid.leader_id}>`,
+    `${STATUS_TEXT[raid.status] || raid.status} — **${rostered.length} of ${raid.size}** spots filled${raid.status === 'open' && spotsLeft > 0 ? ` · ${spotsLeft} to go` : ''}\n`
+      + `Tanks ${byRole('tank').length}/${raid.cap_tank} · Healers ${byRole('healer').length}/${raid.cap_healer} · DPS ${dpsCount}/${raid.cap_dps}`,
+    extras.length ? extras.join('\n') : null,
+    raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
+  ].filter(Boolean).join('\n\n');
 
-  const embed = new EmbedBuilder().setColor(COLORS[raid.status] || COLORS.open).setTitle(`${raid.title}  ·  #${raid.id}`).setDescription(desc);
+  const embed = new EmbedBuilder().setColor(COLORS[raid.status] || COLORS.open).setTitle(raid.title).setDescription(`${desc}\n​`);
 
+  // Each block ends with an invisible spacer line so the next heading doesn't sit right on top of it.
+  const blocks = [];
   for (const r of ['tank', 'healer', 'melee', 'ranged']) {
     const list = byRole(r);
-    embed.addFields({ name: `${config.roles[r].emoji} ${config.roles[r].label} (${list.length})`, value: fieldText(list.map(line), limit), inline: false });
+    blocks.push([`${config.roles[r].emoji}  ${config.roles[r].label} — ${list.length}`, list.length ? fieldText(list.map(line), limit) : '*nobody yet*']);
   }
   const others = [
-    ['🤔 Tentative', all.filter((s) => s.status === 'tentative')],
-    ['🪑 Bench', all.filter((s) => s.status === 'bench')],
-    ['🚫 Absent', all.filter((s) => s.status === 'absent')],
+    ['🤔  Tentative', all.filter((s) => s.status === 'tentative')],
+    ['🪑  Bench', all.filter((s) => s.status === 'bench')],
+    ['🚫  Absent', all.filter((s) => s.status === 'absent')],
   ];
-  for (const [name, list] of others) {
-    if (list.length) embed.addFields({ name: `${name} (${list.length})`, value: fieldText(list.map(line), limit), inline: false });
-  }
+  for (const [name, list] of others) if (list.length) blocks.push([`${name} — ${list.length}`, fieldText(list.map(line), limit)]);
+  blocks.forEach(([name, value], n) => embed.addFields({ name, value: n < blocks.length - 1 ? `${value}\n​` : value, inline: false }));
 
   // Class breakdown in the footer so leaders can eyeball buffs at a glance.
   const counts = {};
   rostered.forEach((s) => s.class && (counts[s.class] = (counts[s.class] || 0) + 1));
   const breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${c} ${n}`).join(' · ');
-  embed.setFooter({ text: breakdown ? `${breakdown}\n${TAG}` : TAG });
+  const tag = `${TAG} · ${raid.kind === 'dungeon' ? 'Run' : 'Raid'} #${raid.id}`;
+  embed.setFooter({ text: breakdown ? `${breakdown}\n${tag}` : tag });
 
   const live = raid.status === 'open' || raid.status === 'locked';
   if (!live) return { embeds: [embed], components: [] };
 
-  const btn = (id, label, emoji, style) => new ButtonBuilder().setCustomId(id).setLabel(label).setEmoji(emoji).setStyle(style);
-  const row2 = [
-    btn(`swap:${raid.id}`, 'Character', '🔁', ButtonStyle.Primary),
-    btn(`note:${raid.id}`, 'Note', '📝', ButtonStyle.Secondary),
-  ];
-  if (raid.sr_count) row2.push(btn(`sr:${raid.id}`, 'Soft Reserve', '🎁', ButtonStyle.Secondary));
-  if (quests.lookup(raid.title, raid.kind).length) row2.push(btn(`q:${raid.id}`, 'Quests', '📜', ButtonStyle.Secondary));
-  row2.push(btn(`leave:${raid.id}`, 'Remove me', '🗑️', ButtonStyle.Secondary));
+  // Colour does the talking on the buttons: green = I'm in, red = I'm out, grey = everything else.
+  const btn = (id, label, style) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+  const row2 = [btn(`swap:${raid.id}`, 'Change character', ButtonStyle.Secondary), btn(`note:${raid.id}`, 'Add note', ButtonStyle.Secondary)];
+  if (raid.sr_count) row2.push(btn(`sr:${raid.id}`, 'Soft reserve', ButtonStyle.Secondary));
+  if (quests.lookup(raid.title, raid.kind).length) row2.push(btn(`q:${raid.id}`, 'Quests', ButtonStyle.Secondary).setEmoji('📜'));
+  row2.push(btn(`leave:${raid.id}`, 'Remove me', ButtonStyle.Secondary));
   return {
     embeds: [embed],
     components: [
       new ActionRowBuilder().addComponents(
-        btn(`su:${raid.id}:confirmed`, 'Sign Up', '✅', ButtonStyle.Success),
-        btn(`su:${raid.id}:late`, 'Late', '⏰', ButtonStyle.Secondary),
-        btn(`su:${raid.id}:tentative`, 'Tentative', '🤔', ButtonStyle.Secondary),
-        btn(`su:${raid.id}:bench`, 'Bench', '🪑', ButtonStyle.Secondary),
-        btn(`su:${raid.id}:absent`, 'Absent', '🚫', ButtonStyle.Danger),
+        btn(`su:${raid.id}:confirmed`, 'Sign Up', ButtonStyle.Success).setEmoji('✅'),
+        btn(`su:${raid.id}:late`, 'Late', ButtonStyle.Primary),
+        btn(`su:${raid.id}:tentative`, 'Tentative', ButtonStyle.Secondary),
+        btn(`su:${raid.id}:bench`, 'Bench', ButtonStyle.Secondary),
+        btn(`su:${raid.id}:absent`, 'Absent', ButtonStyle.Danger),
       ),
       new ActionRowBuilder().addComponents(...row2),
     ],

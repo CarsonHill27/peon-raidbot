@@ -279,7 +279,7 @@ async function helpCommand(i) {
     .addFields(
       { name: '🧙 Characters', value: '`/char add` · `/char list` · `/char main` · `/char remove` · `/char attune`\n`/roster` — everyone\'s mains by role and class' },
       { name: '📅 Raids', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lfg` — post a 5-man dungeon group\n`/quests` — Alliance quests and chains for any dungeon or raid (also the 📜 button on signups)\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
-      { name: '🎁 Loot', value: '**Soft Reserve** button on raid posts · `/sr list`\n`/loot history` · `/dkp show` · `/dkp standings`' },
+      { name: '🎁 Loot', value: '**Soft reserve** button on raid posts · `/sr list`\n`/loot history` · `/dkp show` · `/dkp standings`' },
       { name: '📊 Attendance', value: '`/attendance show` · `/attendance standings`' },
       { name: '🔔 Reminders', value: 'I ping the roster before each raid and DM you once. `/me dms` turns the DMs off.' },
       { name: '🌍 Timezones', value: `Times on raid posts show in **your** local time automatically. When you *type* a time ("thursday 8pm"), I read it as ${config.timezone} unless you set your own with \`/me timezone\`.` },
