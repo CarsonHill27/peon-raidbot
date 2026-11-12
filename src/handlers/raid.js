@@ -6,7 +6,7 @@ const roster = require('../roster');
 const view = require('../view');
 const { parseWhen } = require('../time');
 const {
-  EPHEMERAL, say, isLive, zoneFor, isOfficer, assignVoice, refreshRaid, announcePromotions, syncEvent, createRaid, finishRaid, log, chunk, touchCalendar,
+  EPHEMERAL, say, isLive, zoneFor, isOfficer, isAdmin, assignVoice, refreshRaid, announcePromotions, syncEvent, createRaid, finishRaid, log, chunk, touchCalendar,
 } = require('../services');
 
 const pingList = (list) => list.map((s) => `<@${s.user_id}>`);
@@ -24,6 +24,9 @@ async function sendChunks(i, header, mentions) {
 
 async function create(i) {
   if (!isOfficer(i)) return say(i, 'Only officers can post raids. (Anyone can use `/lfg` for a dungeon run.)');
+  if ((i.options.getChannel('channel') || i.options.getChannel('voice')) && !isAdmin(i)) {
+    return say(i, 'Only server admins can choose the channel or voice channel by hand. Leave those two options off and I\'ll use the usual ones.');
+  }
   const kind = i.options.getString('raid');
   const preset = config.raids[kind];
   const size = preset ? preset.size : i.options.getInteger('size') || 10;
@@ -59,6 +62,7 @@ async function create(i) {
 
 async function edit(i, raid) {
   const o = i.options;
+  if (o.getChannel('voice') && !isAdmin(i)) return say(i, 'Only server admins can move a raid to a different voice channel.');
   const changes = {};
   const put = (col, val) => { if (val !== null && val !== undefined) changes[col] = val; };
   put('title', o.getString('title'));
@@ -232,7 +236,6 @@ async function lfgCommand(i) {
       guild_id: i.guildId, channel_id: settings.get(i.guildId).dungeon_channel_id || i.channelId, kind: 'dungeon', title: i.options.getString('dungeon'),
       start_ts: when.ts, size: d.size, cap_tank: d.comp.tank, cap_healer: d.comp.healer, cap_dps: d.comp.dps,
       leader_id: i.user.id, notes: i.options.getString('notes'), duration_min: 120,
-      voice_channel_id: i.options.getChannel('voice')?.id || null,
     }, { signLeader: true }); // the poster is signed in with their main
     touchCalendar(i.client, i.guildId);
     return i.editReply(`Group posted in <#${raid.channel_id}> for **${raid.title}** at <t:${raid.start_ts}:t>${raid.event_id ? ' (and added to the Events tab)' : ''}${raid.voice_channel_id ? ` · voice: <#${raid.voice_channel_id}>` : ''}. ${chars.main(i.guildId, i.user.id) ? 'You\'re signed in with your main.' : 'Press Sign Up on it to join your own group.'} ${view.raidLink(raid)}`);

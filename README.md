@@ -78,6 +78,8 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /schedule poll · close | Officers | Find a time that works |
 | /setup … | Admins | Officer role, role tags, channel routing, voice channels, calendar, log, reminders, Events tab, automatic DKP |
 
+"Admin" means the server owner or anyone with Discord's Administrator permission. Only admins can run `/setup`, and only admins can hand-pick a text or voice channel for a raid — officers and members always get the channels the admins configured.
+
 "Officer" means anyone with Manage Server or Manage Events, plus the role you choose with /setup officer. Whoever posted a raid can always manage that raid.
 
 ## Setting it up

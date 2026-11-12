@@ -92,7 +92,7 @@ function makeWorld() {
             remove: async (list) => list.forEach((r) => roles.delete(r.id)),
           },
         },
-        perms: new PermissionsBitField(admin ? [PermissionFlagsBits.ManageGuild] : []),
+        perms: new PermissionsBitField(admin ? [PermissionFlagsBits.Administrator] : []),
       });
     }
     return users.get(id);

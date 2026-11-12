@@ -241,6 +241,20 @@ const now = () => Math.floor(Date.now() / 1000);
   await officer('setup', 'channels', { reset: true });
   assert.strictEqual(settings.get('G1').raid_channel_id, null);
 
+  // ---- only admins touch channels: officers and members are turned away ----
+  assert.ok((await cmd('offi', 'setup', 'voice', { channel: 'VCX' })).text().includes('Only server admins'));
+  assert.ok((await cmd('offi', 'setup', 'channels', { chat: 'somewhere' })).text().includes('Only server admins'));
+  assert.ok((await cmd('pleb', 'setup', 'show')).text().includes('Only server admins'));
+  assert.strictEqual(settings.get('G1').chat_channel_id, null);
+  assert.ok((await cmd('offi', 'raid', 'create', { raid: 'custom', when: 'in 9 days at 8pm', title: 'Sneaky', voice: 'VCX' })).text().includes('Only server admins'));
+  assert.ok((await cmd('offi', 'raid', 'create', { raid: 'custom', when: 'in 9 days at 8pm', title: 'Sneaky', channel: 'officers' })).text().includes('Only server admins'));
+  assert.ok(!raids.upcoming('G1').some((r) => r.title === 'Sneaky'));
+  await cmd('offi', 'raid', 'create', { raid: 'custom', when: 'in 9 days at 6am', title: 'Officer raid' }); // officers can still post normally
+  const offRaid = raids.upcoming('G1').find((r) => r.title === 'Officer raid');
+  assert.ok(offRaid);
+  assert.ok((await cmd('offi', 'raid', 'edit', { raid: offRaid.id, voice: 'VCX' })).text().includes('Only server admins'));
+  await cmd('offi', 'raid', 'cancel', { raid: offRaid.id });
+
   // ---- voice channels: each raid gets a free one for its time slot ----
   i = await officer('setup', 'voice', { channel: 'VC1' });
   await officer('setup', 'voice', { channel: 'VC2' });

@@ -1,11 +1,13 @@
 // /setup — server settings for admins
 const config = require('../config');
 const { settings, voice } = require('../db');
-const { EPHEMERAL, say, updateCalendar } = require('../services');
+const { EPHEMERAL, say, updateCalendar, isAdmin } = require('../services');
 
 const reminderList = (s) => (s.reminders === null || s.reminders === undefined ? config.reminderMinutes : s.reminders.split(',').filter(Boolean).map(Number));
 
 async function setupCommand(i) {
+  // Checked here as well as in Discord, so it holds even if someone loosens the command's permissions in server settings.
+  if (!isAdmin(i)) return say(i, 'Only server admins can change the bot\'s setup.');
   const sub = i.options.getSubcommand();
   const g = i.guildId;
 

@@ -26,6 +26,10 @@ function isOfficer(i, raid) {
   return Boolean(officer_role_id && i.member?.roles?.cache?.has(officer_role_id));
 }
 
+// Admin = the server owner or anyone with Discord's Administrator permission. Needed for all /setup commands
+// and for choosing channels by hand.
+const isAdmin = (i) => Boolean(i.memberPermissions?.has(PermissionFlagsBits.Administrator));
+
 // ---------- audit log + calendar ----------
 async function log(client, guildId, text) {
   const { log_channel_id } = settings.get(guildId);
@@ -311,6 +315,6 @@ function chunk(parts, sep = ' ', max = 1800) {
 }
 
 module.exports = {
-  EPHEMERAL, say, isLive, zoneFor, isOfficer, log, updateCalendar, touchCalendar, refreshRaid, announcePromotions,
+  EPHEMERAL, say, isLive, zoneFor, isOfficer, isAdmin, log, updateCalendar, touchCalendar, refreshRaid, announcePromotions,
   chatChannelId, syncEvent, createRaid, finishRaid, assignVoice, dropRaid, reminderMarks, syncDiscordRoles, dm, chunk,
 };

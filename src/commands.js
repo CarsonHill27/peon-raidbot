@@ -44,8 +44,8 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
     .addIntegerOption((o) => o.setName('size').setDescription('Raid size — custom events only')
       .addChoices(...Object.keys(config.customComps).map((n) => ({ name: `${n} players`, value: Number(n) }))))
     .addNumberOption((o) => o.setName('hours').setDescription('How long it runs (default 3)').setMinValue(0.5).setMaxValue(12))
-    .addChannelOption((o) => o.setName('voice').setDescription('Voice channel (default: I pick a free one from /setup voice)').addChannelTypes(...voiceChannels))
-    .addChannelOption((o) => o.setName('channel').setDescription('Post here instead').addChannelTypes(...textChannels)))
+    .addChannelOption((o) => o.setName('voice').setDescription('Admins only: pick the voice channel by hand (default: automatic)').addChannelTypes(...voiceChannels))
+    .addChannelOption((o) => o.setName('channel').setDescription('Admins only: post in this channel instead of the usual one').addChannelTypes(...textChannels)))
   .addSubcommand((s) => s.setName('edit').setDescription('Change a raid post').addIntegerOption(raidOpt)
     .addStringOption((o) => o.setName('title').setDescription('New title').setMaxLength(80))
     .addStringOption((o) => o.setName('notes').setDescription('New notes').setMaxLength(500))
@@ -56,7 +56,7 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
     .addIntegerOption((o) => o.setName('soft_reserves').setDescription('Soft reserves per player (0 = off)').setMinValue(0).setMaxValue(5))
     .addIntegerOption((o) => o.setName('repeat').setDescription('Re-post automatically after it ends').addChoices(...repeatChoices))
     .addUserOption((o) => o.setName('leader').setDescription('Hand the raid to someone else'))
-    .addChannelOption((o) => o.setName('voice').setDescription('Move it to this voice channel').addChannelTypes(...voiceChannels)))
+    .addChannelOption((o) => o.setName('voice').setDescription('Admins only: move it to this voice channel').addChannelTypes(...voiceChannels)))
   .addSubcommand((s) => s.setName('list').setDescription('Upcoming raids'))
   .addSubcommand((s) => s.setName('missing').setDescription('Who hasn\'t answered a signup yet').addIntegerOption(raidOpt))
   .addSubcommand((s) => s.setName('groups').setDescription('Show the 5-man party layout').addIntegerOption(raidOpt))
@@ -138,8 +138,7 @@ const schedule = new SlashCommandBuilder().setName('schedule').setDescription('F
 const lfg = new SlashCommandBuilder().setName('lfg').setDescription('Post a 5-man dungeon group')
   .addStringOption((o) => o.setName('dungeon').setDescription('Dungeon').setRequired(true).setMaxLength(60).setAutocomplete(true))
   .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "tomorrow 7pm"').setRequired(true))
-  .addStringOption((o) => o.setName('notes').setDescription('Notes').setMaxLength(300))
-  .addChannelOption((o) => o.setName('voice').setDescription('Voice channel (default: I pick a free one)').addChannelTypes(...voiceChannels));
+  .addStringOption((o) => o.setName('notes').setDescription('Notes').setMaxLength(300));
 
 const questsCmd = new SlashCommandBuilder().setName('quests').setDescription('Alliance quests and quest chains for a dungeon or raid')
   .addStringOption((o) => o.setName('instance').setDescription('Dungeon or raid — start typing').setRequired(true).setAutocomplete(true))
@@ -156,8 +155,8 @@ const me = new SlashCommandBuilder().setName('me').setDescription('Your raids an
   .addSubcommand((s) => s.setName('dms').setDescription('Turn the bot\'s DM reminders on or off for you')
     .addBooleanOption((o) => o.setName('on').setDescription('Send me DMs').setRequired(true)));
 
-const setup = new SlashCommandBuilder().setName('setup').setDescription('Server setup (admins)')
-  .setDefaultMemberPermissions(PermissionFlagsBits.ManageGuild)
+const setup = new SlashCommandBuilder().setName('setup').setDescription('Server setup (admins only)')
+  .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
   .addSubcommand((s) => s.setName('show').setDescription('Current settings'))
   .addSubcommand((s) => s.setName('roles').setDescription('Create class/role Discord roles that follow people\'s mains'))
   .addSubcommand((s) => s.setName('officer').setDescription('Set the officer role (can run raids, loot, DKP)')
