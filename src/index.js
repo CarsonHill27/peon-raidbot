@@ -1,5 +1,5 @@
 require('dotenv').config({ quiet: true });
-const { Client, GatewayIntentBits, Events, MessageFlags, ActivityType } = require('discord.js');
+const { Client, GatewayIntentBits, Events, MessageFlags, ActivityType, Partials } = require('discord.js');
 const config = require('./config');
 const { handle } = require('./handlers');
 const scheduler = require('./scheduler');
@@ -33,6 +33,7 @@ lock.listen(LOCK_PORT, '127.0.0.1', () => {
 // Only basic connections are needed — no privileged intents.
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages], // GuildMessages only to notice a signup post being deleted
+  partials: [Partials.Message], // …including posts from before the bot last restarted
   allowedMentions: { parse: ['users'] }, // role pings are switched on per message, @everyone never
   presence: { activities: [{ name: `${config.guild.name} raids · /help`, type: ActivityType.Watching }] },
 });

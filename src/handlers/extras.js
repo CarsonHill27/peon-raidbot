@@ -15,7 +15,7 @@ const raidFor = (i) => {
   const raid = id ? raids.get(id) : null;
   return raid && raid.guild_id === i.guildId ? raid : null;
 };
-const embed = (title) => new EmbedBuilder().setColor(view.COLORS.info).setTitle(title).setFooter({ text: view.TAG });
+const embed = (title) => view.panel(title);
 
 // ---------- soft reserves ----------
 async function srCommand(i) {
@@ -39,8 +39,8 @@ async function lootCommand(i) {
     const user = i.options.getUser('user');
     const rows = loot.history(g, { userId: user?.id, raidId: i.options.getInteger('raid'), item: i.options.getString('item') });
     if (!rows.length) return say(i, 'No loot recorded for that yet.');
-    const lines = rows.map((l) => `\`#${l.id}\` <t:${l.ts}:d> **${l.item}** → ${l.char_name || `<@${l.user_id}>`} · ${config.lootTypes[l.kind] || l.kind}${l.cost ? ` · ${l.cost} DKP` : ''}`);
-    return i.reply({ embeds: [embed(`💰 Loot history${user ? ` — ${user.username}` : ''}`).setDescription(view.cut(lines.join('\n'), 4000))], ...EPHEMERAL });
+    const lines = rows.map((l) => `**${view.plain(l.item, 80)}** → ${l.char_name || `<@${l.user_id}>`}\n-# <t:${l.ts}:d> · ${config.lootTypes[l.kind] || l.kind}${l.cost ? ` · ${l.cost} DKP` : ''} · entry #${l.id}`);
+    return i.reply({ embeds: [embed(`💰 Loot history${user ? ` — ${user.username}` : ''}`).setDescription(view.fitLines(lines))], ...EPHEMERAL });
   }
 
   if (!isOfficer(i)) return say(i, 'Only officers can change the loot log.');
@@ -301,10 +301,10 @@ async function helpCommand(i) {
       { name: '📅 Raids', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lfg` — post a 5-man dungeon group\n`/quests` — Alliance quests and chains for any dungeon or raid (also the 📜 button on signups)\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
       { name: '🎁 Loot', value: '**Soft reserve** button on raid posts · `/sr list`\n`/loot history` · `/dkp show` · `/dkp standings`' },
       { name: '📊 Attendance', value: '`/attendance show` · `/attendance standings`' },
-      { name: '🔔 Reminders', value: 'I ping the roster before each raid and DM you once. `/me dms` turns the DMs off.' },
+      { name: '🔔 Reminders', value: 'I ping the roster before each raid (with the voice channel) and DM you once. `/me dms` turns the DMs off.' },
       { name: '🌍 Timezones', value: `Times on raid posts show in **your** local time automatically. When you *type* a time ("thursday 8pm"), I read it as ${config.timezone} unless you set your own with \`/me timezone\`.` },
       { name: '🛡️ Officers', value: '`/raid create` (repeat, deadline, soft reserves, role ping, thread) · `/raid edit` · `/raid reschedule`\n`/raid lock` · `/raid unlock` · `/raid cancel` · `/raid finish`\n`/raid add` · `/raid remove` · `/raid group` · `/raid ping` · `/raid export`\n`/loot add` · `/loot remove` · `/dkp award` · `/attendance mark` · `/sr clear`\n`/schedule poll` — find a time that works · `/schedule close`' },
-      { name: '⚙️ Admins', value: '`/setup show` · `/setup officer` · `/setup roles` · `/setup calendar` · `/setup log` · `/setup reminders` · `/setup events` · `/setup dkp`' },
+      { name: '⚙️ Admins', value: '`/setup show` · `/setup channels` · `/setup voice` · `/setup officer` · `/setup roles`\n`/setup calendar` · `/setup log` · `/setup reminders` · `/setup events` · `/setup dkp`' },
     );
   return i.reply({ embeds: [e], ...EPHEMERAL });
 }

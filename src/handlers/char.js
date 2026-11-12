@@ -1,5 +1,5 @@
 // /char, /roster and /me
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, MessageFlags } = require('discord.js');
 const config = require('../config');
 const { chars, raids, signups, prefs } = require('../db');
 const { say, syncDiscordRoles, refreshRaid, zoneFor } = require('../services');
@@ -46,9 +46,11 @@ async function charCommand(i) {
     if (!list.length) return say(i, user.id === i.user.id ? 'No characters yet — add one with `/char add`.' : `${user} hasn't added any characters.`);
     const lines = list.map((c) => {
       const att = c.attunes.split(',').filter(Boolean).map((k) => config.attunements[k]?.name).filter(Boolean);
-      return view.describeChar(c) + (att.length ? `\n-# 🔑 Attuned: ${att.join(', ')}` : '');
+      return `${view.classEmoji(c.class)} **${c.name}**${c.is_main ? ' ⭐ main' : ''}\n-# ${c.spec} ${c.class} · ${config.roles[c.role].name}${att.length ? ` · 🔑 ${att.join(', ')}` : ''}`;
     });
-    return say(i, `**${user.username}'s characters**\n${lines.join('\n')}`);
+    const e = view.panel(`${user.username}'s characters`).setDescription(view.fitLines(lines, { sep: '\n\n' }));
+    if (user.id === i.user.id) e.setFooter({ text: `Change your main with /char main · ${view.TAG}` });
+    return i.reply({ embeds: [e], flags: MessageFlags.Ephemeral });
   }
 
   const c = chars.byName(g, i.user.id, i.options.getString('name'));
@@ -114,13 +116,18 @@ async function meCommand(i) {
     const nowTs = Math.floor(Date.now() / 1000);
     return say(i, `🌍 Got it — times you type (like "thursday 8pm") are now read as **${zone}**. Your clock should say <t:${nowTs}:t> right now; if it doesn't, pick a different zone.\n-# Raid posts already show everyone their own local time automatically.`);
   }
+  const WORD = { confirmed: '✅ Signed up', late: '⏰ Signed up (late)', tentative: '🤔 Tentative', bench: '🪑 Bench', absent: '🚫 Absent' };
   const lines = raids.upcoming(i.guildId).map((r) => {
     const s = signups.get(r.id, i.user.id);
     const c = s?.char_id ? chars.get(s.char_id) : null;
-    const state = s ? `**${s.status === 'confirmed' ? 'signed' : s.status}**${c ? ` as ${c.name}` : ''}` : '*no answer yet*';
-    return `<t:${r.start_ts}:F> — [${r.title}](${view.raidLink(r) || 'https://discord.com'}) · ${state}`;
+    const state = s ? `${WORD[s.status] || s.status}${c ? ` as **${c.name}**` : ''}` : '❔ No answer yet';
+    const link = view.raidLink(r);
+    const title = r.title.replace(/[[\]]/g, '');
+    return `**${link ? `[${title}](${link})` : title}**\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${state}`;
   });
-  return say(i, `${lines.length ? lines.join('\n') : 'Nothing scheduled.'}\n-# Times you type are read as ${zoneFor(i)} · change with /me timezone`);
+  const e = view.panel('Your upcoming raids', { footer: `Times you type are read as ${zoneFor(i)} — /me timezone to change` })
+    .setDescription(lines.length ? view.fitLines(lines, { sep: '\n\n' }) : 'Nothing scheduled.');
+  return i.reply({ embeds: [e], flags: MessageFlags.Ephemeral });
 }
 
 module.exports = { charCommand, rosterCommand, meCommand, resolveRole, tidyName };

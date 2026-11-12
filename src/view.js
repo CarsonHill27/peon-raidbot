@@ -1,5 +1,5 @@
 // Builds everything the bot posts: raid signup cards, party layouts, the calendar, soft-reserve lists, polls.
-const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder, escapeMarkdown } = require('discord.js');
 const config = require('./config');
 const { signups, reserves, raids, polls } = require('./db');
 const { buildGroups, isIn, inProgress } = require('./roster');
@@ -14,6 +14,22 @@ const roleEmoji = (role) => config.roles[role]?.emoji || '❔';
 const hasAttune = (s, key) => (s.attunes || '').split(',').includes(key);
 const attuneKey = (raid) => config.raids[raid.kind]?.attune;
 const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
+// Text players typed (notes, item names): one line, and any * _ ~ ` can't accidentally turn into formatting.
+const plain = (text, n = 100) => escapeMarkdown(cut(String(text).replace(/\s*\n+\s*/g, ' ').trim(), n));
+// A standard embed so every bot message looks like part of the same family.
+const panel = (title, { color = COLORS.info, footer } = {}) => new EmbedBuilder().setColor(color).setTitle(title)
+  .setFooter({ text: footer ? `${footer} · ${TAG}` : TAG });
+// Adds lines to a description until it's full, then says how many were left out (never cuts a line in half).
+function fitLines(lines, { sep = '\n', max = 3900, more = (n) => `…and ${n} more` } = {}) {
+  let out = '';
+  for (let i = 0; i < lines.length; i++) {
+    const next = (out ? sep : '') + lines[i];
+    if ((out + next).length > max) return `${out}${sep}${more(lines.length - i)}`;
+    out += next;
+  }
+  return out;
+}
+const kindLabel = (raid) => (raid.kind === 'dungeon' ? 'Dungeon run' : config.raids[raid.kind] ? 'Raid' : 'Guild event');
 const raidLink = (r) => (r.message_id ? `https://discord.com/channels/${r.guild_id}/${r.channel_id}/${r.message_id}` : '');
 const describeChar = (c) => `${classEmoji(c.class)} **${c.name}** — ${c.spec} ${c.class} (${config.roles[c.role].name})${c.is_main ? ' ⭐' : ''}`;
 
@@ -40,7 +56,7 @@ function raidMessage(raid) {
   const all = signups.forRaid(raid.id);
   const key = attuneKey(raid);
   const marks = (s) => `${s.status === 'late' ? ' · *running late*' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
-  const note = (s) => (s.note ? `\n> *${cut(s.note, 100)}*` : '');
+  const note = (s) => (s.note ? `\n> *${plain(s.note)}*` : '');
   const full = (s) => (s.name
     ? `${classEmoji(s.class)} **${s.name}** · ${s.spec} · <@${s.user_id}>${marks(s)}${note(s)}`
     : `<@${s.user_id}>${note(s)}`);
@@ -84,7 +100,9 @@ function build(raid, all, line, limit) {
     raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
   ].filter(Boolean).join('\n\n');
 
-  const embed = new EmbedBuilder().setColor(COLORS[raid.status] || COLORS.open).setTitle(raid.title).setDescription(`${desc}\n​`);
+  const embed = new EmbedBuilder().setColor(COLORS[raid.status] || COLORS.open)
+    .setAuthor({ name: `${kindLabel(raid)} · ${raid.size} players` })
+    .setTitle(raid.title).setDescription(`${desc}\n​`);
 
   // Each block ends with an invisible spacer line so the next heading doesn't sit right on top of it.
   const blocks = [];
@@ -143,9 +161,11 @@ function build(raid, all, line, limit) {
 function groupsEmbed(raid) {
   const rostered = signups.forRaid(raid.id).filter((s) => isIn(s) && s.role);
   const groups = buildGroups(rostered);
-  const embed = new EmbedBuilder().setColor(COLORS.info).setTitle(`Parties — ${raid.title} #${raid.id}`)
-    .setDescription('Tanks and healers spread out, melee up top, ranged below. 📌 = placed by an officer (`/raid group`).')
-    .setFooter({ text: TAG });
+  const embed = panel(`Parties — ${raid.title}`, { footer: `${kindLabel(raid)} #${raid.id}` })
+    .setDescription(rostered.length
+      ? 'Tanks and healers spread out, melee together, ranged together.\n-# 📌 = placed by an officer with `/raid group`'
+      : 'Nobody on the roster yet.');
+  if (!rostered.length) return embed;
   groups.forEach((g, i) => {
     const tag = { tank: ' · tank', healer: ' · healer' };
     const value = g.map((s) => `${classEmoji(s.class)} ${s.name}${tag[s.role] || ''}${s.group_no ? ' 📌' : ''}`).join('\n') || '*empty*';
@@ -156,15 +176,16 @@ function groupsEmbed(raid) {
 
 function calendarEmbed(guildId) {
   const list = raids.upcoming(guildId);
-  const embed = new EmbedBuilder().setColor(COLORS.info).setTitle(`📅 ${config.guild.name} raid calendar`).setFooter({ text: `${TAG} · updates by itself` });
+  const embed = panel(`📅 ${config.guild.name} calendar`, { footer: 'Updates by itself' });
   if (!list.length) return embed.setDescription('Nothing scheduled right now.');
-  const lines = list.slice(0, 20).map((r) => {
+  const lines = list.map((r) => {
     const n = signups.forRaid(r.id).filter(isIn).length;
     const link = raidLink(r);
     const state = inProgress(r) ? ' · in progress' : r.status === 'locked' ? ' · locked' : '';
-    return `**${link ? `[${r.title}](${link})` : r.title}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n${n} of ${r.size} signed${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
+    const label = r.title.replace(/[[\]]/g, '');
+    return `**${link ? `[${label}](${link})` : label}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${kindLabel(r)} · ${n} of ${r.size} signed${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
   });
-  return embed.setDescription(cut(lines.join('\n\n'), 4000));
+  return embed.setDescription(fitLines(lines, { sep: '\n\n', more: (n) => `…and ${n} more — see \`/raid list\`` }));
 }
 
 function reservesEmbed(raid) {
@@ -174,17 +195,15 @@ function reservesEmbed(raid) {
   for (const r of rows) {
     const k = r.item.toLowerCase();
     if (!byItem.has(k)) byItem.set(k, { item: r.item, who: [] });
-    byItem.get(k).who.push(names.get(r.user_id) || `<@${r.user_id}>`);
+    byItem.get(k).who.push(names.get(r.user_id) ? escapeMarkdown(names.get(r.user_id)) : `<@${r.user_id}>`);
   }
   const lines = [...byItem.values()].sort((a, b) => b.who.length - a.who.length || a.item.localeCompare(b.item))
-    .map((e) => `**${e.item}** (${e.who.length}) — ${e.who.join(', ')}`);
-  let desc = '';
-  for (let i = 0; i < lines.length; i++) {
-    if ((desc + lines[i]).length > 3900) { desc += `\n…and ${lines.length - i} more items (use /raid export for the full list)`; break; }
-    desc += (desc ? '\n' : '') + lines[i];
-  }
-  return new EmbedBuilder().setColor(COLORS.info).setTitle(`🎁 Soft reserves — ${raid.title} #${raid.id}`)
-    .setDescription(desc || 'No reserves yet.').setFooter({ text: `${rows.length} reserves from ${new Set(rows.map((r) => r.user_id)).size} players` });
+    .map((e) => `**${plain(e.item, 80)}**${e.who.length > 1 ? ` ×${e.who.length}` : ''}\n-# ${e.who.join(', ')}`);
+  const players = new Set(rows.map((r) => r.user_id)).size;
+  return panel(`🎁 Soft reserves — ${raid.title}`, { footer: `${kindLabel(raid)} #${raid.id}` })
+    .setDescription(lines.length
+      ? `${rows.length} reserve${rows.length === 1 ? '' : 's'} from ${players} player${players === 1 ? '' : 's'}\n\n${fitLines(lines, { more: (n) => `…and ${n} more items — \`/raid export\` has them all` })}`
+      : 'No reserves yet.');
 }
 
 // Alliance quest sheet for one dungeon or raid.
@@ -242,6 +261,6 @@ function pollMessage(poll) {
 }
 
 module.exports = {
-  raidMessage, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage,
+  raidMessage, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage, panel, fitLines, plain, kindLabel,
   classEmoji, roleEmoji, describeChar, raidLink, hasAttune, attuneKey, cut, COLORS, TAG,
 };

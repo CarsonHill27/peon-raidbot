@@ -165,8 +165,15 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.strictEqual(reserves.forRaid(B).length, 3);
   assert.ok((await press('d3', `sr:${B}`)).text().includes('Sign up first'));
   i = await cmd('d1', 'sr', 'list', { raid: B });
-  assert.ok(i.out[0].embeds[0].description.includes('(2)'), 'same item grouped regardless of capitals');
+  assert.ok(i.out[0].embeds[0].description.includes('×2'), 'same item grouped regardless of capitals');
   assert.ok(JSON.stringify(card(raids.get(B))).includes('2 in so far'));
+
+  // ---- notes: multi-line and markdown-looking text stays on one tidy line ----
+  await run('modal', 'h1', { customId: `notem:${B}`, fields: { note: 'line one\n\nline *two* _x_' } });
+  const noteCard = JSON.stringify(card(raids.get(B)));
+  assert.ok(noteCard.includes('line one line \\\\*two\\\\* \\\\_x\\\\_'), 'note flattened and escaped');
+  assert.ok(card(raids.get(B)).embeds[0].author.name.startsWith('Raid · '), 'card says what kind of event it is');
+  await run('modal', 'h1', { customId: `notem:${B}`, fields: { note: '' } });
 
   // ---- officer tools ----
   await officer('raid', 'list');

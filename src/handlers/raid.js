@@ -122,9 +122,12 @@ async function raidCommand(i) {
     if (!list.length) return say(i, 'Nothing scheduled.');
     const lines = list.map((r) => {
       const n = signups.forRaid(r.id).filter(roster.isIn).length;
-      return `**#${r.id} ${r.title}** — <t:${r.start_ts}:F> · ${n}/${r.size}${r.status === 'locked' ? ' 🔒' : ''} ${view.raidLink(r)}`;
+      const link = view.raidLink(r);
+      const title = r.title.replace(/[[\]]/g, '');
+      const state = roster.inProgress(r) ? ' · in progress' : r.status === 'locked' ? ' · 🔒 locked' : '';
+      return `**${link ? `[${title}](${link})` : title}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${view.kindLabel(r)} #${r.id} · ${n} of ${r.size} signed${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
     });
-    return say(i, view.cut(lines.join('\n'), 1990));
+    return i.reply({ embeds: [view.panel('📅 Coming up').setDescription(view.fitLines(lines, { sep: '\n\n' }))], ...EPHEMERAL });
   }
 
   const raid = raids.get(i.options.getInteger('raid'));
@@ -134,7 +137,9 @@ async function raidCommand(i) {
   if (sub === 'missing') {
     const missing = missingFor(raid);
     if (!missing.length) return say(i, `Everyone with a character has answered #${raid.id}. 🎉`);
-    return say(i, view.cut(`**${missing.length} haven't answered ${raid.title}:**\n${missing.map((c) => `${view.classEmoji(c.class)} ${c.name} — <@${c.user_id}>`).join('\n')}`, 1990));
+    const e = view.panel(`${missing.length} haven't answered — ${raid.title}`, { footer: `${view.kindLabel(raid)} #${raid.id}` })
+      .setDescription(`${view.fitLines(missing.map((c) => `${view.classEmoji(c.class)} **${c.name}** · <@${c.user_id}>`))}\n\n-# Officers: \`/raid ping\` → "Raiders who haven't answered" nudges them.`);
+    return i.reply({ embeds: [e], ...EPHEMERAL });
   }
 
   if (!isOfficer(i, raid)) return say(i, 'Only officers or the raid leader can do that.');
