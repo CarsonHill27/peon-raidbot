@@ -35,6 +35,7 @@ const db = {
 };
 if (file !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
 db.exec('PRAGMA foreign_keys = ON');
+db.exec('PRAGMA busy_timeout = 5000'); // wait briefly instead of failing if something else (a backup, a sync tool) touches the file
 
 db.exec(`
 CREATE TABLE IF NOT EXISTS characters (

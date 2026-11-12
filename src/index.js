@@ -9,6 +9,25 @@ if (!process.env.DISCORD_TOKEN) {
   process.exit(1);
 }
 
+// Only one copy of the bot may run at a time. Two copies both answer every button press, which shows up in Discord as
+// "Something broke on my end" and can lose signups. The running bot holds a private local port as its "I'm alive" marker;
+// Windows frees it automatically the moment the bot stops, so it can never get stuck.
+const LOCK_PORT = Number(process.env.LOCK_PORT) || 47631;
+const lock = require('net').createServer();
+lock.once('error', (e) => {
+  console.error(e.code === 'EADDRINUSE'
+    ? 'The bot is already running on this computer, so I am not starting a second copy.\nTo restart it, close the other bot window first (or end "node.exe" in Task Manager).'
+    : `Could not start: ${e.message}`);
+  process.exit(1);
+});
+lock.listen(LOCK_PORT, '127.0.0.1', () => {
+  lock.unref();
+  client.login(process.env.DISCORD_TOKEN).catch((e) => {
+    console.error(`Couldn't log in to Discord: ${e.message}\nCheck that DISCORD_TOKEN in .env is the current bot token.`);
+    process.exit(1);
+  });
+});
+
 // Only the basic "Guilds" connection is needed — no privileged intents.
 const client = new Client({
   intents: [GatewayIntentBits.Guilds],
@@ -34,7 +53,3 @@ client.on(Events.InteractionCreate, async (i) => {
 });
 
 process.on('unhandledRejection', (e) => console.error('Unhandled error:', e));
-client.login(process.env.DISCORD_TOKEN).catch((e) => {
-  console.error(`Couldn't log in to Discord: ${e.message}\nCheck that DISCORD_TOKEN in .env is the current bot token.`);
-  process.exit(1);
-});

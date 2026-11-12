@@ -77,7 +77,7 @@ The Discord application already exists (it's called **<peon> Raid Bot** in the D
 1. **Get the bot's token.** Developer Portal → <peon> Raid Bot → **Bot** → **Reset Token** → copy it. This is the bot's password; never share or post it.
 2. **Fill in the settings file.** In this folder, make a copy of `.env.example` named `.env`. Paste the token after `DISCORD_TOKEN=`. Put your server's ID after `GUILD_ID=` (in Discord: Settings → Advanced → turn on Developer Mode, then right-click the server icon → Copy Server ID).
 3. **Invite the bot.** Double-click `invite-link.bat` (or run `npm run invite`) and open the link it prints. Pick the <peon> server and approve.
-4. **Start it.** Double-click `start.bat`. The first run installs what it needs and registers the slash commands; after that it just starts. Leave the window open — closing it turns the bot off.
+4. **Start it.** Double-click `start.bat`. The first run installs what it needs and registers the slash commands; after that it just starts. Leave the window open — closing it turns the bot off. Only one copy can run at a time; starting a second one just tells you it's already running.
 5. **In Discord:**
    - `/setup officer` — pick your officer role.
    - `/setup roles` — optional role tags. Afterwards drag the bot's own role **above** the new roles in Server Settings → Roles.
