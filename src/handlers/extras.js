@@ -269,7 +269,13 @@ async function questsButton(i) {
   const raid = raids.get(Number(i.customId.split(':')[1]));
   const keys = raid ? questData.lookup(raid.title, raid.kind) : [];
   if (!keys.length) return say(i, 'No quest sheet for this one — try `/quests`.');
-  return sendQuestSheets(i, keys, false);
+  // Posted for the whole channel, but only once per raid so the button can't be used to spam.
+  if (raid.quests_msg_id) {
+    return say(i, `The quest sheet is already posted: https://discord.com/channels/${raid.guild_id}/${i.channelId}/${raid.quests_msg_id}\n-# Want your own copy? \`/quests\``);
+  }
+  await sendQuestSheets(i, keys, true);
+  const msg = await i.fetchReply().catch(() => null);
+  if (msg) raids.update(raid.id, { quests_msg_id: msg.id });
 }
 
 // ---------- help ----------

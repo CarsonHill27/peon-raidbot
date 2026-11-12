@@ -101,4 +101,12 @@ function buildGroups(players, groupSize = 5) {
   return groups;
 }
 
-module.exports = { signUp, remove, promote, buildGroups, bucket, isIn };
+// A live raid is "in progress" once its start time has passed — but never sooner than 10 minutes after it was posted,
+// so a run posted for "now" still gets a normal signup window.
+const POSTED_GRACE = 600;
+function inProgress(raid, t = Math.floor(Date.now() / 1000)) {
+  const live = raid.status === 'open' || raid.status === 'locked';
+  return live && t >= Math.max(raid.start_ts, (raid.created_ts || 0) + POSTED_GRACE);
+}
+
+module.exports = { signUp, remove, promote, buildGroups, bucket, isIn, inProgress };

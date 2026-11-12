@@ -75,7 +75,16 @@ CREATE TABLE IF NOT EXISTS raids (
   mention_role_id TEXT,
   want_thread INTEGER NOT NULL DEFAULT 0,
   reminded TEXT NOT NULL DEFAULT '',
-  started INTEGER NOT NULL DEFAULT 0
+  started INTEGER NOT NULL DEFAULT 0,
+  voice_channel_id TEXT,
+  created_ts INTEGER,
+  quests_msg_id TEXT
+);
+CREATE TABLE IF NOT EXISTS voice_pool (
+  guild_id TEXT NOT NULL,
+  channel_id TEXT NOT NULL,
+  use TEXT NOT NULL DEFAULT 'both',
+  PRIMARY KEY (guild_id, channel_id)
 );
 CREATE TABLE IF NOT EXISTS signups (
   raid_id INTEGER NOT NULL REFERENCES raids(id) ON DELETE CASCADE,
@@ -179,7 +188,7 @@ addMissingColumns('raids', {
   mention_role_id: 'TEXT', want_thread: 'INTEGER NOT NULL DEFAULT 0', reminded: "TEXT NOT NULL DEFAULT ''",
 });
 addMissingColumns('signups', { note: 'TEXT', group_no: 'INTEGER' });
-addMissingColumns('raids', { started: 'INTEGER NOT NULL DEFAULT 0' });
+addMissingColumns('raids', { started: 'INTEGER NOT NULL DEFAULT 0', voice_channel_id: 'TEXT', created_ts: 'INTEGER', quests_msg_id: 'TEXT' });
 addMissingColumns('user_prefs', { tz: 'TEXT' });
 addMissingColumns('guild_settings', {
   log_channel_id: 'TEXT', calendar_channel_id: 'TEXT', calendar_message_id: 'TEXT', reminders: 'TEXT',
@@ -238,15 +247,20 @@ const RAID_DEFAULTS = {
 const raids = {
   create: (r) =>
     db.prepare(`INSERT INTO raids (guild_id,channel_id,kind,title,start_ts,duration_min,size,cap_tank,cap_healer,cap_dps,leader_id,notes,
-                  repeat_days,deadline_min,sr_count,mention_role_id,want_thread)
+                  repeat_days,deadline_min,sr_count,mention_role_id,want_thread,created_ts)
                 VALUES (@guild_id,@channel_id,@kind,@title,@start_ts,@duration_min,@size,@cap_tank,@cap_healer,@cap_dps,@leader_id,@notes,
-                  @repeat_days,@deadline_min,@sr_count,@mention_role_id,@want_thread)`)
-      .run({ ...RAID_DEFAULTS, ...r }).lastInsertRowid,
+                  @repeat_days,@deadline_min,@sr_count,@mention_role_id,@want_thread,@created_ts)`)
+      .run({ ...RAID_DEFAULTS, ...r, created_ts: now() }).lastInsertRowid,
   get: (id) => db.prepare('SELECT * FROM raids WHERE id=?').get(id),
+  byMessage: (messageId) => db.prepare('SELECT * FROM raids WHERE message_id=?').get(messageId),
+  // Live raids holding a voice channel whose time window overlaps the given one.
+  voiceClashes: (g, from, to, exceptId) =>
+    db.prepare(`SELECT * FROM raids WHERE guild_id=? AND id != ? AND status IN ${LIVE} AND voice_channel_id IS NOT NULL
+                  AND start_ts < ? AND start_ts + duration_min * 60 > ?`).all(g, exceptId, to, from),
   // Only the listed columns can be changed this way.
   update: (id, fields) => {
     const ok = ['message_id', 'thread_id', 'event_id', 'title', 'start_ts', 'duration_min', 'size', 'cap_tank', 'cap_healer', 'cap_dps',
-      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started'];
+      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started', 'voice_channel_id', 'quests_msg_id'];
     const keys = Object.keys(fields).filter((k) => ok.includes(k));
     if (!keys.length) return;
     db.prepare(`UPDATE raids SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE id=@id`).run({ ...fields, id });
@@ -366,6 +380,14 @@ const polls = {
   votes: (pollId) => db.prepare('SELECT * FROM poll_votes WHERE poll_id=? ORDER BY rowid').all(pollId),
 };
 
+// ---------- voice channels the bot may hand out ----------
+const voice = {
+  list: (g) => db.prepare('SELECT * FROM voice_pool WHERE guild_id=? ORDER BY rowid').all(g),
+  add: (g, channelId, use) => db.prepare(`INSERT INTO voice_pool (guild_id,channel_id,use) VALUES (?,?,?)
+                                           ON CONFLICT(guild_id,channel_id) DO UPDATE SET use=excluded.use`).run(g, channelId, use),
+  remove: (g, channelId) => db.prepare('DELETE FROM voice_pool WHERE guild_id=? AND channel_id=?').run(g, channelId).changes > 0,
+};
+
 // ---------- settings ----------
 const SETTING_KEYS = ['officer_role_id', 'log_channel_id', 'calendar_channel_id', 'calendar_message_id', 'reminders', 'dm_reminders', 'discord_events', 'dkp_per_raid'];
 const settings = {
@@ -388,4 +410,4 @@ const prefs = {
                                    ON CONFLICT(guild_id,user_id) DO UPDATE SET dm=excluded.dm`).run(g, u, on ? 1 : 0),
 };
 
-module.exports = { db, chars, raids, signups, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };
+module.exports = { db, voice, chars, raids, signups, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };

@@ -19,6 +19,18 @@ function parseWhen(text, { zone = config.timezone, nowMs = Date.now(), needTime 
     { year: s.get('year'), month: s.get('month'), day: s.get('day'), hour: hasTime ? s.get('hour') : 0, minute: hasTime ? s.get('minute') || 0 : 0 },
     { zone },
   );
+  // "7:15" or "thursday 8" with no am/pm: raids happen in the evening, so read it as PM.
+  // (Left alone: 24-hour style like "07:15" or "19:15", and relative times like "in 2 hours" or "now".)
+  const bareHour = hasTime && !s.isCertain('meridiem') && s.get('hour') >= 1 && s.get('hour') <= 11
+    && !/\b(in|now|ago)\b/i.test(text) && !/(^|[^\d])0\d[:.]?\d\d\b/.test(text);
+  if (bareHour) {
+    const dayGiven = s.isCertain('day') || s.isCertain('weekday');
+    if (dayGiven) dt = dt.plus({ hours: 12 });
+    else {
+      dt = wall.set({ hour: s.get('hour') + 12, minute: s.get('minute') || 0, second: 0, millisecond: 0 });
+      if (dt.toMillis() < nowMs) dt = dt.plus({ days: 1 });
+    }
+  }
   if (!dt.isValid) return { error: 'That date doesn\'t look valid.' };
   if (!hasTime && endOfDay) dt = dt.endOf('day');
   const ts = Math.floor(dt.toSeconds());

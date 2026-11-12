@@ -67,7 +67,7 @@ function makeWorld() {
           ch.sent.push(msg);
           return msg;
         },
-        messages: { fetch: async (mid) => { const m = ch.sent.find((x) => x.id === mid); if (!m) throw new Error('Unknown Message'); return m; } },
+        messages: { fetch: async (mid) => { const m = ch.sent.find((x) => x.id === mid); if (!m) throw Object.assign(new Error('Unknown Message'), { code: 10008 }); return m; } },
       };
       channels.set(id, ch);
     }

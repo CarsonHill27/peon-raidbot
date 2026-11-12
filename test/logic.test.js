@@ -120,6 +120,16 @@ assert.ok(p('thursday').error);
 assert.ok(p('banana').error);
 assert.ok(!p('now').error);
 assert.ok(p('11/1 8pm').ts > NOW / 1000, 'past dates roll forward');
+// No am/pm means evening: "7:15" typed at 1:57am is 7:15 PM today, not 7:15 AM.
+assert.strictEqual(p('7:15').ts, Date.UTC(2026, 10, 12, 0, 15) / 1000);
+assert.ok(p('thursday 8').error, 'a bare number with no colon still asks for a proper time');
+assert.strictEqual(p('12/9 7:30').ts, Date.UTC(2026, 11, 10, 0, 30) / 1000);
+assert.strictEqual(p('7:15am').ts, Date.UTC(2026, 10, 11, 12, 15) / 1000, 'explicit am is respected');
+assert.strictEqual(p('19:15').ts, Date.UTC(2026, 10, 12, 0, 15) / 1000, '24-hour time is left alone');
+assert.strictEqual(p('07:15').ts, Date.UTC(2026, 10, 11, 12, 15) / 1000, 'leading zero = 24-hour style');
+assert.strictEqual(p('in 2 hours').ts, NOW / 1000 + 7200);
+// 7:15 typed at 9pm → tomorrow evening.
+assert.strictEqual(parseWhen('7:15', { zone: 'America/New_York', nowMs: Date.UTC(2026, 10, 12, 2, 0) }).ts, Date.UTC(2026, 10, 13, 0, 15) / 1000);
 // Date-only parsing for /away: start of day, end of day.
 assert.strictEqual(p('today', { needTime: false }).ts, Date.UTC(2026, 10, 11, 5, 0) / 1000);
 assert.strictEqual(p('12/20', { needTime: false, endOfDay: true }).ts, Math.floor(Date.UTC(2026, 11, 21, 4, 59, 59) / 1000));

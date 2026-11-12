@@ -1,6 +1,6 @@
 // /setup — server settings for admins
 const config = require('../config');
-const { settings } = require('../db');
+const { settings, voice } = require('../db');
 const { EPHEMERAL, say, updateCalendar } = require('../services');
 
 const reminderList = (s) => (s.reminders === null || s.reminders === undefined ? config.reminderMinutes : s.reminders.split(',').filter(Boolean).map(Number));
@@ -17,6 +17,7 @@ async function setupCommand(i) {
       `Officer role: ${s.officer_role_id ? `<@&${s.officer_role_id}>` : 'not set (Manage Server / Manage Events only)'}`,
       `Calendar channel: ${s.calendar_channel_id ? `<#${s.calendar_channel_id}>` : 'off'}`,
       `Log channel: ${s.log_channel_id ? `<#${s.log_channel_id}>` : 'off'}`,
+      `Voice channels: ${voice.list(g).length ? voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ') : 'none set — add some with /setup voice'}`,
       `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
       `Discord Events tab: ${s.discord_events ? 'on' : 'off'}`,
       `Automatic DKP: ${s.dkp_per_raid ? `${s.dkp_per_raid} per raid attended` : 'off'}`,
@@ -45,6 +46,16 @@ async function setupCommand(i) {
     const channel = i.options.getChannel('channel');
     settings.set(g, { log_channel_id: channel?.id ?? null });
     return say(i, channel ? `📜 Signup changes and officer actions will be logged in ${channel}.` : 'Logging turned off.');
+  }
+
+  if (sub === 'voice') {
+    const channel = i.options.getChannel('channel');
+    if (i.options.getBoolean('remove')) {
+      return say(i, voice.remove(g, channel.id) ? `${channel} is out of the list. Raids already using it keep it.` : `${channel} wasn't in the list.`);
+    }
+    voice.add(g, channel.id, i.options.getString('use') || 'both');
+    const list = voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ');
+    return say(i, `🔊 Added ${channel}. New raids and runs get the first channel in this list that's free for their whole time slot: ${list}`);
   }
 
   if (sub === 'reminders') {

@@ -1,12 +1,17 @@
 // Shared actions used by commands, buttons and the background timer.
 const { MessageFlags, PermissionFlagsBits, GuildScheduledEventPrivacyLevel, GuildScheduledEventEntityType, GuildScheduledEventStatus } = require('discord.js');
 const config = require('./config');
-const { chars, raids, signups, settings, attendance, dkp, away, prefs } = require('./db');
+const { chars, raids, signups, settings, attendance, dkp, away, prefs, voice } = require('./db');
 const roster = require('./roster');
 const view = require('./view');
 const questData = require('./quests');
 
 const EPHEMERAL = { flags: MessageFlags.Ephemeral };
+// Minutes-before-start at which the roster gets pinged (server setting, or the default from config).
+const reminderMarks = (guildId) => {
+  const r = settings.get(guildId).reminders;
+  return r === null || r === undefined ? config.reminderMinutes : r.split(',').filter(Boolean).map(Number);
+};
 const say = (i, content) => (i.deferred || i.replied ? i.followUp({ content, ...EPHEMERAL }) : i.reply({ content, ...EPHEMERAL }));
 // The timezone a person's typed times are read in: their own if they set one, otherwise the guild default.
 const zoneFor = (i) => prefs.tz(i.guildId, i.user.id) || config.timezone;
@@ -74,6 +79,8 @@ async function refreshRaid(client, raidId) {
     const msg = await channel.messages.fetch(raid.message_id);
     await msg.edit(view.raidMessage(raid));
   } catch (e) {
+    // The signup post was deleted in Discord → treat that as cancelling the raid, and tidy up its event.
+    if (e.code === 10008 && isLive(raid)) return dropRaid(client, raid, 'its signup post was deleted');
     console.warn(`Couldn't refresh raid #${raidId}:`, e.message);
   }
 }
@@ -92,6 +99,36 @@ async function announcePromotions(client, raid, userIds) {
 function eventPlace(raid) {
   const keys = questData.lookup(raid.title, raid.kind);
   return keys.length ? `${questData.instances[keys[0]].where}` : `Azeroth · ${config.guild.name}`;
+}
+
+// Cancels a raid whose post no longer exists (deleted by hand). No pings — whoever deleted it meant to.
+async function dropRaid(client, raid, why) {
+  raids.update(raid.id, { status: 'cancelled', repeat_days: 0, message_id: null });
+  await syncEvent(client, raid, 'delete');
+  touchCalendar(client, raid.guild_id);
+  await log(client, raid.guild_id, `🗑️ #${raid.id} ${raid.title} was cancelled because ${why}`);
+}
+
+// Picks a voice channel from the server's pool that no other live raid is using during this raid's time slot.
+// Returns the channel id, or null if the pool is empty or everything is taken.
+function pickVoice(raid) {
+  const pool = voice.list(raid.guild_id).filter((v) => v.use === 'both' || (v.use === 'dungeons') === (raid.kind === 'dungeon'));
+  if (!pool.length) return null;
+  const end = raid.start_ts + raid.duration_min * 60;
+  const taken = new Set(raids.voiceClashes(raid.guild_id, raid.start_ts, end, raid.id).map((r) => r.voice_channel_id));
+  return pool.find((v) => !taken.has(v.channel_id))?.channel_id ?? null;
+}
+
+// Gives the raid a voice channel if it has none, or a new one if its current one now clashes (after a reschedule).
+function assignVoice(raidId) {
+  const raid = raids.get(raidId);
+  const end = raid.start_ts + raid.duration_min * 60;
+  const clash = raid.voice_channel_id
+    && raids.voiceClashes(raid.guild_id, raid.start_ts, end, raid.id).some((r) => r.voice_channel_id === raid.voice_channel_id);
+  if (raid.voice_channel_id && !clash) return raid.voice_channel_id;
+  const picked = pickVoice(raid);
+  raids.update(raidId, { voice_channel_id: picked });
+  return picked;
 }
 
 // Mirrors a raid or dungeon run into the server's Events tab. Quietly does nothing if the bot lacks the permission.
@@ -120,6 +157,7 @@ async function syncEvent(client, raid, action) {
       entityMetadata: { location: view.cut(eventPlace(raid), 100) },
       description: view.cut([
         `➡️ Sign up here: ${view.raidLink(raid) || `<#${raid.channel_id}>`}`,
+        raid.voice_channel_id ? `🔊 Voice: <#${raid.voice_channel_id}>` : null,
         `👑 Led by <@${raid.leader_id}> · ${raid.size} players (${raid.cap_tank} tanks / ${raid.cap_healer} healers / ${raid.cap_dps} DPS)`,
         raid.sr_count ? `🎁 Soft reserves: ${raid.sr_count} per player` : null,
         raid.notes ? `\n📝 ${raid.notes}` : null,
@@ -139,6 +177,11 @@ async function syncEvent(client, raid, action) {
  */
 async function createRaid(client, row, { signLeader = false } = {}) {
   const id = raids.create(row);
+  if (row.voice_channel_id) raids.update(id, { voice_channel_id: row.voice_channel_id }); // chosen by hand
+  else assignVoice(id);
+  // Reminder marks that are already in the past when the raid is posted are skipped, not fired straight away.
+  const lateMarks = reminderMarks(row.guild_id).filter((m) => Math.floor(Date.now() / 1000) >= row.start_ts - m * 60);
+  if (lateMarks.length) raids.update(id, { reminded: lateMarks.join(',') });
   let raid = raids.get(id);
 
   // Anyone on leave over this date is marked Absent up front.
@@ -201,7 +244,7 @@ async function finishRaid(client, raid) {
     const t = Math.floor(Date.now() / 1000);
     while (next < t) next += raid.repeat_days * 86400; // in case the bot was offline a while
     try {
-      await createRaid(client, { ...raid, start_ts: next });
+      await createRaid(client, { ...raid, start_ts: next, voice_channel_id: null });
     } catch (e) {
       console.warn(`Repeat of raid #${raid.id} failed:`, e.message);
     }
@@ -249,5 +292,5 @@ function chunk(parts, sep = ' ', max = 1800) {
 
 module.exports = {
   EPHEMERAL, say, isLive, zoneFor, isOfficer, log, updateCalendar, touchCalendar, refreshRaid, announcePromotions,
-  syncEvent, createRaid, finishRaid, syncDiscordRoles, dm, chunk,
+  syncEvent, createRaid, finishRaid, assignVoice, dropRaid, reminderMarks, syncDiscordRoles, dm, chunk,
 };

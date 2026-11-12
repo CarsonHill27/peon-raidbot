@@ -211,6 +211,48 @@ const now = () => Math.floor(Date.now() / 1000);
   await officer('sr', 'clear', { raid: B, user: 'h1' });
   assert.strictEqual(reserves.forRaid(B).length, 1);
 
+  // ---- voice channels: each raid gets a free one for its time slot ----
+  i = await officer('setup', 'voice', { channel: 'VC1' });
+  await officer('setup', 'voice', { channel: 'VC2' });
+  await officer('setup', 'voice', { channel: 'VC-DUNGEON', use: 'dungeons' });
+  assert.ok((await officer('setup', 'show')).text().includes('<#VC-DUNGEON> (dungeons only)'));
+  const mkRaid = async (title, when, extra = {}) => { await officer('raid', 'create', { raid: 'custom', when, title, ...extra }); return raids.upcoming('G1').find((r) => r.title === title); };
+  const v1 = await mkRaid('Voice A', 'in 9 days at 8pm');
+  const v2 = await mkRaid('Voice B', 'in 9 days at 9pm');         // overlaps A (3h long)
+  const v3 = await mkRaid('Voice C', 'in 9 days at 10pm');        // overlaps A and B → pool is out
+  const v4 = await mkRaid('Voice D', 'in 9 days at 11:30pm');     // A is over by then → VC1 is free again
+  const v5 = await mkRaid('Voice E', 'in 9 days at 8pm', { voice: 'VC-MANUAL' });
+  assert.deepStrictEqual([v1, v2, v3, v4, v5].map((r) => r.voice_channel_id), ['VC1', 'VC2', null, 'VC1', 'VC-MANUAL']);
+  assert.ok(card(v1).embeds[0].description.includes('Voice: <#VC1>'));
+  assert.ok(w.guild.events.find((e) => e.name === 'Voice A').description.includes('<#VC1>'));
+  await cmd('d1', 'lfg', null, { dungeon: 'Uldaman', when: 'in 9 days at 8pm' });
+  const v6 = raids.upcoming('G1').find((r) => r.title === 'Uldaman');
+  assert.strictEqual(v6.voice_channel_id, 'VC-DUNGEON', 'raid channels are taken, the dungeon-only one is free');
+  await officer('raid', 'reschedule', { raid: v4.id, when: 'in 9 days at 8:30pm' }); // now clashes with A on VC1
+  assert.strictEqual(raids.get(v4.id).voice_channel_id, null, 'moved onto a busy slot: loses the channel rather than double-booking');
+  await officer('raid', 'cancel', { raid: v1.id });
+  await officer('raid', 'edit', { raid: v3.id, voice: 'VC1' });
+  assert.strictEqual(raids.get(v3.id).voice_channel_id, 'VC1');
+  await officer('setup', 'voice', { channel: 'VC2', remove: true });
+  for (const r of [v2, v3, v4, v5, v6]) await officer('raid', 'cancel', { raid: r.id });
+  for (const ch of ['VC1', 'VC-DUNGEON']) await officer('setup', 'voice', { channel: ch, remove: true });
+
+  // ---- a run posted minutes before start doesn't fire the "60 minutes" reminder straight away ----
+  await cmd('d1', 'lfg', null, { dungeon: 'Gnomeregan', when: 'in 20 minutes' });
+  const soon = raids.upcoming('G1').find((r) => r.title === 'Gnomeregan');
+  assert.strictEqual(soon.reminded, '60');
+  const pingsBefore = w.channel('raids').sent.filter((m) => (m.payload.content || '').startsWith('⏰')).length;
+  await scheduler.tick(w.client);
+  assert.strictEqual(w.channel('raids').sent.filter((m) => (m.payload.content || '').startsWith('⏰')).length, pingsBefore);
+
+  // ---- deleting a signup post cancels the raid and its event ----
+  const { refreshRaid } = require('../src/services');
+  const gone = w.channel('raids').sent.findIndex((m) => m.id === soon.message_id);
+  w.channel('raids').sent.splice(gone, 1);
+  await refreshRaid(w.client, soon.id);
+  assert.strictEqual(raids.get(soon.id).status, 'cancelled');
+  assert.ok(!w.guild.events.some((e) => e.name === 'Gnomeregan'));
+
   // ---- lockout + attunement warnings ----
   await officer('raid', 'create', { raid: 'barrow', when: 'tomorrow 10pm', title: 'Barrow alt run' });
   const B2 = raids.upcoming('G1').find((r) => r.title === 'Barrow alt run').id;
@@ -267,6 +309,9 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(hEvent());
   db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() - 60, H);
   await scheduler.tick(w.client);
+  assert.strictEqual(card(raids.get(H)).components.length, 2, 'posted under 10 minutes ago: normal signup buttons stay a little longer');
+  db.prepare('UPDATE raids SET created_ts=? WHERE id=?').run(now() - 3600, H);
+  await scheduler.tick(w.client);
   let hCard = card(raids.get(H));
   assert.strictEqual(hCard.components.length, 1);
   assert.deepStrictEqual(hCard.components[0].components.map((b) => b.label), ['Finished', 'Join in', 'Quests']);
@@ -282,7 +327,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.strictEqual(hEvent().status, 3, 'Discord event marked completed');
   assert.ok((await press('lead', `fin:${H}`)).text().includes('already closed'));
   // dungeon runs: anyone in the group can finish
-  db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() - 60, D);
+  db.prepare('UPDATE raids SET start_ts=?, created_ts=? WHERE id=?').run(now() - 60, now() - 3600, D);
   await scheduler.tick(w.client);
   assert.ok((await press('h2', `fin:${D}`)).text().includes('Only someone in the group'));
   assert.ok((await press('d1', `fin:${D}`)).text().includes('GG'));
@@ -310,7 +355,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.strictEqual(w.dms.length, 0);
   db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() + 50 * 60, B);
   await scheduler.tick(w.client);
-  assert.strictEqual(raids.get(B).reminded, '60');
+  assert.strictEqual(raids.get(B).reminded, '60,-1');
   const thread = w.channel(raids.get(B).thread_id);
   assert.ok(thread.sent.some((m) => m.payload.content.startsWith('⏰')));
   const dmCount = w.dms.length;
@@ -318,7 +363,7 @@ const now = () => Math.floor(Date.now() / 1000);
   await cmd('d1', 'me', 'dms', { on: false });
   db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() + 10 * 60, B);
   await scheduler.tick(w.client);
-  assert.strictEqual(raids.get(B).reminded, '60,15');
+  assert.strictEqual(raids.get(B).reminded, '60,-1,15');
   assert.strictEqual(w.dms.length, dmCount, 'second reminder is channel-only');
   await scheduler.tick(w.client);
   assert.strictEqual(thread.sent.filter((m) => m.payload.content.startsWith('⏰')).length, 2, 'no duplicate reminders');
@@ -384,6 +429,9 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.deepStrictEqual(questData.lookup('whatever farm title', 'onyxia'), ['onyxia']);
   i = await press('d1', `q:${O}`);
   assert.ok(i.out[0].embeds[0].description.includes('Drakefire Amulet') && i.out[0].embeds[0].description.includes('11. '));
+  assert.ok(!i.out[0].flags, 'quest sheet from the button is posted for everyone');
+  i = await press('h2', `q:${O}`);
+  assert.ok(i.out[0].flags && i.text().includes('already posted'), 'second press just links to it');
   i = await press('d1', `q:${D}`); // the Blackmaw Hold /lfg post
   assert.ok(i.out[0].embeds[0].title.includes('Blackmaw Hold'));
   i = await run('autocomplete', 'd1', { command: 'quests', focused: 'instance', opts: { instance: 'deadm' } });

@@ -3,6 +3,8 @@ const { Client, GatewayIntentBits, Events, MessageFlags, ActivityType } = requir
 const config = require('./config');
 const { handle } = require('./handlers');
 const scheduler = require('./scheduler');
+const { raids } = require('./db');
+const { isLive, dropRaid } = require('./services');
 
 if (!process.env.DISCORD_TOKEN) {
   console.error('Missing DISCORD_TOKEN — copy .env.example to .env and paste your bot token in.');
@@ -28,9 +30,9 @@ lock.listen(LOCK_PORT, '127.0.0.1', () => {
   });
 });
 
-// Only the basic "Guilds" connection is needed — no privileged intents.
+// Only basic connections are needed — no privileged intents.
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds],
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages], // GuildMessages only to notice a signup post being deleted
   allowedMentions: { parse: ['users'] }, // role pings are switched on per message, @everyone never
   presence: { activities: [{ name: `${config.guild.name} raids · /help`, type: ActivityType.Watching }] },
 });
@@ -49,6 +51,16 @@ client.on(Events.InteractionCreate, async (i) => {
       const msg = { content: 'Something broke on my end. Try again in a sec — if it keeps happening, tell an officer.', flags: MessageFlags.Ephemeral };
       (i.replied || i.deferred ? i.followUp(msg) : i.reply(msg)).catch(() => {});
     }
+  }
+});
+
+// Someone deleted a signup post → cancel that raid and remove its Discord event, instead of leaving a ghost behind.
+client.on(Events.MessageDelete, async (message) => {
+  try {
+    const raid = raids.byMessage(message.id);
+    if (raid && isLive(raid)) await dropRaid(client, raid, 'its signup post was deleted');
+  } catch (e) {
+    console.error('Cleanup after a deleted post failed:', e);
   }
 });
 

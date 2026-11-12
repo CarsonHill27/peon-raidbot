@@ -2,7 +2,7 @@
 const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } = require('discord.js');
 const config = require('./config');
 const { signups, reserves, raids, polls } = require('./db');
-const { buildGroups, isIn } = require('./roster');
+const { buildGroups, isIn, inProgress } = require('./roster');
 const quests = require('./quests');
 
 const COLORS = { open: 0x2ecc71, locked: 0xf1c40f, cancelled: 0xe74c3c, done: 0x7f8c8d, info: 0x5865f2 };
@@ -67,7 +67,7 @@ function build(raid, all, line, limit) {
   const spotsLeft = raid.size - rostered.length;
   const live = raid.status === 'open' || raid.status === 'locked';
   // Once the start time has passed, a live raid is "in progress": the card swaps to a Finished button.
-  const started = live && Math.floor(Date.now() / 1000) >= raid.start_ts;
+  const started = inProgress(raid);
 
   const extras = [
     deadlineTs && raid.status === 'open' ? `Signups close <t:${deadlineTs}:R>` : null,
@@ -77,7 +77,7 @@ function build(raid, all, line, limit) {
   ].filter(Boolean);
 
   const desc = [
-    `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? 'Ran' : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · led by <@${raid.leader_id}>`,
+    `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? 'Ran' : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · led by <@${raid.leader_id}>${raid.voice_channel_id && live ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : ''}`,
     `${started ? '⚔️ In progress' : STATUS_TEXT[raid.status] || raid.status} — **${rostered.length} of ${raid.size}** spots filled${raid.status === 'open' && spotsLeft > 0 ? ` · ${spotsLeft} to go` : ''}\n`
       + `Tanks ${byRole('tank').length}/${raid.cap_tank} · Healers ${byRole('healer').length}/${raid.cap_healer} · DPS ${dpsCount}/${raid.cap_dps}`,
     extras.length ? extras.join('\n') : null,
@@ -147,8 +147,9 @@ function groupsEmbed(raid) {
     .setDescription('Tanks and healers spread out, melee up top, ranged below. 📌 = placed by an officer (`/raid group`).')
     .setFooter({ text: TAG });
   groups.forEach((g, i) => {
-    const value = g.map((s) => `${roleEmoji(s.role)} ${classEmoji(s.class)} ${s.name}${s.group_no ? ' 📌' : ''}`).join('\n') || '—';
-    embed.addFields({ name: `Group ${i + 1}`, value, inline: true });
+    const tag = { tank: ' · tank', healer: ' · healer' };
+    const value = g.map((s) => `${classEmoji(s.class)} ${s.name}${tag[s.role] || ''}${s.group_no ? ' 📌' : ''}`).join('\n') || '*empty*';
+    embed.addFields({ name: `Group ${i + 1}`, value: `${value}\n\u200b`, inline: true });
   });
   return embed;
 }
@@ -160,7 +161,8 @@ function calendarEmbed(guildId) {
   const lines = list.slice(0, 20).map((r) => {
     const n = signups.forRaid(r.id).filter(isIn).length;
     const link = raidLink(r);
-    return `**<t:${r.start_ts}:F>** (<t:${r.start_ts}:R>)\n${r.status === 'locked' ? '🔒 ' : ''}${link ? `[${r.title}](${link})` : r.title} · ${n}/${r.size} signed`;
+    const state = inProgress(r) ? ' · in progress' : r.status === 'locked' ? ' · locked' : '';
+    return `**${link ? `[${r.title}](${link})` : r.title}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n${n} of ${r.size} signed${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
   });
   return embed.setDescription(cut(lines.join('\n\n'), 4000));
 }

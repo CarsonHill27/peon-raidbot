@@ -6,7 +6,7 @@ const roster = require('../roster');
 const view = require('../view');
 const { parseWhen } = require('../time');
 const {
-  EPHEMERAL, say, isLive, zoneFor, isOfficer, refreshRaid, announcePromotions, syncEvent, createRaid, finishRaid, log, chunk, touchCalendar,
+  EPHEMERAL, say, isLive, zoneFor, isOfficer, assignVoice, refreshRaid, announcePromotions, syncEvent, createRaid, finishRaid, log, chunk, touchCalendar,
 } = require('../services');
 
 const pingList = (list) => list.map((s) => `<@${s.user_id}>`);
@@ -46,12 +46,13 @@ async function create(i) {
       mention_role_id: i.options.getRole('mention')?.id || null,
       want_thread: i.options.getBoolean('thread') ? 1 : 0,
       duration_min: Math.round((i.options.getNumber('hours') || config.defaultDurationMinutes / 60) * 60),
+      voice_channel_id: i.options.getChannel('voice')?.id || null,
     });
   } catch (e) {
     return i.editReply(`Couldn't post in ${channel} — I need View Channel, Send Messages and Embed Links there. (${e.message})`);
   }
   await log(i.client, i.guildId, `🆕 <@${i.user.id}> posted #${raid.id} **${raid.title}** for <t:${raid.start_ts}:F>`);
-  return i.editReply(`Posted **${raid.title}** #${raid.id} in ${channel} for <t:${raid.start_ts}:F>. ${view.raidLink(raid)}\n-# I read "${i.options.getString('when')}" as ${zoneFor(i)} time. Wrong zone? \`/me timezone\`, then \`/raid reschedule\`.`);
+  return i.editReply(`Posted **${raid.title}** #${raid.id} in ${channel} for <t:${raid.start_ts}:F>. ${view.raidLink(raid)}${raid.voice_channel_id ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : ''}\n-# I read "${i.options.getString('when')}" as ${zoneFor(i)} time. Wrong zone? \`/me timezone\`, then \`/raid reschedule\`.`);
 }
 
 async function edit(i, raid) {
@@ -66,6 +67,7 @@ async function edit(i, raid) {
   put('sr_count', o.getInteger('soft_reserves'));
   put('repeat_days', o.getInteger('repeat'));
   put('leader_id', o.getUser('leader')?.id);
+  put('voice_channel_id', o.getChannel('voice')?.id);
   if (o.getInteger('deadline') !== null) { changes.deadline_min = o.getInteger('deadline') * 60; changes.deadline_done = 0; }
   if (!Object.keys(changes).length) return say(i, 'Nothing to change — fill in at least one option.');
 
@@ -76,7 +78,7 @@ async function edit(i, raid) {
   // Bigger caps may free up room for people who were auto-benched.
   if (fresh.status === 'open') await announcePromotions(i.client, fresh, roster.promote(fresh));
   await refreshRaid(i.client, raid.id);
-  if (['title', 'notes', 'leader_id', 'sr_count', 'cap_tank', 'cap_healer', 'cap_dps'].some((k) => k in changes)) await syncEvent(i.client, raids.get(raid.id), 'upsert');
+  if (['title', 'notes', 'leader_id', 'sr_count', 'cap_tank', 'cap_healer', 'cap_dps'].some((k) => k in changes) || 'voice_channel_id' in changes) await syncEvent(i.client, raids.get(raid.id), 'upsert');
   await log(i.client, i.guildId, `✏️ <@${i.user.id}> edited #${raid.id} ${fresh.title} (${Object.keys(changes).join(', ')})`);
   return say(i, `Updated #${raid.id}.`);
 }
@@ -165,6 +167,7 @@ async function raidCommand(i) {
     const when = parseWhen(i.options.getString('when'), { zone: zoneFor(i) });
     if (when.error) return say(i, when.error);
     raids.update(raid.id, { start_ts: when.ts, reminded: '', deadline_done: 0, started: 0 });
+    assignVoice(raid.id); // keeps its voice channel unless that one is now taken at the new time
     await refreshRaid(i.client, raid.id);
     await syncEvent(i.client, raids.get(raid.id), 'upsert');
     await log(i.client, i.guildId, `🕒 <@${i.user.id}> moved #${raid.id} ${raid.title} to <t:${when.ts}:F>`);
@@ -227,9 +230,10 @@ async function lfgCommand(i) {
       guild_id: i.guildId, channel_id: i.channelId, kind: 'dungeon', title: i.options.getString('dungeon'),
       start_ts: when.ts, size: d.size, cap_tank: d.comp.tank, cap_healer: d.comp.healer, cap_dps: d.comp.dps,
       leader_id: i.user.id, notes: i.options.getString('notes'), duration_min: 120,
+      voice_channel_id: i.options.getChannel('voice')?.id || null,
     }, { signLeader: true }); // the poster is signed in with their main
     touchCalendar(i.client, i.guildId);
-    return i.editReply(`Group posted for **${raid.title}**${raid.event_id ? ' (and added to the Events tab)' : ''}. ${chars.main(i.guildId, i.user.id) ? 'You\'re signed in with your main.' : 'Press Sign Up on it to join your own group.'}`);
+    return i.editReply(`Group posted for **${raid.title}** at <t:${raid.start_ts}:t>${raid.event_id ? ' (and added to the Events tab)' : ''}${raid.voice_channel_id ? ` · voice: <#${raid.voice_channel_id}>` : ''}. ${chars.main(i.guildId, i.user.id) ? 'You\'re signed in with your main.' : 'Press Sign Up on it to join your own group.'}`);
   } catch (e) {
     return i.editReply(`Couldn't post here — I need Send Messages and Embed Links in this channel. (${e.message})`);
   }

@@ -8,11 +8,17 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Timezones.** Every date on a raid post, the calendar, polls and reminders uses Discord's own timestamps, so each person sees it in their local time with no setup. Discord doesn't tell bots what timezone someone is in, so when a person *types* a time ("thursday 8pm") it's read as Eastern by default — anyone elsewhere runs `/me timezone` once and their typed times are read in their own zone from then on.
 
+**Typing times.** "thursday 8pm", "12/9 7:30pm", "tomorrow 9pm", "in 20 minutes" all work. A time with no am/pm, like "7:15", is read as the evening.
+
+**Deleting a post.** If someone deletes a signup post in Discord, the bot treats the raid as cancelled and removes its Discord event.
+
 **One-press signup.** Buttons for Sign Up, Late, Tentative, Bench and Absent, plus Character (bring an alt), Note (tell the leader something), Soft Reserve, and Remove me. Someone brand new just presses Sign Up — the bot asks for their class, spec and character name right there, once, and remembers it.
 
 **Role caps, bench and auto-promote.** Each raid has slots per role. If tanks are full, the next tank lands on the bench automatically. When a spot opens, the first person in line is moved up and pinged. People who chose Bench on purpose are left alone.
 
-**In progress and Finished.** When the start time arrives, the card switches to "In progress" and the signup buttons are replaced by a single **Finished** button (plus Quests, and Join in if there's still a spot). The raid leader or an officer presses it to close the raid, record attendance and end the Discord event; on dungeon runs anyone in the group can. If nobody presses it, the raid still closes by itself at its scheduled end.
+**In progress and Finished.** When the start time arrives, the card switches to "In progress" and the signup buttons are replaced by a single **Finished** button (plus Quests, and Join in if there's still a spot). A run posted for "right now" keeps its normal signup buttons for its first ten minutes so the group can form. The raid leader or an officer presses it to close the raid, record attendance and end the Discord event; on dungeon runs anyone in the group can. If nobody presses it, the raid still closes by itself at its scheduled end.
+
+**Voice channels.** Tell the bot which voice channels it can use (`/setup voice`, once per channel — each can be for raids, dungeons or both). Every new raid or run is then given the first channel that's free for its whole time slot, so two events never land in the same room. It shows on the signup, in the Discord event and in the reminder ping. If everything is taken the raid simply has no channel; an officer can always set one by hand.
 
 **Deadlines and locking.** A raid can close signups a set number of hours before start, or an officer can lock it by hand. While locked, people can still mark themselves Absent so the leader knows.
 
@@ -38,7 +44,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Calendar channel.** An always-current list of upcoming raids in a channel of your choice. Every raid and scheduled dungeon run also appears in Discord's own Events tab, with the time, place, leader, notes and a link back to the signup. The event follows the raid: reschedule, edit or cancel it and the event updates or disappears. (Dungeon runs posted for "now" are skipped — Discord only takes future events.)
 
-**Quest sheets.** Every dungeon and raid has an Alliance quest sheet: which quests to grab before you go and from whom, which start inside, the chains that lead up to them, and keys or attunements (the full Onyxia chain is in there). It's on a 📜 Quests button on every signup and under `/quests`. New Forever dungeons that nobody has documented yet say so rather than guess.
+**Quest sheets.** Every dungeon and raid has an Alliance quest sheet: which quests to grab before you go and from whom, which start inside, the chains that lead up to them, and keys or attunements (the full Onyxia chain is in there). The 📜 Quests button on a signup posts the sheet in the channel for everyone (once per raid — after that it links to the post), and `/quests` gives you a private copy any time. New Forever dungeons that nobody has documented yet say so rather than guess.
 
 **Dungeon groups.** Anyone can post a quick 5-man for any of Forever's 28 dungeons.
 
@@ -68,7 +74,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /raid add · remove · group · ping · export | Officers, raid leader | Manage the roster |
 | /loot add · remove · /dkp award · /attendance mark · /sr clear | Officers | Records |
 | /schedule poll · close | Officers | Find a time that works |
-| /setup … | Admins | Officer role, role tags, calendar, log, reminders, Events tab, automatic DKP |
+| /setup … | Admins | Officer role, role tags, voice channels, calendar, log, reminders, Events tab, automatic DKP |
 
 "Officer" means anyone with Manage Server or Manage Events, plus the role you choose with /setup officer. Whoever posted a raid can always manage that raid.
 

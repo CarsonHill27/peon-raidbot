@@ -2,8 +2,7 @@
 // wraps up finished raids (attendance, DKP, repeats) and keeps the calendar's "in 2 hours" text honest.
 const { raids, signups, settings, now } = require('./db');
 const roster = require('./roster');
-const { refreshRaid, finishRaid, dm, chunk, updateCalendar, log } = require('./services');
-const { reminderList } = require('./handlers/setup');
+const { refreshRaid, finishRaid, dm, chunk, updateCalendar, log, reminderMarks } = require('./services');
 const view = require('./view');
 
 async function sendReminder(client, raid, minutes, firstOne) {
@@ -12,7 +11,7 @@ async function sendReminder(client, raid, minutes, firstOne) {
   try {
     const ch = await client.channels.fetch(raid.thread_id || raid.channel_id);
     const parts = chunk(people.map((s) => `<@${s.user_id}>`));
-    await ch.send(`⏰ **${raid.title}** starts <t:${raid.start_ts}:R>! ${minutes >= 45 ? 'Sort your consumables and repairs.' : 'Get online and head to the entrance.'}\n${parts[0]}`);
+    await ch.send(`⏰ **${raid.title}** starts <t:${raid.start_ts}:R>! ${minutes >= 45 ? 'Sort your consumables and repairs.' : 'Get online and head to the entrance.'}${raid.voice_channel_id ? ` Voice: <#${raid.voice_channel_id}>` : ''}\n${parts[0]}`);
     for (const p of parts.slice(1)) await ch.send(p);
   } catch (e) {
     console.warn(`Reminder for #${raid.id} failed:`, e.message);
@@ -34,7 +33,7 @@ async function tick(client) {
         continue;
       }
       // 1b. Start time just passed → redraw the card so it shows "In progress" and the Finished button.
-      if (!raid.started && t >= raid.start_ts) {
+      if (!raid.started && roster.inProgress(raid, t)) {
         raids.update(raid.id, { started: 1 });
         await refreshRaid(client, raid.id);
       }
@@ -46,12 +45,13 @@ async function tick(client) {
       }
       // 3. Reminders. Each mark fires once; if several are overdue (bot was offline) only one message goes out.
       if (t < raid.start_ts) {
-        const marks = reminderList(settings.get(raid.guild_id));
-        const sent = raid.reminded.split(',').filter(Boolean).map(Number);
+        const marks = reminderMarks(raid.guild_id);
+        const sent = raid.reminded.split(',').filter(Boolean).map(Number); // -1 in here means "the one-time DM has gone out"
         const due = marks.filter((m) => !sent.includes(m) && t >= raid.start_ts - m * 60);
         if (due.length) {
-          raids.update(raid.id, { reminded: [...sent, ...due].join(',') });
-          await sendReminder(client, raid, Math.min(...due), sent.length === 0);
+          const dmNow = !sent.includes(-1);
+          raids.update(raid.id, { reminded: [...sent, ...due, ...(dmNow ? [-1] : [])].join(',') });
+          await sendReminder(client, raid, Math.min(...due), dmNow);
         }
       }
     } catch (e) {

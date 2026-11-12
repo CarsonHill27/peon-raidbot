@@ -8,6 +8,7 @@ const roleChoices = choices(config.roles, (k, v) => v.name);
 const raidChoices = [...choices(config.raids, (k, r) => `${r.name} (${r.size})`), { name: 'Custom event', value: 'custom' }];
 const repeatChoices = [{ name: 'No repeat', value: 0 }, { name: 'Weekly', value: 7 }, { name: 'Every two weeks', value: 14 }];
 const textChannels = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
+const voiceChannels = [ChannelType.GuildVoice, ChannelType.GuildStageVoice];
 
 const raidOpt = (o) => o.setName('raid').setDescription('Which raid post').setRequired(true).setAutocomplete(true);
 const raidOptional = (o) => o.setName('raid').setDescription('Which raid post').setAutocomplete(true);
@@ -43,6 +44,7 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
     .addIntegerOption((o) => o.setName('size').setDescription('Raid size — custom events only')
       .addChoices(...Object.keys(config.customComps).map((n) => ({ name: `${n} players`, value: Number(n) }))))
     .addNumberOption((o) => o.setName('hours').setDescription('How long it runs (default 3)').setMinValue(0.5).setMaxValue(12))
+    .addChannelOption((o) => o.setName('voice').setDescription('Voice channel (default: I pick a free one from /setup voice)').addChannelTypes(...voiceChannels))
     .addChannelOption((o) => o.setName('channel').setDescription('Post here instead').addChannelTypes(...textChannels)))
   .addSubcommand((s) => s.setName('edit').setDescription('Change a raid post').addIntegerOption(raidOpt)
     .addStringOption((o) => o.setName('title').setDescription('New title').setMaxLength(80))
@@ -53,7 +55,8 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
     .addIntegerOption((o) => o.setName('deadline').setDescription('Close signups this many hours before start (0 = never)').setMinValue(0).setMaxValue(168))
     .addIntegerOption((o) => o.setName('soft_reserves').setDescription('Soft reserves per player (0 = off)').setMinValue(0).setMaxValue(5))
     .addIntegerOption((o) => o.setName('repeat').setDescription('Re-post automatically after it ends').addChoices(...repeatChoices))
-    .addUserOption((o) => o.setName('leader').setDescription('Hand the raid to someone else')))
+    .addUserOption((o) => o.setName('leader').setDescription('Hand the raid to someone else'))
+    .addChannelOption((o) => o.setName('voice').setDescription('Move it to this voice channel').addChannelTypes(...voiceChannels)))
   .addSubcommand((s) => s.setName('list').setDescription('Upcoming raids'))
   .addSubcommand((s) => s.setName('missing').setDescription('Who hasn\'t answered a signup yet').addIntegerOption(raidOpt))
   .addSubcommand((s) => s.setName('groups').setDescription('Show the 5-man party layout').addIntegerOption(raidOpt))
@@ -135,7 +138,8 @@ const schedule = new SlashCommandBuilder().setName('schedule').setDescription('F
 const lfg = new SlashCommandBuilder().setName('lfg').setDescription('Post a 5-man dungeon group')
   .addStringOption((o) => o.setName('dungeon').setDescription('Dungeon').setRequired(true).setMaxLength(60).setAutocomplete(true))
   .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "tomorrow 7pm"').setRequired(true))
-  .addStringOption((o) => o.setName('notes').setDescription('Notes').setMaxLength(300));
+  .addStringOption((o) => o.setName('notes').setDescription('Notes').setMaxLength(300))
+  .addChannelOption((o) => o.setName('voice').setDescription('Voice channel (default: I pick a free one)').addChannelTypes(...voiceChannels));
 
 const questsCmd = new SlashCommandBuilder().setName('quests').setDescription('Alliance quests and quest chains for a dungeon or raid')
   .addStringOption((o) => o.setName('instance').setDescription('Dungeon or raid — start typing').setRequired(true).setAutocomplete(true))
@@ -162,6 +166,11 @@ const setup = new SlashCommandBuilder().setName('setup').setDescription('Server 
     .addChannelOption((o) => o.setName('channel').setDescription('Calendar channel (leave empty to turn off)').addChannelTypes(...textChannels)))
   .addSubcommand((s) => s.setName('log').setDescription('Log signup changes and officer actions to a channel')
     .addChannelOption((o) => o.setName('channel').setDescription('Log channel (leave empty to turn off)').addChannelTypes(...textChannels)))
+  .addSubcommand((s) => s.setName('voice').setDescription('Voice channels I can hand out to raids and dungeon runs')
+    .addChannelOption((o) => o.setName('channel').setDescription('Voice channel to add (or remove)').setRequired(true).addChannelTypes(...voiceChannels))
+    .addStringOption((o) => o.setName('use').setDescription('What it\'s for (default: both)').addChoices(
+      { name: 'Raids and dungeons', value: 'both' }, { name: 'Raids only', value: 'raids' }, { name: 'Dungeons only', value: 'dungeons' }))
+    .addBooleanOption((o) => o.setName('remove').setDescription('Take this channel out of the list')))
   .addSubcommand((s) => s.setName('reminders').setDescription('When to ping the roster before a raid')
     .addStringOption((o) => o.setName('minutes').setDescription('Minutes before start, e.g. "60, 15" (or "off")').setRequired(true))
     .addBooleanOption((o) => o.setName('dms').setDescription('Also DM people on the first reminder')))
