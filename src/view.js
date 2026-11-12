@@ -65,6 +65,9 @@ function build(raid, all, line, limit) {
   const srUsers = raid.sr_count ? new Set(reserves.forRaid(raid.id).map((r) => r.user_id)).size : 0;
   const repeat = raid.repeat_days === 7 ? 'weekly' : raid.repeat_days === 14 ? 'every two weeks' : raid.repeat_days ? `every ${raid.repeat_days} days` : null;
   const spotsLeft = raid.size - rostered.length;
+  const live = raid.status === 'open' || raid.status === 'locked';
+  // Once the start time has passed, a live raid is "in progress": the card swaps to a Finished button.
+  const started = live && Math.floor(Date.now() / 1000) >= raid.start_ts;
 
   const extras = [
     deadlineTs && raid.status === 'open' ? `Signups close <t:${deadlineTs}:R>` : null,
@@ -74,8 +77,8 @@ function build(raid, all, line, limit) {
   ].filter(Boolean);
 
   const desc = [
-    `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? 'Ran' : 'Starts'} <t:${raid.start_ts}:R> · led by <@${raid.leader_id}>`,
-    `${STATUS_TEXT[raid.status] || raid.status} — **${rostered.length} of ${raid.size}** spots filled${raid.status === 'open' && spotsLeft > 0 ? ` · ${spotsLeft} to go` : ''}\n`
+    `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? 'Ran' : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · led by <@${raid.leader_id}>`,
+    `${started ? '⚔️ In progress' : STATUS_TEXT[raid.status] || raid.status} — **${rostered.length} of ${raid.size}** spots filled${raid.status === 'open' && spotsLeft > 0 ? ` · ${spotsLeft} to go` : ''}\n`
       + `Tanks ${byRole('tank').length}/${raid.cap_tank} · Healers ${byRole('healer').length}/${raid.cap_healer} · DPS ${dpsCount}/${raid.cap_dps}`,
     extras.length ? extras.join('\n') : null,
     raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
@@ -104,14 +107,23 @@ function build(raid, all, line, limit) {
   const tag = `${TAG} · ${raid.kind === 'dungeon' ? 'Run' : 'Raid'} #${raid.id}`;
   embed.setFooter({ text: breakdown ? `${breakdown}\n${tag}` : tag });
 
-  const live = raid.status === 'open' || raid.status === 'locked';
   if (!live) return { embeds: [embed], components: [] };
 
   // Colour does the talking on the buttons: green = I'm in, red = I'm out, grey = everything else.
   const btn = (id, label, style) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+  const questBtn = quests.lookup(raid.title, raid.kind).length ? btn(`q:${raid.id}`, 'Quests', ButtonStyle.Secondary).setEmoji('📜') : null;
+
+  // In progress: one row. Finished closes it out; late joiners can still hop in if there's room; Quests stays handy.
+  if (started) {
+    const row = [btn(`fin:${raid.id}`, 'Finished', ButtonStyle.Success).setEmoji('🏁')];
+    if (raid.status === 'open' && spotsLeft > 0) row.push(btn(`su:${raid.id}:confirmed`, 'Join in', ButtonStyle.Secondary));
+    if (questBtn) row.push(questBtn);
+    return { embeds: [embed], components: [new ActionRowBuilder().addComponents(...row)] };
+  }
+
   const row2 = [btn(`swap:${raid.id}`, 'Change character', ButtonStyle.Secondary), btn(`note:${raid.id}`, 'Add note', ButtonStyle.Secondary)];
   if (raid.sr_count) row2.push(btn(`sr:${raid.id}`, 'Soft reserve', ButtonStyle.Secondary));
-  if (quests.lookup(raid.title, raid.kind).length) row2.push(btn(`q:${raid.id}`, 'Quests', ButtonStyle.Secondary).setEmoji('📜'));
+  if (questBtn) row2.push(questBtn);
   row2.push(btn(`leave:${raid.id}`, 'Remove me', ButtonStyle.Secondary));
   return {
     embeds: [embed],

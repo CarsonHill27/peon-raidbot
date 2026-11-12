@@ -1,5 +1,5 @@
 // Shared actions used by commands, buttons and the background timer.
-const { MessageFlags, PermissionFlagsBits, GuildScheduledEventPrivacyLevel, GuildScheduledEventEntityType } = require('discord.js');
+const { MessageFlags, PermissionFlagsBits, GuildScheduledEventPrivacyLevel, GuildScheduledEventEntityType, GuildScheduledEventStatus } = require('discord.js');
 const config = require('./config');
 const { chars, raids, signups, settings, attendance, dkp, away, prefs } = require('./db');
 const roster = require('./roster');
@@ -98,11 +98,16 @@ function eventPlace(raid) {
 async function syncEvent(client, raid, action) {
   if (!settings.get(raid.guild_id).discord_events) return;
   // Discord only accepts events that start in the future, so "/lfg now" runs are left out.
-  if (action !== 'delete' && raid.start_ts < Math.floor(Date.now() / 1000) + 300) return;
+  if (action === 'upsert' && raid.start_ts < Math.floor(Date.now() / 1000) + 300) return;
   try {
     const guild = await client.guilds.fetch(raid.guild_id);
-    if (action === 'delete') {
-      if (raid.event_id) await guild.scheduledEvents.delete(raid.event_id);
+    if (action === 'delete' || action === 'end') {
+      if (raid.event_id) {
+        // 'end' marks a running event as completed; if Discord hasn't started it (or it's already over), remove it instead.
+        const ended = action === 'end'
+          && await guild.scheduledEvents.edit(raid.event_id, { status: GuildScheduledEventStatus.Completed }).then(() => true, () => false);
+        if (!ended) await guild.scheduledEvents.delete(raid.event_id).catch(() => {});
+      }
       raids.update(raid.id, { event_id: null });
       return;
     }
@@ -187,8 +192,9 @@ async function finishRaid(client, raid) {
     }
   }
   await refreshRaid(client, raid.id);
-  // Closed early (before it even started)? Take it off the Events tab; otherwise Discord ends the event by itself.
-  if (raid.event_id && Math.floor(Date.now() / 1000) < raid.start_ts) await syncEvent(client, raid, 'delete');
+  // Closed before its scheduled end? Wrap up the Discord event too (ended if it was running, removed if it never started).
+  const nowTs = Math.floor(Date.now() / 1000);
+  if (raid.event_id && nowTs < raid.start_ts + raid.duration_min * 60) await syncEvent(client, raid, nowTs < raid.start_ts ? 'delete' : 'end');
 
   if (raid.repeat_days > 0) {
     let next = raid.start_ts + raid.repeat_days * 86400;

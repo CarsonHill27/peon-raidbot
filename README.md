@@ -12,6 +12,8 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Role caps, bench and auto-promote.** Each raid has slots per role. If tanks are full, the next tank lands on the bench automatically. When a spot opens, the first person in line is moved up and pinged. People who chose Bench on purpose are left alone.
 
+**In progress and Finished.** When the start time arrives, the card switches to "In progress" and the signup buttons are replaced by a single **Finished** button (plus Quests, and Join in if there's still a spot). The raid leader or an officer presses it to close the raid, record attendance and end the Discord event; on dungeon runs anyone in the group can. If nobody presses it, the raid still closes by itself at its scheduled end.
+
 **Deadlines and locking.** A raid can close signups a set number of hours before start, or an officer can lock it by hand. While locked, people can still mark themselves Absent so the leader knows.
 
 **Reminders.** Pings the roster 60 and 15 minutes before start (changeable), and DMs each person once. Anyone can turn their own DMs off.

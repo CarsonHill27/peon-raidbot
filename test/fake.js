@@ -127,6 +127,7 @@ function makeWorld() {
       },
       fields: { getTextInputValue: (k) => { if (!(k in (spec.fields || {}))) throw new Error('no field'); return spec.fields[k]; } },
       reply: async (p) => { if (i.replied || i.deferred) throw new Error('already replied'); i.replied = true; i.out.push({ via: 'reply', ...check(p, 'reply') }); },
+      deferUpdate: async () => { if (i.replied || i.deferred) throw new Error('already replied'); i.deferred = true; },
       deferReply: async () => { if (i.replied || i.deferred) throw new Error('already replied'); i.deferred = true; },
       editReply: async (p) => { if (!i.deferred && !i.replied) throw new Error('nothing to edit'); i.out.push({ via: 'editReply', ...check(p, 'editReply') }); },
       followUp: async (p) => { if (!i.deferred && !i.replied) throw new Error('followUp before reply'); i.out.push({ via: 'followUp', ...check(p, 'followUp') }); },

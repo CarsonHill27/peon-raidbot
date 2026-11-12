@@ -74,7 +74,8 @@ CREATE TABLE IF NOT EXISTS raids (
   sr_count INTEGER NOT NULL DEFAULT 0,
   mention_role_id TEXT,
   want_thread INTEGER NOT NULL DEFAULT 0,
-  reminded TEXT NOT NULL DEFAULT ''
+  reminded TEXT NOT NULL DEFAULT '',
+  started INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS signups (
   raid_id INTEGER NOT NULL REFERENCES raids(id) ON DELETE CASCADE,
@@ -178,6 +179,7 @@ addMissingColumns('raids', {
   mention_role_id: 'TEXT', want_thread: 'INTEGER NOT NULL DEFAULT 0', reminded: "TEXT NOT NULL DEFAULT ''",
 });
 addMissingColumns('signups', { note: 'TEXT', group_no: 'INTEGER' });
+addMissingColumns('raids', { started: 'INTEGER NOT NULL DEFAULT 0' });
 addMissingColumns('user_prefs', { tz: 'TEXT' });
 addMissingColumns('guild_settings', {
   log_channel_id: 'TEXT', calendar_channel_id: 'TEXT', calendar_message_id: 'TEXT', reminders: 'TEXT',
@@ -244,7 +246,7 @@ const raids = {
   // Only the listed columns can be changed this way.
   update: (id, fields) => {
     const ok = ['message_id', 'thread_id', 'event_id', 'title', 'start_ts', 'duration_min', 'size', 'cap_tank', 'cap_healer', 'cap_dps',
-      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id'];
+      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started'];
     const keys = Object.keys(fields).filter((k) => ok.includes(k));
     if (!keys.length) return;
     db.prepare(`UPDATE raids SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE id=@id`).run({ ...fields, id });

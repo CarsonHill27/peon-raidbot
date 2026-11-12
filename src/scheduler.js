@@ -33,6 +33,11 @@ async function tick(client) {
         await finishRaid(client, raid);
         continue;
       }
+      // 1b. Start time just passed → redraw the card so it shows "In progress" and the Finished button.
+      if (!raid.started && t >= raid.start_ts) {
+        raids.update(raid.id, { started: 1 });
+        await refreshRaid(client, raid.id);
+      }
       // 2. Signup deadline passed → lock once (an officer can still unlock).
       if (raid.status === 'open' && raid.deadline_min && !raid.deadline_done && t >= raid.start_ts - raid.deadline_min * 60) {
         raids.update(raid.id, { status: 'locked', deadline_done: 1 });

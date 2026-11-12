@@ -5,7 +5,7 @@ const { chars, raids, signups, reserves } = require('../db');
 const roster = require('../roster');
 const view = require('../view');
 const { resetWeek } = require('../time');
-const { EPHEMERAL, say, isLive, refreshRaid, announcePromotions, syncDiscordRoles, log, touchCalendar } = require('../services');
+const { EPHEMERAL, say, isLive, isOfficer, finishRaid, refreshRaid, announcePromotions, syncDiscordRoles, log, touchCalendar } = require('../services');
 const { resolveRole, tidyName } = require('./char');
 
 const STATUS_WORD = { confirmed: 'signed up', late: 'signed up (late)', tentative: 'tentative', bench: 'on the bench', absent: 'absent' };
@@ -72,6 +72,19 @@ async function leaveButton(i) {
   touchCalendar(i.client, raid.guild_id);
   await announcePromotions(i.client, raid, promoted);
   await log(i.client, raid.guild_id, `📋 <@${i.user.id}> removed their signup from #${raid.id} ${raid.title}`);
+}
+
+// The Finished button that appears once a raid's start time has passed.
+async function finishButton(i) {
+  const raid = raidFrom(i);
+  if (!isLive(raid)) return say(i, 'This one is already closed.');
+  // Raids: leader or officers. Dungeon runs are casual, so anyone in the group can call it.
+  const inGroup = raid.kind === 'dungeon' && roster.isIn(signups.get(raid.id, i.user.id) || {});
+  if (!isOfficer(i, raid) && !inGroup) return say(i, raid.kind === 'dungeon' ? 'Only someone in the group (or an officer) can finish this run.' : 'Only the raid leader or an officer can finish the raid.');
+  await i.deferUpdate();
+  await finishRaid(i.client, raid);
+  await log(i.client, raid.guild_id, `🏁 <@${i.user.id}> finished #${raid.id} ${raid.title}`);
+  return say(i, raid.kind === 'dungeon' ? `🏁 **${raid.title}** wrapped up. GG!` : `🏁 **${raid.title}** is closed and attendance is recorded. Fix any no-shows with \`/attendance mark\`.`);
 }
 
 // ---------- quick setup for people with no characters ----------
@@ -201,5 +214,5 @@ async function reserveModal(i) {
 }
 
 module.exports = {
-  signupButton, leaveButton, quickClass, quickSpec, quickName, swapButton, pickSelect, noteButton, noteModal, reserveButton, reserveModal,
+  signupButton, leaveButton, finishButton, quickClass, quickSpec, quickName, swapButton, pickSelect, noteButton, noteModal, reserveButton, reserveModal,
 };

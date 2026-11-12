@@ -164,7 +164,7 @@ async function raidCommand(i) {
   if (sub === 'reschedule') {
     const when = parseWhen(i.options.getString('when'), { zone: zoneFor(i) });
     if (when.error) return say(i, when.error);
-    raids.update(raid.id, { start_ts: when.ts, reminded: '', deadline_done: 0 });
+    raids.update(raid.id, { start_ts: when.ts, reminded: '', deadline_done: 0, started: 0 });
     await refreshRaid(i.client, raid.id);
     await syncEvent(i.client, raids.get(raid.id), 'upsert');
     await log(i.client, i.guildId, `🕒 <@${i.user.id}> moved #${raid.id} ${raid.title} to <t:${when.ts}:F>`);

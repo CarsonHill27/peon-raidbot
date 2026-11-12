@@ -258,6 +258,38 @@ const now = () => Math.floor(Date.now() / 1000);
   await cmd('h1', 'away', 'clear');
   assert.ok((await cmd('h1', 'away', 'list')).text().includes('Nobody'));
 
+  // ---- in progress: the card swaps to a Finished button once the start time passes ----
+  settings.set('G1', { dkp_per_raid: 0 }); // keep this side-test out of the DKP and attendance checks further down
+  await cmd('fresh1', 'char', 'add', { name: 'Freshone', class: 'Hunter', spec: 'Marksmanship' });
+  await cmd('fresh2', 'char', 'add', { name: 'Freshtwo', class: 'Hunter', spec: 'Marksmanship' });
+  await press('fresh1', `su:${H}:confirmed`);
+  const hEvent = () => w.guild.events.find((e) => e.name === 'Hyjal Summit');
+  assert.ok(hEvent());
+  db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() - 60, H);
+  await scheduler.tick(w.client);
+  let hCard = card(raids.get(H));
+  assert.strictEqual(hCard.components.length, 1);
+  assert.deepStrictEqual(hCard.components[0].components.map((b) => b.label), ['Finished', 'Join in', 'Quests']);
+  assert.ok(hCard.embeds[0].description.includes('In progress'));
+  await press('fresh2', `su:${H}:confirmed`); // late joiner still gets in
+  assert.strictEqual(status(H, 'fresh2'), 'confirmed');
+  assert.ok((await press('fresh2', `fin:${H}`)).text().includes('Only the raid leader or an officer'));
+  assert.strictEqual(raids.get(H).status, 'open');
+  i = await press('lead', `fin:${H}`);
+  assert.ok(i.text().includes('attendance is recorded'));
+  assert.strictEqual(raids.get(H).status, 'done');
+  assert.strictEqual(card(raids.get(H)).components.length, 0);
+  assert.strictEqual(hEvent().status, 3, 'Discord event marked completed');
+  assert.ok((await press('lead', `fin:${H}`)).text().includes('already closed'));
+  // dungeon runs: anyone in the group can finish
+  db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() - 60, D);
+  await scheduler.tick(w.client);
+  assert.ok((await press('h2', `fin:${D}`)).text().includes('Only someone in the group'));
+  assert.ok((await press('d1', `fin:${D}`)).text().includes('GG'));
+  assert.strictEqual(raids.get(D).status, 'done');
+  db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() - 200 * 86400, H);
+  settings.set('G1', { dkp_per_raid: 10 });
+
   // ---- schedule poll ----
   i = await officer('schedule', 'poll', { title: 'Second Hyjal night?', options: 'tomorrow 8pm, in 2 days at 8pm; in 3 days at 9pm', mention: 'R_RAIDER' });
   assert.strictEqual(i.out[0].embeds[0].fields.length, 3);
