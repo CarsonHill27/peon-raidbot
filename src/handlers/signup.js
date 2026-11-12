@@ -113,6 +113,7 @@ async function quickName(i) {
   const r = resolveRole(cls, spec, role);
   if (r.error) return done(r.error);
   const c = chars.upsert(i.guildId, i.user.id, { name: tidyName(i.fields.getTextInputValue('name')), cls, spec, role: r.role });
+  require('../professions').applyClaims(i.guildId, i.user.id); // professions they posted before having a character
   await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
 
   const raid = raids.get(Number(raidId));

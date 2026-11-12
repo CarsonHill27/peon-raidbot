@@ -4,6 +4,7 @@ const config = require('../config');
 const { chars, raids, signups, prefs } = require('../db');
 const { say, syncDiscordRoles, refreshRaid, zoneFor } = require('../services');
 const { isZone } = require('../time');
+const prof = require('../professions');
 const view = require('../view');
 
 const tidyName = (raw) => {
@@ -35,6 +36,8 @@ async function charCommand(i) {
     if (r.error) return say(i, r.error);
     const c = chars.upsert(g, i.user.id, { name, cls, spec, role: r.role, makeMain: i.options.getBoolean('main') });
     const notes = [];
+    const picked = prof.applyClaims(g, i.user.id);
+    if (picked.includes(c.name)) notes.push(`⚒️ Added the professions you posted earlier: ${prof.list(chars.get(c.id).professions).join(', ')}`);
     if (r.choice) notes.push(`-# ${spec} can also be ${config.classes[cls].specs[spec].slice(1).map((x) => config.roles[x].name).join('/')} — run this again with the **role** option to switch.`);
     if (c.is_main && !(await syncDiscordRoles(i.member, c))) notes.push('-# (Couldn\'t update your Discord roles — an admin needs to run `/setup roles` and put my role above them.)');
     return say(i, [`Saved ${view.describeChar(c)}`, ...notes].join('\n'));
@@ -46,7 +49,8 @@ async function charCommand(i) {
     if (!list.length) return say(i, user.id === i.user.id ? 'No characters yet — add one with `/char add`.' : `${user} hasn't added any characters.`);
     const lines = list.map((c) => {
       const att = c.attunes.split(',').filter(Boolean).map((k) => config.attunements[k]?.name).filter(Boolean);
-      return `${view.classEmoji(c.class)} **${c.name}**${c.is_main ? ' ⭐ main' : ''}\n-# ${c.spec} ${c.class} · ${config.roles[c.role].name}${att.length ? ` · 🔑 ${att.join(', ')}` : ''}`;
+      const pr = prof.list(c.professions);
+      return `${view.classEmoji(c.class)} **${c.name}**${c.is_main ? ' ⭐ main' : ''}\n-# ${c.spec} ${c.class} · ${config.roles[c.role].name}${pr.length ? ` · ⚒️ ${pr.join(', ')}` : ''}${att.length ? ` · 🔑 ${att.join(', ')}` : ''}`;
     });
     const e = view.panel(`${user.username}'s characters`).setDescription(view.fitLines(lines, { sep: '\n\n' }));
     if (user.id === i.user.id) e.setFooter({ text: `Change your main with /char main · ${view.TAG}` });
@@ -66,6 +70,18 @@ async function charCommand(i) {
     await syncDiscordRoles(i.member, chars.main(g, i.user.id));
     return say(i, `Deleted **${c.name}**.`);
   }
+  if (sub === 'professions') {
+    if (i.options.getBoolean('clear')) {
+      prof.setOn(c.id, []);
+      return say(i, `Cleared **${c.name}**'s professions.`);
+    }
+    const picked = ['first', 'second', 'third'].map((k) => i.options.getString(k)).filter((p, n, a) => p && a.indexOf(p) === n);
+    const primaries = picked.filter((p) => config.professions[p]?.primary);
+    if (primaries.length > 2) return say(i, `A character can only have two main professions (you picked ${primaries.join(', ')}). Cooking, First Aid and Fishing don't count toward that.`);
+    prof.setOn(c.id, picked);
+    return say(i, `⚒️ **${c.name}**: ${picked.join(', ')}`);
+  }
+
   if (sub === 'attune') {
     const key = i.options.getString('attunement');
     const done = i.options.getBoolean('done') ?? true;

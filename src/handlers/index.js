@@ -19,6 +19,7 @@ const COMMANDS = {
   char: charCommand, roster: rosterCommand, me: meCommand, raid: raidCommand, lfg: lfgCommand, setup: setupCommand,
   sr: extras.srCommand, loot: extras.lootCommand, dkp: extras.dkpCommand, attendance: extras.attendanceCommand,
   away: extras.awayCommand, schedule: extras.scheduleCommand, help: extras.helpCommand, quests: extras.questsCommand,
+  professions: extras.professionsCommand,
 };
 const BUTTONS = { su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton };
 const SELECTS = { pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect };

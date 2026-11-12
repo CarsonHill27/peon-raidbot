@@ -292,21 +292,52 @@ async function questsButton(i) {
   if (msg) raids.update(raid.id, { quests_msg_id: `${i.channelId}/${msg.id}` });
 }
 
+// ---------- professions ----------
+async function professionsCommand(i) {
+  const prof = require('../professions');
+  const only = i.options.getString('profession');
+  const user = i.options.getUser('user');
+  const who = (p) => `${p.name ? `**${view.plain(p.name, 40)}**` : '*no character yet*'} · <@${p.user_id}>`;
+
+  if (user) {
+    const mine = chars.list(i.guildId, user.id).filter((c) => prof.list(c.professions).length)
+      .map((c) => `${view.classEmoji(c.class)} **${c.name}** — ${prof.list(c.professions).join(', ')}`);
+    const waiting = prof.claims.forUser(i.guildId, user.id).map((c) => `${c.char_name ? `**${c.char_name}**` : '*main (no character yet)*'} — ${prof.list(c.professions).join(', ')}`);
+    const lines = [...mine, ...waiting];
+    return i.reply({ embeds: [embed(`⚒️ ${user.username}'s professions`).setDescription(lines.length ? lines.join('\n') : 'Nothing on file. `/char professions` sets them.')], ...EPHEMERAL });
+  }
+
+  const rows = prof.overview(i.guildId).filter((r) => (only ? r.profession === only : r.people.length));
+  if (!rows.length || (only && !rows[0].people.length)) return say(i, only ? `Nobody has listed ${only} yet.` : 'Nobody has listed professions yet. `/char professions` sets yours.');
+  if (only) {
+    const r = rows[0];
+    return i.reply({ embeds: [embed(`⚒️ ${r.profession} — ${r.people.length}`).setDescription(view.fitLines(r.people.map(who)))], ...EPHEMERAL });
+  }
+  const e = embed('⚒️ Guild professions').setDescription('Who to ask for crafts and mats. Pick a profession on `/professions` for the full list.\n\u200b');
+  for (const r of rows) {
+    const names = r.people.map((p) => (p.name ? view.plain(p.name, 24) : `<@${p.user_id}>`));
+    e.addFields({ name: `${r.profession} — ${r.people.length}`, value: view.cut(names.join(', '), 1000), inline: true });
+  }
+  const missing = prof.ALL.filter((p) => require('../config').professions[p].primary && !rows.some((r) => r.profession === p));
+  if (missing.length) e.addFields({ name: 'Nobody yet', value: missing.join(', '), inline: false });
+  return i.reply({ embeds: [e], ...EPHEMERAL });
+}
+
 // ---------- help ----------
 async function helpCommand(i) {
   const e = embed(`${config.guild.name} Raid Bot`)
     .setDescription('Sign up for raids with the buttons on each raid post. First time? Just press **Sign Up** — I\'ll ask for your class, spec and character name.')
     .addFields(
-      { name: '🧙 Characters', value: '`/char add` · `/char list` · `/char main` · `/char remove` · `/char attune`\n`/roster` — everyone\'s mains by role and class' },
+      { name: '🧙 Characters', value: '`/char add` · `/char list` · `/char main` · `/char remove` · `/char attune` · `/char professions`\n`/roster` — everyone\'s mains by role and class\n`/professions` — find a crafter' },
       { name: '📅 Raids', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lfg` — post a 5-man dungeon group\n`/quests` — Alliance quests and chains for any dungeon or raid (also the 📜 button on signups)\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
       { name: '🎁 Loot', value: '**Soft reserve** button on raid posts · `/sr list`\n`/loot history` · `/dkp show` · `/dkp standings`' },
       { name: '📊 Attendance', value: '`/attendance show` · `/attendance standings`' },
       { name: '🔔 Reminders', value: 'I ping the roster before each raid (with the voice channel) and DM you once. `/me dms` turns the DMs off.' },
       { name: '🌍 Timezones', value: `Times on raid posts show in **your** local time automatically. When you *type* a time ("thursday 8pm"), I read it as ${config.timezone} unless you set your own with \`/me timezone\`.` },
       { name: '🛡️ Officers', value: '`/raid create` (repeat, deadline, soft reserves, role ping, thread) · `/raid edit` · `/raid reschedule`\n`/raid lock` · `/raid unlock` · `/raid cancel` · `/raid finish`\n`/raid add` · `/raid remove` · `/raid group` · `/raid ping` · `/raid export`\n`/loot add` · `/loot remove` · `/dkp award` · `/attendance mark` · `/sr clear`\n`/schedule poll` — find a time that works · `/schedule close`' },
-      { name: '⚙️ Admins', value: '`/setup show` · `/setup channels` · `/setup voice` · `/setup officer` · `/setup roles`\n`/setup calendar` · `/setup log` · `/setup reminders` · `/setup events` · `/setup dkp`' },
+      { name: '⚙️ Admins', value: '`/setup show` · `/setup channels` · `/setup voice` · `/setup professions` · `/setup officer` · `/setup roles`\n`/setup calendar` · `/setup log` · `/setup reminders` · `/setup events` · `/setup dkp`' },
     );
   return i.reply({ embeds: [e], ...EPHEMERAL });
 }
 
-module.exports = { questsCommand, questsButton, srCommand, lootCommand, dkpCommand, attendanceCommand, awayCommand, scheduleCommand, pollSelect, helpCommand, attendanceFor };
+module.exports = { professionsCommand, questsCommand, questsButton, srCommand, lootCommand, dkpCommand, attendanceCommand, awayCommand, scheduleCommand, pollSelect, helpCommand, attendanceFor };

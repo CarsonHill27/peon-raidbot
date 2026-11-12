@@ -7,7 +7,7 @@
     "start": "node --disable-warning=ExperimentalWarning src/index.js",
     "deploy": "node src/deploy-commands.js",
     "invite": "node src/invite.js",
-    "test": "node --disable-warning=ExperimentalWarning test/logic.test.js && node --disable-warning=ExperimentalWarning test/smoke.test.js"
+    "test": "node --disable-warning=ExperimentalWarning test/logic.test.js && node --disable-warning=ExperimentalWarning test/smoke.test.js && node --disable-warning=ExperimentalWarning test/professions.test.js"
   },
   "engines": {
     "node": ">=22.13"

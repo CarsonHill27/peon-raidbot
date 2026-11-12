@@ -48,6 +48,8 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Quest sheets.** Every dungeon and raid has an Alliance quest sheet: which quests to grab before you go and from whom, which start inside, the chains that lead up to them, and keys or attunements (the full Onyxia chain is in there). The 📜 Quests button on a signup posts the sheet in the channel for everyone (once per raid — after that it links to the post), and `/quests` gives you a private copy any time. New Forever dungeons that nobody has documented yet say so rather than guess.
 
+**Professions.** An admin points the bot at the professions channel once (`/setup professions`). It reads every post there — "mining herbalism", "skinning/leather", "Bianca Davri: smith and mineing", even "engineer instead of alchemy" — and puts the professions on each person's main (or the character they named). Questions are ignored. Anyone who hasn't added a character yet is remembered and gets their professions the moment they do. New and edited posts are picked up automatically after that. `/professions` shows who has what (or one profession, or one person), `/char list` shows them per character, and `/char professions` sets them by hand. This needs **Message Content Intent** switched on in the Discord developer portal (it is).
+
 **Dungeon groups.** Anyone can post a quick 5-man for any of Forever's 28 dungeons.
 
 **Discord roles.** Optional: the bot creates Raider, Tank/Healer/Melee/Ranged and one role per class, and keeps each member's tags matched to their main — so you can ping @Healer or @Shaman.
@@ -65,6 +67,8 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /raid groups · /raid missing | Anyone | Party layout; who hasn't answered |
 | /lfg | Anyone | Post a 5-man dungeon group |
 | /quests | Anyone | Alliance quests and chains for a dungeon or raid |
+| /professions | Anyone | Who has which profession |
+| /char professions | Anyone | Set a character's professions |
 | /away set · list · clear | Anyone | Time off |
 | /sr list | Anyone | Soft reserves on a raid |
 | /loot history · /dkp show · /dkp standings | Anyone | Loot and points |
@@ -76,7 +80,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /raid add · remove · group · ping · export | Officers, raid leader | Manage the roster |
 | /loot add · remove · /dkp award · /attendance mark · /sr clear | Officers | Records |
 | /schedule poll · close | Officers | Find a time that works |
-| /setup … | Admins | Officer role, role tags, channel routing, voice channels, calendar, log, reminders, Events tab, automatic DKP |
+| /setup … | Admins | Officer role, role tags, channel routing, professions channel, voice channels, calendar, log, reminders, Events tab, automatic DKP |
 
 "Admin" means the server owner or anyone with Discord's Administrator permission. Only admins can run `/setup`, and only admins can hand-pick a text or voice channel for a raid — officers and members always get the channels the admins configured.
 

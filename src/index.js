@@ -32,7 +32,8 @@ lock.listen(LOCK_PORT, '127.0.0.1', () => {
 
 // Only basic connections are needed — no privileged intents.
 const client = new Client({
-  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages], // GuildMessages only to notice a signup post being deleted
+  // GuildMessages: notice deleted signup posts. MessageContent: read the #professions channel.
+  intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   partials: [Partials.Message], // …including posts from before the bot last restarted
   allowedMentions: { parse: ['users'] }, // role pings are switched on per message, @everyone never
   presence: { activities: [{ name: `${config.guild.name} raids · /help`, type: ActivityType.Watching }] },
@@ -54,6 +55,19 @@ client.on(Events.InteractionCreate, async (i) => {
     }
   }
 });
+
+// New or edited post in the professions channel → update that person's professions.
+const professions = require('./professions');
+const onProfessionPost = async (message) => {
+  try {
+    if (message.partial) message = await message.fetch();
+    professions.onPost(message);
+  } catch (e) {
+    console.error('Reading a professions post failed:', e.message);
+  }
+};
+client.on(Events.MessageCreate, onProfessionPost);
+client.on(Events.MessageUpdate, (_old, message) => onProfessionPost(message));
 
 // Someone deleted a signup post → cancel that raid and remove its Discord event, instead of leaving a ghost behind.
 client.on(Events.MessageDelete, async (message) => {

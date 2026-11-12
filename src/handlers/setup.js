@@ -2,6 +2,7 @@
 const config = require('../config');
 const { settings, voice } = require('../db');
 const { EPHEMERAL, say, updateCalendar, isAdmin } = require('../services');
+const view = require('../view');
 
 const reminderList = (s) => (s.reminders === null || s.reminders === undefined ? config.reminderMinutes : s.reminders.split(',').filter(Boolean).map(Number));
 
@@ -22,6 +23,7 @@ async function setupCommand(i) {
       `Raid signups post in: ${s.raid_channel_id ? `<#${s.raid_channel_id}>` : 'wherever /raid create is used'}`,
       `Dungeon groups post in: ${s.dungeon_channel_id ? `<#${s.dungeon_channel_id}>` : 'wherever /lfg is used'}`,
       `LFG chat: ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'not set'}`,
+      `Professions channel: ${s.professions_channel_id ? `<#${s.professions_channel_id}> (read automatically)` : 'not set'}`,
       `Voice channels: ${voice.list(g).length ? voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ') : 'none set — add some with /setup voice'}`,
       `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
       `Discord Events tab: ${s.discord_events ? 'on' : 'off'}`,
@@ -67,6 +69,25 @@ async function setupCommand(i) {
       `LFG chat (heads-up for each new signup, reminders, bench call-ups, quest sheets): ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'same channel as the signup'}`,
       '-# Make sure I can View Channel, Send Messages and Embed Links in each of them. To limit which channels people can *type* commands in: Server Settings → Integrations → RaidBot.',
     ].join('\n'));
+  }
+
+  if (sub === 'professions') {
+    const channel = i.options.getChannel('channel');
+    await i.deferReply(EPHEMERAL);
+    let report;
+    try {
+      report = await require('../professions').scan(g, async (before) => [...(await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) })).values()]);
+    } catch (e) {
+      return i.editReply(`I couldn't read ${channel} — I need View Channel and Read Message History there. (${e.message})`);
+    }
+    settings.set(g, { professions_channel_id: channel.id });
+    const blank = report.posts && report.applied.length + report.waiting.length === 0;
+    return i.editReply(view.cut([
+      `⚒️ Read ${report.posts} posts in ${channel}. From now on I'll pick up new and edited posts there by myself.`,
+      report.applied.length ? `\n**Added to characters (${report.applied.length})**\n${report.applied.join('\n')}` : null,
+      report.waiting.length ? `\n**Waiting for these people to add a character (${report.waiting.length})**\n${report.waiting.join('\n')}` : null,
+      blank ? '\nEvery post looked empty to me — the bot needs **Message Content Intent** switched on in the Discord developer portal.' : null,
+    ].filter(Boolean).join('\n'), 1990));
   }
 
   if (sub === 'voice') {

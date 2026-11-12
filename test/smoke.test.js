@@ -23,7 +23,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 (async () => {
   // ---- every slash command and option in commands.js has a handler path we exercise below ----
-  assert.strictEqual(commands.length, 14);
+  assert.strictEqual(commands.length, 15);
 
   // ---- setup ----
   await officer('setup', 'roles');
@@ -494,6 +494,27 @@ const now = () => Math.floor(Date.now() / 1000);
   i = await cmd('d1', 'quests', null, { instance: 'stratholme', share: true });
   assert.strictEqual(i.out.length, 2, 'both Stratholme wings');
   assert.ok((await cmd('d1', 'quests', null, { instance: 'karazhan' })).text().includes("don't have"));
+
+  // ---- professions ----
+  assert.ok((await cmd('d1', 'char', 'professions', { name: 'Stabby', first: 'Mining', second: 'Herbalism', third: 'Skinning' })).text().includes('only have two'));
+  await cmd('d1', 'char', 'professions', { name: 'Stabby', first: 'Mining', second: 'Herbalism', third: 'Fishing' });
+  assert.ok((await cmd('d1', 'char', 'list')).out[0].embeds[0].description.includes('⚒️ Mining, Herbalism, Fishing'));
+  i = await cmd('h1', 'professions', null, {});
+  assert.ok(i.out[0].embeds[0].fields.some((f) => f.name === 'Mining — 1' && f.value.includes('Stabby')));
+  i = await cmd('h1', 'professions', null, { profession: 'Herbalism' });
+  assert.ok(i.out[0].embeds[0].description.includes('Stabby'));
+  assert.ok((await cmd('h1', 'professions', null, { profession: 'Alchemy' })).text().includes('Nobody has listed Alchemy'));
+  await cmd('h1', 'professions', null, { user: 'd1' });
+  // admin scan of a channel; officers can't
+  assert.ok((await cmd('offi', 'setup', 'professions', { channel: 'professions' })).text().includes('Only server admins'));
+  await w.channel('professions').send({ content: 'x' }); // make sure it exists
+  w.channel('professions').messages.fetch = async () => new Map([['1', { id: '1', author: { id: 'h2', username: 'h2' }, content: 'alchemy and herbalism' }],
+    ['2', { id: '2', author: { id: 'nochar9', username: 'nochar9' }, content: 'tailoring/enchanting' }]]);
+  i = await officer('setup', 'professions', { channel: 'professions' });
+  assert.ok(i.text().includes('Read 2 posts') && i.text().includes('Healtwo: Alchemy, Herbalism') && i.text().includes('<@nochar9> → Tailoring, Enchanting'));
+  assert.strictEqual(settings.get('G1').professions_channel_id, 'professions');
+  await cmd('nochar9', 'char', 'add', { name: 'Stitchy', class: 'Mage', spec: 'Frost' });
+  assert.ok((await cmd('nochar9', 'char', 'list')).out[0].embeds[0].description.includes('Tailoring, Enchanting'), 'picked up on /char add');
 
   // ---- finish by hand, roster, help, char remove ----
   await officer('raid', 'finish', { raid: O });

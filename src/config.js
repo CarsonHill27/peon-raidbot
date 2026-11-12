@@ -70,6 +70,14 @@ module.exports = {
     Warrior: { emoji: '🪓', specs: { Arms: ['melee'], Fury: ['melee'], Protection: ['tank'] } },
   },
 
+  // Professions people can have on a character. primary = counts toward the usual two-profession limit.
+  // These are the Classic professions; add or rename lines here if Forever changes them.
+  professions: {
+    Alchemy: { primary: true }, Blacksmithing: { primary: true }, Enchanting: { primary: true }, Engineering: { primary: true },
+    Herbalism: { primary: true }, Leatherworking: { primary: true }, Mining: { primary: true }, Skinning: { primary: true },
+    Tailoring: { primary: true }, Cooking: { primary: false }, 'First Aid': { primary: false }, Fishing: { primary: false },
+  },
+
   // Discord role given to everyone with a character (created by /setup roles).
   raiderRoleName: 'Raider',
 

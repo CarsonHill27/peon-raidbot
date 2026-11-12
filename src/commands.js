@@ -5,6 +5,7 @@ const config = require('./config');
 const choices = (obj, label = (k, v) => v.name || v) => Object.entries(obj).map(([k, v]) => ({ name: label(k, v), value: k }));
 const classChoices = Object.keys(config.classes).map((c) => ({ name: c, value: c }));
 const roleChoices = choices(config.roles, (k, v) => v.name);
+const professionChoices = Object.keys(config.professions).map((p) => ({ name: p, value: p }));
 const raidChoices = [...choices(config.raids, (k, r) => `${r.name} (${r.size})`), { name: 'Custom event', value: 'custom' }];
 const repeatChoices = [{ name: 'No repeat', value: 0 }, { name: 'Weekly', value: 7 }, { name: 'Every two weeks', value: 14 }];
 const textChannels = [ChannelType.GuildText, ChannelType.GuildAnnouncement];
@@ -28,7 +29,12 @@ const char = new SlashCommandBuilder().setName('char').setDescription('Manage yo
   .addSubcommand((s) => s.setName('attune').setDescription('Mark a character attuned (or not) for a raid').addStringOption(myChar)
     .addStringOption((o) => o.setName('attunement').setDescription('Which attunement').setRequired(true)
       .addChoices(...choices(config.attunements, (k, a) => `${a.name} — ${a.item}`)))
-    .addBooleanOption((o) => o.setName('done').setDescription('Attuned? (default yes)')));
+    .addBooleanOption((o) => o.setName('done').setDescription('Attuned? (default yes)')))
+  .addSubcommand((s) => s.setName('professions').setDescription('Set a character\'s professions').addStringOption(myChar)
+    .addStringOption((o) => o.setName('first').setDescription('Profession').setRequired(true).addChoices(...professionChoices))
+    .addStringOption((o) => o.setName('second').setDescription('Second profession').addChoices(...professionChoices))
+    .addStringOption((o) => o.setName('third').setDescription('Another (cooking, fishing…)').addChoices(...professionChoices))
+    .addBooleanOption((o) => o.setName('clear').setDescription('Remove all professions from this character')));
 
 const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid signups and rosters')
   .addSubcommand((s) => s.setName('create').setDescription('Post a raid signup')
@@ -144,6 +150,10 @@ const questsCmd = new SlashCommandBuilder().setName('quests').setDescription('Al
   .addStringOption((o) => o.setName('instance').setDescription('Dungeon or raid — start typing').setRequired(true).setAutocomplete(true))
   .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: only you see it)'));
 
+const professionsCmd = new SlashCommandBuilder().setName('professions').setDescription('Who has which profession — find a crafter')
+  .addStringOption((o) => o.setName('profession').setDescription('Only this profession').addChoices(...professionChoices))
+  .addUserOption((o) => o.setName('user').setDescription('Only this person'));
+
 const rosterCmd = new SlashCommandBuilder().setName('roster').setDescription('Guild roster overview — mains by role and class')
   .addStringOption((o) => o.setName('class').setDescription('Only this class').addChoices(...classChoices))
   .addBooleanOption((o) => o.setName('alts').setDescription('Include alts'));
@@ -170,6 +180,8 @@ const setup = new SlashCommandBuilder().setName('setup').setDescription('Server 
     .addChannelOption((o) => o.setName('dungeons').setDescription('/lfg dungeon groups go here (dungeon-recruitment)').addChannelTypes(...textChannels))
     .addChannelOption((o) => o.setName('chat').setDescription('LFG chat: heads-ups, reminders and quest sheets go here').addChannelTypes(...textChannels))
     .addBooleanOption((o) => o.setName('reset').setDescription('Go back to posting wherever the command is used')))
+  .addSubcommand((s) => s.setName('professions').setDescription('Read a channel where people post their professions, and keep reading it')
+    .addChannelOption((o) => o.setName('channel').setDescription('The professions channel').setRequired(true).addChannelTypes(...textChannels)))
   .addSubcommand((s) => s.setName('voice').setDescription('Voice channels I can hand out to raids and dungeon runs')
     .addChannelOption((o) => o.setName('channel').setDescription('Voice channel to add (or remove)').setRequired(true).addChannelTypes(...voiceChannels))
     .addStringOption((o) => o.setName('use').setDescription('What it\'s for (default: both)').addChoices(
@@ -185,4 +197,4 @@ const setup = new SlashCommandBuilder().setName('setup').setDescription('Server 
 
 const help = new SlashCommandBuilder().setName('help').setDescription('What this bot can do');
 
-module.exports = [char, raid, sr, loot, dkp, attendance, awayCmd, schedule, lfg, questsCmd, rosterCmd, me, setup, help].map((c) => c.toJSON());
+module.exports = [char, raid, sr, loot, dkp, attendance, awayCmd, schedule, lfg, questsCmd, professionsCmd, rosterCmd, me, setup, help].map((c) => c.toJSON());

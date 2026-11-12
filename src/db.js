@@ -181,7 +181,15 @@ function addMissingColumns(table, columns) {
   const have = new Set(db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name));
   for (const [name, ddl] of Object.entries(columns)) if (!have.has(name)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${name} ${ddl}`);
 }
-addMissingColumns('characters', { attunes: "TEXT NOT NULL DEFAULT ''" });
+addMissingColumns('characters', { attunes: "TEXT NOT NULL DEFAULT ''", professions: "TEXT NOT NULL DEFAULT ''" });
+db.exec(`CREATE TABLE IF NOT EXISTS profession_claims (
+  guild_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  name_key TEXT NOT NULL DEFAULT '',
+  char_name TEXT,
+  professions TEXT NOT NULL,
+  PRIMARY KEY (guild_id, user_id, name_key)
+);`);
 addMissingColumns('raids', {
   thread_id: 'TEXT', event_id: 'TEXT', duration_min: 'INTEGER NOT NULL DEFAULT 180', repeat_days: 'INTEGER NOT NULL DEFAULT 0',
   deadline_min: 'INTEGER NOT NULL DEFAULT 0', deadline_done: 'INTEGER NOT NULL DEFAULT 0', sr_count: 'INTEGER NOT NULL DEFAULT 0',
@@ -191,7 +199,7 @@ addMissingColumns('signups', { note: 'TEXT', group_no: 'INTEGER' });
 addMissingColumns('raids', { started: 'INTEGER NOT NULL DEFAULT 0', voice_channel_id: 'TEXT', created_ts: 'INTEGER', quests_msg_id: 'TEXT' });
 addMissingColumns('user_prefs', { tz: 'TEXT' });
 addMissingColumns('guild_settings', {
-  raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT',
+  raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT', professions_channel_id: 'TEXT',
   log_channel_id: 'TEXT', calendar_channel_id: 'TEXT', calendar_message_id: 'TEXT', reminders: 'TEXT',
   dm_reminders: 'INTEGER NOT NULL DEFAULT 1', discord_events: 'INTEGER NOT NULL DEFAULT 1', dkp_per_raid: 'INTEGER NOT NULL DEFAULT 0',
 });
@@ -390,7 +398,7 @@ const voice = {
 };
 
 // ---------- settings ----------
-const SETTING_KEYS = ['raid_channel_id', 'dungeon_channel_id', 'chat_channel_id', 'officer_role_id', 'log_channel_id', 'calendar_channel_id', 'calendar_message_id', 'reminders', 'dm_reminders', 'discord_events', 'dkp_per_raid'];
+const SETTING_KEYS = ['professions_channel_id', 'raid_channel_id', 'dungeon_channel_id', 'chat_channel_id', 'officer_role_id', 'log_channel_id', 'calendar_channel_id', 'calendar_message_id', 'reminders', 'dm_reminders', 'discord_events', 'dkp_per_raid'];
 const settings = {
   get: (g) => db.prepare('SELECT * FROM guild_settings WHERE guild_id=?').get(g)
     || { guild_id: g, dm_reminders: 1, discord_events: 1, dkp_per_raid: 0 },
