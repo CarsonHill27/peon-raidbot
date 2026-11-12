@@ -164,7 +164,7 @@ async function noteButton(i) {
   const current = signups.get(raid.id, i.user.id);
   if (!current) return say(i, 'Pick a signup option first, then add a note.');
   const input = new TextInputBuilder().setCustomId('note').setLabel('Note for the raid leader (blank to clear)')
-    .setStyle(TextInputStyle.Short).setMaxLength(100).setRequired(false).setPlaceholder('e.g. "15 min late" or "can tank if needed"');
+    .setStyle(TextInputStyle.Paragraph).setMaxLength(100).setRequired(false).setPlaceholder('e.g. "15 min late" or "can tank if needed"');
   if (current.note) input.setValue(current.note);
   return i.showModal(new ModalBuilder().setCustomId(`notem:${raid.id}`).setTitle('Signup note').addComponents(new ActionRowBuilder().addComponents(input)));
 }

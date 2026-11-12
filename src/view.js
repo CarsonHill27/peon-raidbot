@@ -40,7 +40,7 @@ function raidMessage(raid) {
   const all = signups.forRaid(raid.id);
   const key = attuneKey(raid);
   const marks = (s) => `${s.status === 'late' ? ' · *running late*' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
-  const note = (s) => (s.note ? `\n> *${cut(s.note, 60)}*` : '');
+  const note = (s) => (s.note ? `\n> *${cut(s.note, 100)}*` : '');
   const full = (s) => (s.name
     ? `${classEmoji(s.class)} **${s.name}** · ${s.spec} · <@${s.user_id}>${marks(s)}${note(s)}`
     : `<@${s.user_id}>${note(s)}`);
