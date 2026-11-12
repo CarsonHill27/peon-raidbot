@@ -98,11 +98,19 @@ The Discord application already exists (it's called **<peon> Raid Bot** in the D
 
 No "privileged intents" need switching on in the Developer Portal.
 
-### Keeping it online
+### Where it runs
 
-The bot only runs while its window is open. For 24/7, put this folder on something that's always on — a cheap VPS, a Raspberry Pi, or a small AWS instance — and run the same start step there. Everything it knows is in one file, `data/raidbot.db`. Back that file up and you've backed up everything.
+The bot lives on a small AWS Lightsail server ("raidbot", Virginia, $5/month, fixed address 52.0.142.142), not on anyone's PC. There it:
 
-One caution: this folder currently lives inside OneDrive. That's fine for the code, but OneDrive will try to sync the thousands of small files the install step creates and the live data file. If you run the bot from this PC long-term, move the folder somewhere outside OneDrive (for example `C:\raidbot`).
+- starts by itself when the server boots and restarts itself if it ever crashes,
+- runs as its own locked-down user that can only write to its data folder,
+- installs security updates automatically,
+- copies its data file to a backups folder every night and keeps 14 days,
+- accepts no incoming connections except SSH with the key file in `C:\Users\carso\raidbot-key`.
+
+Everything it knows is in one file on the server, `/opt/raidbot/data/raidbot.db`.
+
+To ship a change: upload the folder to the server and run `deploy/server-setup.sh` again — it replaces the code and leaves the data, backups and token alone. `start.bat` still works for trying things on a PC, but never run it against the live bot's token while the server copy is up, or the two will fight over every button press.
 
 ## Tweaking it
 

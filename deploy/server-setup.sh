@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time setup for a fresh Ubuntu server (written for Oracle Cloud Always Free, works on any Ubuntu 22.04/24.04 box).
+# One-time setup for a fresh Ubuntu server (used for the AWS Lightsail box; works on any Ubuntu 22.04/24.04 server).
 # Run it as the default "ubuntu" user AFTER the bot's files have been uploaded to ~/raidbot-upload:
 #     bash ~/raidbot-upload/deploy/server-setup.sh
 # It is safe to run again later — that's also how you apply an update after uploading new files.
@@ -10,6 +10,11 @@ SRC="$HOME/raidbot-upload"
 [ -f "$SRC/package.json" ] || { echo "Upload the bot's files to $SRC first."; exit 1; }
 
 echo "== 1/6 System updates and tools =="
+# Small servers (512 MB) need a little swap space so installs don't run out of memory.
+if [ "$(free -m | awk '/^Mem:/{print $2}')" -lt 900 ] && ! sudo swapon --show | grep -q /swapfile; then
+  sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile >/dev/null && sudo swapon /swapfile
+  grep -q '^/swapfile' /etc/fstab || echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab >/dev/null
+fi
 sudo apt-get update -y
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y curl ca-certificates sqlite3 unattended-upgrades rsync
 # Security patches install themselves from now on.
@@ -68,7 +73,7 @@ sudo tee /etc/cron.d/raidbot-backup >/dev/null <<CRON
 15 9 * * * raidbot sqlite3 $APP/data/raidbot.db ".backup '$APP/backups/raidbot-\$(date +\%F).db'" && find $APP/backups -name 'raidbot-*.db' -mtime +14 -delete
 CRON
 
-if grep -q '^DISCORD_TOKEN=.\+' "$APP/.env"; then
+if sudo grep -q '^DISCORD_TOKEN=.\+' "$APP/.env"; then
   sudo -u raidbot bash -c "cd $APP && node src/deploy-commands.js" || true
   sudo systemctl restart raidbot
   sleep 4
