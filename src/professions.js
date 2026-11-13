@@ -64,6 +64,9 @@ function readPost(text, current = []) {
 }
 
 const key = (name) => String(name || '').toLowerCase().replace(/[^a-z]/g, '');
+const firstKey = (name) => key(String(name || '').trim().split(/\s+/)[0]);
+// Same character? Full name match, or first-name match ("Azorius Skylance" ↔ "Azorius").
+const sameChar = (charName, claimName) => key(charName) === key(claimName) || (firstKey(charName) && firstKey(charName) === firstKey(claimName));
 const list = (s) => (s ? s.split(',').filter(Boolean) : []);
 // Whoever wants to know when professions change (the board in #professions) registers here.
 let listener = null;
@@ -90,7 +93,7 @@ function applyClaims(g, u) {
   const updated = [];
   const mine = chars.list(g, u);
   for (const c of claims.forUser(g, u)) {
-    const target = c.name_key ? mine.find((ch) => key(ch.name) === c.name_key) : chars.main(g, u);
+    const target = c.name_key ? (mine.find((ch) => key(ch.name) === c.name_key) || mine.find((ch) => sameChar(ch.name, c.char_name))) : chars.main(g, u);
     if (!target) continue;
     setOn(target.id, list(c.professions));
     claims.drop(g, u, c.name_key);
@@ -108,7 +111,7 @@ function record(g, u, reading) {
     else { claims.put(g, u, '', reading.mine); out.waiting.push(reading.mine.join(', ')); }
   }
   for (const n of reading.named) {
-    const c = chars.list(g, u).find((ch) => key(ch.name) === key(n.name));
+    const c = chars.list(g, u).find((ch) => key(ch.name) === key(n.name)) || chars.list(g, u).find((ch) => sameChar(ch.name, n.name));
     if (c) { setOn(c.id, n.professions); out.applied.push(`${c.name}: ${n.professions.join(', ')}`); }
     else { claims.put(g, u, n.name, n.professions); out.waiting.push(`${n.name}: ${n.professions.join(', ')}`); }
   }

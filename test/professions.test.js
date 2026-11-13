@@ -49,10 +49,13 @@ add('nillyj', 'BogartBingle', 'Warlock', 'Affliction', 'ranged');
   });
 
   // …and attached the moment they add the character.
-  add('isza22', 'BiancaDavri', 'Paladin', 'Holy', 'healer');
-  assert.deepStrictEqual(prof.applyClaims(G, 'isza22'), ['BiancaDavri']);
-  assert.deepStrictEqual(of('isza22', 'BiancaDavri'), ['Blacksmithing', 'Mining']);
-  assert.strictEqual(prof.claims.forUser(G, 'isza22').length, 1, 'Azorius still waiting');
+  add('isza22', 'Bianca Davri', 'Paladin', 'Holy', 'healer');
+  assert.deepStrictEqual(prof.applyClaims(G, 'isza22'), ['Bianca Davri']);
+  assert.deepStrictEqual(of('isza22', 'Bianca Davri'), ['Blacksmithing', 'Mining']);
+  // "Azorius Skylance" was posted; a character called just "Azorius" still gets it
+  add('isza22', 'Azorius', 'Mage', 'Fire', 'ranged');
+  assert.deepStrictEqual(prof.applyClaims(G, 'isza22'), ['Azorius']);
+  assert.deepStrictEqual(of('isza22', 'Azorius'), ['Enchanting', 'Tailoring']);
   add('lavus', 'Lavus', 'Warrior', 'Fury', 'melee');
   prof.applyClaims(G, 'lavus');
   assert.deepStrictEqual(of('lavus', 'Lavus'), ['Blacksmithing', 'Mining']);

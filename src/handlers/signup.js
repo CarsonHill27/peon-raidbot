@@ -6,7 +6,7 @@ const roster = require('../roster');
 const view = require('../view');
 const { resetWeek } = require('../time');
 const { EPHEMERAL, say, isLive, isOfficer, finishRaid, refreshRaid, announcePromotions, syncDiscordRoles, log, touchCalendar } = require('../services');
-const { resolveRole, tidyName } = require('./char');
+const { resolveRole, tidyName, badName } = require('./char');
 
 const STATUS_WORD = { confirmed: 'signed up', late: 'signed up (late)', tentative: 'tentative', bench: 'on the bench', absent: 'absent' };
 const raidFrom = (i, idx = 1) => raids.get(Number(i.customId.split(':')[idx]));
@@ -112,7 +112,9 @@ async function quickName(i) {
   const done = (content) => (i.isFromMessage() ? i.update({ content, components: [] }) : i.reply({ content, ...EPHEMERAL }));
   const r = resolveRole(cls, spec, role);
   if (r.error) return done(r.error);
-  const c = chars.upsert(i.guildId, i.user.id, { name: tidyName(i.fields.getTextInputValue('name')), cls, spec, role: r.role });
+  const name = tidyName(i.fields.getTextInputValue('name'));
+  if (badName(name)) return done(`${badName(name)} Press Sign Up again to retry.`);
+  const c = chars.upsert(i.guildId, i.user.id, { name, cls, spec, role: r.role });
   require('../professions').applyClaims(i.guildId, i.user.id); // professions they posted before having a character
   await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
 

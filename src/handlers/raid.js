@@ -105,7 +105,8 @@ async function exportRaid(i, raid) {
   const file = new AttachmentBuilder(Buffer.from(`﻿${csv}`, 'utf8'), { name: `raid-${raid.id}-${raid.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.csv` });
 
   // In-game macros hold 255 characters, so the invites are split to fit.
-  const names = all.filter((s) => roster.isIn(s) && s.name).map((s) => `/invite ${s.name}`);
+  // In-game names are one word, so a name like "Bianca Davri" invites "Bianca".
+  const names = all.filter((s) => roster.isIn(s) && s.name).map((s) => `/invite ${s.name.split(' ')[0]}`);
   const macros = chunk(names, '\n', 255);
   const text = macros.length
     ? `**Invite macros** (paste each block into a macro):\n${macros.map((m) => `\`\`\`\n${m}\n\`\`\``).join('')}`

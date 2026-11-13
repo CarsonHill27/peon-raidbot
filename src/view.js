@@ -218,9 +218,10 @@ function professionsBoard(guildId, { panel: isPanel = false } = {}) {
       isPanel ? '**Register yours:** press the button below, or just post them here like "mining and blacksmithing".' : null,
       used.length ? 'Who to ask for crafts and mats.' : 'Nobody has registered professions yet.',
     ].filter(Boolean).join('\n') + '\n\u200b');
+  // One line per profession: "**AluMinu** @alumnu · **Wind** @wind_gg". People with no character yet show as just their @.
   for (const r of used) {
-    const names = r.people.map((p) => (p.name ? plain(p.name, 24) : `<@${p.user_id}>`));
-    e.addFields({ name: `${r.profession} — ${r.people.length}`, value: cut(names.join(', '), 1000), inline: true });
+    const who = r.people.map((p) => (p.name ? `**${plain(p.name, 24)}** <@${p.user_id}>` : `<@${p.user_id}>`));
+    e.addFields({ name: `${r.profession} — ${r.people.length}`, value: fitLines(who, { sep: ' · ', max: 1000 }), inline: false });
   }
   const missing = rows.filter((r) => config.professions[r.profession].primary && !r.people.length).map((r) => r.profession);
   if (missing.length && used.length) e.addFields({ name: 'Nobody yet', value: missing.join(', '), inline: false });

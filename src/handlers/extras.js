@@ -39,7 +39,7 @@ async function lootCommand(i) {
     const user = i.options.getUser('user');
     const rows = loot.history(g, { userId: user?.id, raidId: i.options.getInteger('raid'), item: i.options.getString('item') });
     if (!rows.length) return say(i, 'No loot recorded for that yet.');
-    const lines = rows.map((l) => `**${view.plain(l.item, 80)}** → ${l.char_name || `<@${l.user_id}>`}\n-# <t:${l.ts}:d> · ${config.lootTypes[l.kind] || l.kind}${l.cost ? ` · ${l.cost} DKP` : ''} · entry #${l.id}`);
+    const lines = rows.map((l) => `**${view.plain(l.item, 80)}** → ${l.char_name ? `**${view.plain(l.char_name, 30)}** ` : ''}<@${l.user_id}>\n-# <t:${l.ts}:d> · ${config.lootTypes[l.kind] || l.kind}${l.cost ? ` · ${l.cost} DKP` : ''} · entry #${l.id}`);
     return i.reply({ embeds: [embed(`💰 Loot history${user ? ` — ${user.username}` : ''}`).setDescription(view.fitLines(lines))], ...EPHEMERAL });
   }
 

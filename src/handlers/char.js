@@ -7,10 +7,10 @@ const { isZone } = require('../time');
 const prof = require('../professions');
 const view = require('../view');
 
-const tidyName = (raw) => {
-  const n = raw.trim().replace(/\s+/g, '');
-  return n.charAt(0).toUpperCase() + n.slice(1);
-};
+// "bianca  davri" → "Bianca Davri". Letters, spaces, apostrophes and hyphens only.
+const tidyName = (raw) => raw.trim().replace(/\s+/g, ' ').split(' ').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+const badName = (name) => (name.length < 2 ? 'That name is too short.'
+  : !/^[\p{L}][\p{L}' -]*$/u.test(name) ? 'Character names can only use letters, spaces, apostrophes and hyphens.' : null);
 
 // Checks a class/spec/role combo against config. Returns { role } or { error }.
 function resolveRole(cls, spec, wantedRole) {
@@ -30,6 +30,7 @@ async function charCommand(i) {
 
   if (sub === 'add') {
     const name = tidyName(i.options.getString('name'));
+    if (badName(name)) return say(i, badName(name));
     const cls = i.options.getString('class');
     const spec = i.options.getString('spec');
     const r = resolveRole(cls, spec, i.options.getString('role'));
@@ -109,10 +110,9 @@ async function rosterCommand(i) {
     .setFooter({ text: view.TAG });
   for (const r of Object.keys(config.roles)) {
     const members = list.filter((c) => c.role === r);
-    const lines = members.map((c) => `${view.classEmoji(c.class)} ${c.name}${alts && !c.is_main ? ' (alt)' : ''}`);
-    let value = lines.join('\n');
-    if (value.length > 1000) value = lines.map((l) => l.replace(' (alt)', '')).join(', ').slice(0, 1000);
-    embed.addFields({ name: `${config.roles[r].emoji} ${config.roles[r].label} (${members.length})`, value: value || '—', inline: true });
+    const lines = members.map((c) => `${view.classEmoji(c.class)} **${view.plain(c.name, 30)}** <@${c.user_id}>${alts && !c.is_main ? ' · alt' : ''}`);
+    const value = lines.length ? view.fitLines(lines, { max: 1000 }) : '—';
+    embed.addFields({ name: `${config.roles[r].emoji} ${config.roles[r].label} — ${members.length}`, value, inline: false });
   }
   const counts = Object.keys(config.classes).map((k) => [k, list.filter((c) => c.class === k).length]).filter(([, n]) => n);
   embed.setDescription(counts.map(([k, n]) => `${view.classEmoji(k)} ${k} **${n}**`).join(' · '));
@@ -147,4 +147,4 @@ async function meCommand(i) {
   return i.reply({ embeds: [e], flags: MessageFlags.Ephemeral });
 }
 
-module.exports = { charCommand, rosterCommand, meCommand, resolveRole, tidyName };
+module.exports = { charCommand, rosterCommand, meCommand, resolveRole, tidyName, badName };
