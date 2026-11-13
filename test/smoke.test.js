@@ -23,7 +23,8 @@ const now = () => Math.floor(Date.now() / 1000);
 
 (async () => {
   // ---- every slash command and option in commands.js has a handler path we exercise below ----
-  assert.strictEqual(commands.length, 15);
+  assert.strictEqual(commands.length, 16);
+  assert.ok(!commands.some((c) => c.name === 'dkp' || c.name === 'attendance'), 'DKP and attendance hidden for a small guild');
 
   // ---- setup ----
   await officer('setup', 'roles');
@@ -568,6 +569,65 @@ const now = () => Math.floor(Date.now() / 1000);
   w.channel('professions').sent = w.channel('professions').sent.filter((m) => m.id !== settings.get('G1').professions_panel_id);
   await updateProfessionPanel(w.client, 'G1');
   assert.ok(panelMsg(), 're-posted after being deleted');
+
+  // ---- /event: casual, no roles, no characters ----
+  i = await cmd('host', 'event', null, { title: 'Goldshire RP night', when: 'in 3 days at 9pm', notes: 'Meet at the inn' });
+  const ev = raids.upcoming('G1').find((r) => r.title === 'Goldshire RP night');
+  assert.ok(ev && ev.kind === 'casual' && status(ev.id, 'host') === 'confirmed', 'host is going');
+  let evCard = card(ev);
+  assert.deepStrictEqual(evCard.components[0].components.map((b) => b.label), ['Going', 'Maybe', "Can't", 'Add note']);
+  assert.strictEqual(evCard.embeds[0].color, 0x9b59b6);
+  await press('nocharpal', `su:${ev.id}:confirmed`); // no character needed
+  await press('d1', `su:${ev.id}:tentative`);
+  await press('h2', `su:${ev.id}:absent`);
+  evCard = card(raids.get(ev.id));
+  assert.ok(evCard.embeds[0].description.includes('2 going') && evCard.embeds[0].fields.map((f) => f.name).join('|').includes('Maybe — 1'));
+  assert.ok(evCard.embeds[0].fields[0].value.includes('<@nocharpal>') && evCard.embeds[0].fields[0].value.includes('<@d1>') === false);
+  db.prepare('UPDATE raids SET start_ts=?, created_ts=? WHERE id=?').run(now() - 60, now() - 3600, ev.id);
+  await scheduler.tick(w.client);
+  assert.deepStrictEqual(card(raids.get(ev.id)).components[0].components.map((b) => b.label), ['Finished', 'Join in']);
+  assert.ok((await press('nocharpal', `fin:${ev.id}`)).text().includes('GG'), 'anyone going can wrap it up');
+  assert.strictEqual(attendance.forRaid(ev.id).length, 0, 'events don\'t count as raid attendance');
+
+  // ---- /craft: pings the people with that profession ----
+  await cmd('d1', 'char', 'professions', { name: 'Stabby', first: 'Enchanting' });
+  i = await cmd('h2', 'craft', null, { item: 'Enchant Chest - Greater Stats', profession: 'Enchanting', note: 'have mats' });
+  assert.ok(i.text().includes('Asked 1 crafter'));
+  const craftMsg = w.channel('professions').sent.at(-1);
+  assert.ok(craftMsg.payload.content.includes('<@d1>') && !craftMsg.payload.content.includes('<@h2>'));
+  assert.deepStrictEqual(craftMsg.payload.allowedMentions, { users: ['d1'] });
+  const crId = Number(craftMsg.payload.components[0].components[0].custom_id.split(':')[2]);
+  const crPress = (u, action) => run('button', u, { customId: `cr:${action}:${crId}`, message: craftMsg });
+  assert.ok((await crPress('h2', 'take')).text().includes('your own request'));
+  i = await crPress('d1', 'take');
+  assert.ok(i.out[1].content.includes('<@h2>') && i.out[1].content.includes('can make your'));
+  assert.ok(craftMsg.payload.embeds[0].description.includes('<@d1> is on it'));
+  assert.ok((await crPress('t3', 'take')).text().includes('already grabbed'));
+  assert.ok((await crPress('t3', 'done')).text().includes('Only the crafter'));
+  await crPress('d1', 'done');
+  assert.ok(craftMsg.payload.embeds[0].description.includes('✅ Done') && craftMsg.payload.components.length === 0);
+  i = await cmd('h2', 'craft', null, { item: 'Gnomish Cloaking Device', profession: 'Engineering' });
+  assert.ok(i.text().includes('Nobody has registered Engineering'));
+
+  // ---- /lockouts: who's saved this week ----
+  const { lockoutsFor } = require('../src/handlers/fun');
+  const wk = require('../src/time').resetWeek(now());
+  await officer('raid', 'create', { raid: 'onyxia', when: 'in 2 days at 8pm', title: 'Ony lockout test' });
+  const ony = raids.upcoming('G1').find((r) => r.title === 'Ony lockout test');
+  await press('d1', `su:${ony.id}:confirmed`);
+  db.prepare('UPDATE raids SET start_ts=?, created_ts=? WHERE id=?').run(Math.max(wk.start + 60, now() - 7200), now() - 9000, ony.id);
+  await scheduler.tick(w.client);
+  assert.ok([...lockoutsFor('G1').saved.get('onyxia').values()].some((p) => p.user_id === 'd1' && p.name === 'Stabby'), 'in-progress run counts');
+  await officer('raid', 'finish', { raid: ony.id });
+  assert.ok([...lockoutsFor('G1').saved.get('onyxia').values()].some((p) => p.user_id === 'd1'), 'finished run counts via attendance');
+  i = await cmd('h1', 'lockouts', null, {});
+  const onyField = i.out[0].embeds[0].fields.find((f) => f.name.startsWith("Onyxia's Lair"));
+  assert.ok(onyField.value.includes('**Stabby** <@d1>') && onyField.value.includes('Still free'));
+  i = await cmd('h1', 'lockouts', null, { user: 'd1' });
+  assert.ok(i.out[0].embeds[0].title.includes("user_d1's lockouts"));
+  // a run from before this week's reset doesn't count
+  db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(wk.start - 3600, ony.id);
+  assert.ok(![...lockoutsFor('G1').saved.get('onyxia').values()].some((p) => p.user_id === 'd1'));
 
   // ---- finish by hand, roster, help, char remove ----
   await officer('raid', 'finish', { raid: O });

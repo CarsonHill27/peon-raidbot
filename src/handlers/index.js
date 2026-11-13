@@ -20,8 +20,11 @@ const COMMANDS = {
   sr: extras.srCommand, loot: extras.lootCommand, dkp: extras.dkpCommand, attendance: extras.attendanceCommand,
   away: extras.awayCommand, schedule: extras.scheduleCommand, help: extras.helpCommand, quests: extras.questsCommand,
   professions: extras.professionsCommand,
+  event: (i) => require('./fun').eventCommand(i),
+  craft: (i) => require('./fun').craftCommand(i),
+  lockouts: (i) => require('./fun').lockoutsCommand(i),
 };
-const BUTTONS = { su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton, pp: (i) => require('./professions').button(i) };
+const BUTTONS = { su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton, pp: (i) => require('./professions').button(i), cr: (i) => require('./fun').craftButton(i) };
 const SELECTS = { pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect, pp: (i) => require('./professions').select(i) };
 const MODALS = { qn: signup.quickName, notem: signup.noteModal, srm: signup.reserveModal };
 

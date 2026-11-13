@@ -195,6 +195,29 @@ const setup = new SlashCommandBuilder().setName('setup').setDescription('Server 
   .addSubcommand((s) => s.setName('dkp').setDescription('Automatic DKP for attending a raid')
     .addIntegerOption((o) => o.setName('points').setDescription('Points per raid attended (0 = off)').setRequired(true).setMinValue(0).setMaxValue(10000)));
 
+const eventCmd = new SlashCommandBuilder().setName('event').setDescription('Post a casual event — RP night, world PvP, "anyone doing Strat?"')
+  .addStringOption((o) => o.setName('title').setDescription('What is it?').setRequired(true).setMaxLength(80))
+  .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "friday 8pm"').setRequired(true))
+  .addStringOption((o) => o.setName('notes').setDescription('Details, meeting spot…').setMaxLength(300))
+  .addNumberOption((o) => o.setName('hours').setDescription('How long (default 2)').setMinValue(0.5).setMaxValue(12));
+
+const craftCmd = new SlashCommandBuilder().setName('craft').setDescription('Ask the guild\'s crafters to make something')
+  .addStringOption((o) => o.setName('item').setDescription('What you need, e.g. "Enchant Chest - Greater Stats"').setRequired(true).setMaxLength(100))
+  .addStringOption((o) => o.setName('profession').setDescription('Who makes it').setRequired(true).addChoices(...professionChoices))
+  .addStringOption((o) => o.setName('note').setDescription('Mats you have, when you\'re on…').setMaxLength(200));
+
+const lockoutsCmd = new SlashCommandBuilder().setName('lockouts').setDescription('Who is already saved to which raid this week')
+  .addUserOption((o) => o.setName('user').setDescription('Just this person'));
+
 const help = new SlashCommandBuilder().setName('help').setDescription('What this bot can do');
 
-module.exports = [char, raid, sr, loot, dkp, attendance, awayCmd, schedule, lfg, questsCmd, professionsCmd, rosterCmd, me, setup, help].map((c) => c.toJSON());
+// DKP and attendance can be switched off in config.js (they are, for <peon>) — then they're left out of the menu.
+const all = [char, raid, eventCmd, lfg, craftCmd, lockoutsCmd, questsCmd, professionsCmd, rosterCmd, sr, loot, dkp, attendance, awayCmd, schedule, me, setup, help]
+  .filter((c) => (c !== dkp || config.features.dkp) && (c !== attendance || config.features.attendance))
+  .map((c) => c.toJSON());
+if (!config.features.dkp) {
+  const s = all.find((c) => c.name === 'setup');
+  s.options = s.options.filter((o) => o.name !== 'dkp');
+  for (const c of all.filter((x) => x.name === 'loot')) for (const sub of c.options) sub.options = (sub.options || []).filter((o) => o.name !== 'cost');
+}
+module.exports = all;

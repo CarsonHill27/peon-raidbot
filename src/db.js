@@ -167,6 +167,19 @@ CREATE TABLE IF NOT EXISTS guild_settings (
   discord_events INTEGER NOT NULL DEFAULT 1,
   dkp_per_raid INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS craft_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  guild_id TEXT NOT NULL,
+  channel_id TEXT NOT NULL,
+  message_id TEXT,
+  requester_id TEXT NOT NULL,
+  item TEXT NOT NULL,
+  profession TEXT NOT NULL,
+  note TEXT,
+  status TEXT NOT NULL DEFAULT 'open',
+  claimed_by TEXT,
+  ts INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS user_prefs (
   guild_id TEXT NOT NULL,
   user_id TEXT NOT NULL,
@@ -389,6 +402,17 @@ const polls = {
   votes: (pollId) => db.prepare('SELECT * FROM poll_votes WHERE poll_id=? ORDER BY rowid').all(pollId),
 };
 
+// ---------- craft requests ----------
+const crafts = {
+  create: (r) => db.prepare(`INSERT INTO craft_requests (guild_id,channel_id,requester_id,item,profession,note,ts)
+                             VALUES (@guild_id,@channel_id,@requester_id,@item,@profession,@note,@ts)`).run({ note: null, ts: now(), ...r }).lastInsertRowid,
+  get: (id) => db.prepare('SELECT * FROM craft_requests WHERE id=?').get(id),
+  update: (id, fields) => {
+    const keys = Object.keys(fields).filter((k) => ['message_id', 'status', 'claimed_by'].includes(k));
+    db.prepare(`UPDATE craft_requests SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE id=@id`).run({ ...fields, id });
+  },
+};
+
 // ---------- voice channels the bot may hand out ----------
 const voice = {
   list: (g) => db.prepare('SELECT * FROM voice_pool WHERE guild_id=? ORDER BY rowid').all(g),
@@ -420,4 +444,4 @@ const prefs = {
                                    ON CONFLICT(guild_id,user_id) DO UPDATE SET dm=excluded.dm`).run(g, u, on ? 1 : 0),
 };
 
-module.exports = { db, voice, chars, raids, signups, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };
+module.exports = { db, crafts, voice, chars, raids, signups, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };

@@ -50,6 +50,14 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Professions.** An admin points the bot at the professions channel once (`/setup professions`). It reads every post there — "mining herbalism", "skinning/leather", "Bianca Davri: smith and mineing", even "engineer instead of alchemy" — and puts the professions on each person's main (or the character they named). Questions are ignored. Anyone who hasn't added a character yet is remembered and gets their professions the moment they do. New and edited posts are picked up automatically after that. The bot also keeps a board at the bottom of that channel showing who has which profession, with buttons to **Set my professions** (pick from a menu — no typing), **Find a crafter**, and **Clear mine**. People without a character yet can still register; it attaches when they add one. `/professions` shows who has what (or one profession, or one person), `/char list` shows them per character, and `/char professions` sets them by hand. This needs **Message Content Intent** switched on in the Discord developer portal (it is).
 
+**Casual events.** `/event` posts something lighter than a raid — RP night, world PvP, "anyone doing Strat tonight?" No roles and no character needed: just Going, Maybe and Can't. It gets the same reminders, voice channel and Discord event as everything else, and anyone who's going can press Finished.
+
+**Craft requests.** `/craft` asks for something to be made: it posts in the professions channel and pings only the people who have that profession. Someone presses "I can make it", the person who asked gets a ping, and "Done" closes it.
+
+**Lockouts.** `/lockouts` shows who's already saved to each raid this week (and which mains are still free for an alt run), worked out from who was on the roster of runs that started since the weekly reset.
+
+**Kept simple for a small guild.** DKP and the attendance commands are switched off in `src/config.js` (`features`). Attendance is still recorded quietly in the background because lockouts use it. Set either to `true` and restart to bring it back.
+
 **Dungeon groups.** Anyone can post a quick 5-man for any of Forever's 28 dungeons.
 
 **Discord roles.** Optional: the bot creates Raider, Tank/Healer/Melee/Ranged and one role per class, and keeps each member's tags matched to their main — so you can ping @Healer or @Shaman.
@@ -66,6 +74,9 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /raid list · /me raids | Anyone | What's coming up, and what you answered |
 | /raid groups · /raid missing | Anyone | Party layout; who hasn't answered |
 | /lfg | Anyone | Post a 5-man dungeon group |
+| /event | Anyone | Post a casual event (Going / Maybe / Can't) |
+| /craft | Anyone | Ask the guild's crafters to make something |
+| /lockouts | Anyone | Who's saved to which raid this week |
 | /quests | Anyone | Alliance quests and chains for a dungeon or raid |
 | /professions | Anyone | Who has which profession |
 | /char professions | Anyone | Set a character's professions |

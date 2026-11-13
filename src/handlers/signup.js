@@ -41,6 +41,15 @@ async function signupButton(i) {
   const current = signups.get(raid.id, i.user.id);
   const myChars = chars.list(i.guildId, i.user.id);
 
+  // Casual events: no roles, no characters — just going / maybe / can't.
+  if (raid.kind === 'casual') {
+    const result = roster.signUp(raid, i.user.id, myChars[0] || null, wanted);
+    await i.update(view.raidMessage(raids.get(raid.id)));
+    touchCalendar(i.client, raid.guild_id);
+    await log(i.client, raid.guild_id, `📋 <@${i.user.id}> → **${{ confirmed: 'going', tentative: 'maybe', absent: 'can\'t make it' }[result.status] || result.status}** on #${raid.id} ${raid.title}`);
+    return undefined;
+  }
+
   // First time here? Walk them through class → spec → name without leaving the post.
   if (!myChars.length && wanted !== 'absent') {
     const menu = new StringSelectMenuBuilder().setCustomId(`qc:${raid.id}:${wanted}`).setPlaceholder('Your class')
@@ -79,12 +88,12 @@ async function finishButton(i) {
   const raid = raidFrom(i);
   if (!isLive(raid)) return say(i, 'This one is already closed.');
   // Raids: leader or officers. Dungeon runs are casual, so anyone in the group can call it.
-  const inGroup = raid.kind === 'dungeon' && roster.isIn(signups.get(raid.id, i.user.id) || {});
-  if (!isOfficer(i, raid) && !inGroup) return say(i, raid.kind === 'dungeon' ? 'Only someone in the group (or an officer) can finish this run.' : 'Only the raid leader or an officer can finish the raid.');
+  const inGroup = (raid.kind === 'dungeon' || raid.kind === 'casual') && roster.isIn(signups.get(raid.id, i.user.id) || {});
+  if (!isOfficer(i, raid) && !inGroup) return say(i, raid.kind !== 'dungeon' && raid.kind !== 'casual' ? 'Only the raid leader or an officer can finish the raid.' : raid.kind === 'dungeon' ? 'Only someone in the group (or an officer) can finish this run.' : 'Only the raid leader or an officer can finish the raid.');
   await i.deferUpdate();
   await finishRaid(i.client, raid);
   await log(i.client, raid.guild_id, `🏁 <@${i.user.id}> finished #${raid.id} ${raid.title}`);
-  return say(i, raid.kind === 'dungeon' ? `🏁 **${raid.title}** wrapped up. GG!` : `🏁 **${raid.title}** is closed and attendance is recorded. Fix any no-shows with \`/attendance mark\`.`);
+  return say(i, raid.kind === 'dungeon' || raid.kind === 'casual' ? `🏁 **${raid.title}** wrapped up. GG!` : `🏁 **${raid.title}** is closed and attendance is recorded. Fix any no-shows with \`/attendance mark\`.`);
 }
 
 // ---------- quick setup for people with no characters ----------

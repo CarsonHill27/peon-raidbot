@@ -126,7 +126,7 @@ async function raidCommand(i) {
       const link = view.raidLink(r);
       const title = r.title.replace(/[[\]]/g, '');
       const state = roster.inProgress(r) ? ' · in progress' : r.status === 'locked' ? ' · 🔒 locked' : '';
-      return `**${link ? `[${title}](${link})` : title}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${view.kindLabel(r)} #${r.id} · ${n} of ${r.size} signed${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
+      return `**${link ? `[${title}](${link})` : title}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${view.kindLabel(r)} #${r.id} · ${view.COUNT_WORD(r, n)}${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
     });
     return i.reply({ embeds: [view.panel('📅 Coming up').setDescription(view.fitLines(lines, { sep: '\n\n' }))], ...EPHEMERAL });
   }

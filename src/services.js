@@ -279,7 +279,7 @@ async function createRaid(client, row, { signLeader = false } = {}) {
 async function finishRaid(client, raid) {
   raids.update(raid.id, { status: 'done' });
   const g = raid.guild_id;
-  if (raid.kind !== 'dungeon') {
+  if (raid.kind !== 'dungeon' && raid.kind !== 'casual') {
     const map = { confirmed: 'present', late: 'late', bench: 'bench', tentative: 'absent', absent: 'absent' };
     const perRaid = settings.get(g).dkp_per_raid;
     for (const s of signups.forRaid(raid.id)) {

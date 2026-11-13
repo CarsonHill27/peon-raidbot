@@ -322,14 +322,14 @@ async function helpCommand(i) {
   const e = embed(`${config.guild.name} Raid Bot`)
     .setDescription('Sign up for raids with the buttons on each raid post. First time? Just press **Sign Up** — I\'ll ask for your class, spec and character name.')
     .addFields(
-      { name: '🧙 Characters', value: '`/char add` · `/char list` · `/char main` · `/char remove` · `/char attune` · `/char professions`\n`/roster` — everyone\'s mains by role and class\n`/professions` — find a crafter' },
-      { name: '📅 Raids', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lfg` — post a 5-man dungeon group\n`/quests` — Alliance quests and chains for any dungeon or raid (also the 📜 button on signups)\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
-      { name: '🎁 Loot', value: '**Soft reserve** button on raid posts · `/sr list`\n`/loot history` · `/dkp show` · `/dkp standings`' },
-      { name: '📊 Attendance', value: '`/attendance show` · `/attendance standings`' },
+      { name: '🧙 Characters', value: '`/char add` · `/char list` · `/char main` · `/char remove` · `/char attune`\n`/roster` — everyone\'s mains by role and class' },
+      { name: '📅 Raids & runs', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/lfg` — post a 5-man dungeon group\n`/event` — casual thing (RP night, world PvP, "anyone doing Strat?"), no roles needed\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lockouts` — who\'s already saved this week\n`/quests` — Alliance quests for any dungeon or raid\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
+      { name: '⚒️ Professions', value: '`/craft` — ask the crafters to make something\n`/professions` — who has what · `/char professions` — set yours (or use the panel in the professions channel)' },
+      { name: '🎁 Loot', value: `**Soft reserve** button on raid posts · \`/sr list\` · \`/loot history\`${config.features.dkp ? ' · `/dkp show` · `/dkp standings`' : ''}` },
       { name: '🔔 Reminders', value: 'I ping the roster before each raid (with the voice channel) and DM you once. `/me dms` turns the DMs off.' },
       { name: '🌍 Timezones', value: `Times on raid posts show in **your** local time automatically. When you *type* a time ("thursday 8pm"), I read it as ${config.timezone} unless you set your own with \`/me timezone\`.` },
-      { name: '🛡️ Officers', value: '`/raid create` (repeat, deadline, soft reserves, role ping, thread) · `/raid edit` · `/raid reschedule`\n`/raid lock` · `/raid unlock` · `/raid cancel` · `/raid finish`\n`/raid add` · `/raid remove` · `/raid group` · `/raid ping` · `/raid export`\n`/loot add` · `/loot remove` · `/dkp award` · `/attendance mark` · `/sr clear`\n`/schedule poll` — find a time that works · `/schedule close`' },
-      { name: '⚙️ Admins', value: '`/setup show` · `/setup channels` · `/setup voice` · `/setup professions` · `/setup officer` · `/setup roles`\n`/setup calendar` · `/setup log` · `/setup reminders` · `/setup events` · `/setup dkp`' },
+      { name: '🛡️ Officers', value: '`/raid create` (repeat, deadline, soft reserves, role ping, thread) · `/raid edit` · `/raid reschedule`\n`/raid lock` · `/raid unlock` · `/raid cancel` · `/raid finish`\n`/raid add` · `/raid remove` · `/raid group` · `/raid ping` · `/raid export`\n`/loot add` · `/loot remove` · `/sr clear`\n`/schedule poll` — find a time that works · `/schedule close`' },
+      { name: '⚙️ Admins', value: '`/setup show` · `/setup channels` · `/setup voice` · `/setup professions` · `/setup officer` · `/setup roles`\n`/setup calendar` · `/setup log` · `/setup reminders` · `/setup events`' },
     );
   return i.reply({ embeds: [e], ...EPHEMERAL });
 }

@@ -6,8 +6,10 @@ const { buildGroups, isIn, inProgress } = require('./roster');
 const quests = require('./quests');
 
 // Open signups: raids are red, dungeon runs green. Cancelled is a dark grey so it never looks like an open raid.
-const COLORS = { open: 0x2ecc71, raid: 0xe74c3c, locked: 0xf1c40f, cancelled: 0x4f545c, done: 0x7f8c8d, info: 0x5865f2 };
-const cardColor = (raid) => (raid.status === 'open' && raid.kind !== 'dungeon' ? COLORS.raid : COLORS[raid.status] || COLORS.open);
+const COLORS = { open: 0x2ecc71, raid: 0xe74c3c, casual: 0x9b59b6, locked: 0xf1c40f, cancelled: 0x4f545c, done: 0x7f8c8d, info: 0x5865f2 };
+// Open signups: raids red, dungeon runs green, casual events purple.
+const cardColor = (raid) => (raid.status !== 'open' ? COLORS[raid.status] || COLORS.open
+  : raid.kind === 'dungeon' ? COLORS.open : raid.kind === 'casual' ? COLORS.casual : COLORS.raid);
 const STATUS_TEXT = { open: '🟢 Signups open', locked: '🔒 Roster locked', cancelled: '❌ Cancelled', done: '✅ Finished' };
 const TAG = `${config.guild.name} · ${config.guild.faction} · ${config.guild.realmType}`;
 
@@ -31,7 +33,8 @@ function fitLines(lines, { sep = '\n', max = 3900, more = (n) => `…and ${n} mo
   }
   return out;
 }
-const kindLabel = (raid) => (raid.kind === 'dungeon' ? 'Dungeon run' : config.raids[raid.kind] ? 'Raid' : 'Guild event');
+const COUNT_WORD = (r, n) => (r.kind === 'casual' ? `${n} going` : `${n} of ${r.size} signed`);
+const kindLabel = (raid) => (raid.kind === 'dungeon' ? 'Dungeon run' : raid.kind === 'casual' ? 'Event' : config.raids[raid.kind] ? 'Raid' : 'Guild event');
 const raidLink = (r) => (r.message_id ? `https://discord.com/channels/${r.guild_id}/${r.channel_id}/${r.message_id}` : '');
 const describeChar = (c) => `${classEmoji(c.class)} **${c.name}** — ${c.spec} ${c.class} (${config.roles[c.role].name})${c.is_main ? ' ⭐' : ''}`;
 
@@ -55,6 +58,7 @@ function fieldText(lines, limit = 990) {
 }
 
 function raidMessage(raid) {
+  if (raid.kind === 'casual') return casualMessage(raid);
   const all = signups.forRaid(raid.id);
   const key = attuneKey(raid);
   const marks = (s) => `${s.status === 'late' ? ' · *running late*' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
@@ -160,6 +164,57 @@ function build(raid, all, line, limit) {
   };
 }
 
+// A casual event (RP night, world PvP, "anyone doing Strat?"): no roles, no characters needed — just Going / Maybe / Can't.
+function casualMessage(raid) {
+  const all = signups.forRaid(raid.id);
+  const going = all.filter(isIn);
+  const maybe = all.filter((s) => s.status === 'tentative');
+  const cant = all.filter((s) => s.status === 'absent');
+  const live = raid.status === 'open' || raid.status === 'locked';
+  const started = inProgress(raid);
+  const who = (s) => `<@${s.user_id}>${s.name ? ` · ${escapeMarkdown(s.name)}` : ''}${s.note ? `\n> *${plain(s.note)}*` : ''}`;
+  const desc = [
+    `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? 'Was' : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · hosted by <@${raid.leader_id}>${raid.voice_channel_id && live ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : ''}`,
+    raid.status === 'open' || raid.status === 'locked' ? `${started ? '⚔️ Happening now' : STATUS_TEXT[raid.status]} — **${going.length} going**${maybe.length ? ` · ${maybe.length} maybe` : ''}` : STATUS_TEXT[raid.status] || raid.status,
+    raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
+  ].filter(Boolean).join('\n\n');
+  const embed = new EmbedBuilder().setColor(cardColor(raid)).setAuthor({ name: 'Event · anyone welcome' }).setTitle(raid.title)
+    .setDescription(`${desc}\n\u200b`).setFooter({ text: `${TAG} · Event #${raid.id}` });
+  const blocks = [['✅  Going', going], ['🤔  Maybe', maybe], ['🚫  Can\'t make it', cant]].filter(([name, list]) => list.length || name.includes('Going'));
+  blocks.forEach(([name, list], n) => {
+    const value = list.length ? fitLines(list.map(who), { max: 980 }) : '*nobody yet*';
+    embed.addFields({ name: `${name} — ${list.length}`, value: n < blocks.length - 1 ? `${value}\n\u200b` : value });
+  });
+  if (!live) return { embeds: [embed], components: [] };
+  const btn = (id, label, style) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
+  const questBtn = quests.lookup(raid.title, raid.kind).length ? btn(`q:${raid.id}`, 'Quests', ButtonStyle.Secondary).setEmoji('📜') : null;
+  const row = started
+    ? [btn(`fin:${raid.id}`, 'Finished', ButtonStyle.Success).setEmoji('🏁'), btn(`su:${raid.id}:confirmed`, 'Join in', ButtonStyle.Secondary)]
+    : [btn(`su:${raid.id}:confirmed`, 'Going', ButtonStyle.Success).setEmoji('✅'), btn(`su:${raid.id}:tentative`, 'Maybe', ButtonStyle.Secondary),
+      btn(`su:${raid.id}:absent`, 'Can\'t', ButtonStyle.Danger), btn(`note:${raid.id}`, 'Add note', ButtonStyle.Secondary)];
+  if (questBtn) row.push(questBtn);
+  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(...row)] };
+}
+
+// A craft request card.
+function craftMessage(req) {
+  const STATE = { open: '🟢 Looking for a crafter', claimed: `🛠️ <@${req.claimed_by}> is on it`, done: '✅ Done', cancelled: '❌ Cancelled' };
+  const embed = new EmbedBuilder()
+    .setColor(req.status === 'open' ? COLORS.casual : req.status === 'claimed' ? COLORS.locked : COLORS.done)
+    .setAuthor({ name: `Craft request · ${req.profession}` })
+    .setTitle(req.item)
+    .setDescription([
+      `Asked by <@${req.requester_id}> <t:${req.ts}:R>`,
+      req.note ? `> ${plain(req.note, 200)}` : null,
+      STATE[req.status],
+    ].filter(Boolean).join('\n\n'))
+    .setFooter({ text: `${TAG} · Request #${req.id}` });
+  const btn = (id, label, style) => new ButtonBuilder().setCustomId(`cr:${id}:${req.id}`).setLabel(label).setStyle(style);
+  const row = req.status === 'open' ? [btn('take', 'I can make it', ButtonStyle.Success), btn('cancel', 'Never mind', ButtonStyle.Secondary)]
+    : req.status === 'claimed' ? [btn('done', 'Done', ButtonStyle.Success), btn('drop', 'Can\'t after all', ButtonStyle.Secondary)] : [];
+  return { embeds: [embed], components: row.length ? [new ActionRowBuilder().addComponents(...row)] : [] };
+}
+
 function groupsEmbed(raid) {
   const rostered = signups.forRaid(raid.id).filter((s) => isIn(s) && s.role);
   const groups = buildGroups(rostered);
@@ -185,7 +240,7 @@ function calendarEmbed(guildId) {
     const link = raidLink(r);
     const state = inProgress(r) ? ' · in progress' : r.status === 'locked' ? ' · locked' : '';
     const label = r.title.replace(/[[\]]/g, '');
-    return `**${link ? `[${label}](${link})` : label}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${kindLabel(r)} · ${n} of ${r.size} signed${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
+    return `**${link ? `[${label}](${link})` : label}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${kindLabel(r)} · ${COUNT_WORD(r, n)}${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
   });
   return embed.setDescription(fitLines(lines, { sep: '\n\n', more: (n) => `…and ${n} more — see \`/raid list\`` }));
 }
@@ -294,6 +349,6 @@ function pollMessage(poll) {
 }
 
 module.exports = {
-  raidMessage, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage, professionsBoard, professionsPanel, panel, fitLines, plain, kindLabel,
+  raidMessage, craftMessage, COUNT_WORD, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage, professionsBoard, professionsPanel, panel, fitLines, plain, kindLabel,
   classEmoji, roleEmoji, describeChar, raidLink, hasAttune, attuneKey, cut, COLORS, TAG,
 };

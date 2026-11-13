@@ -78,6 +78,10 @@ module.exports = {
     Tailoring: { primary: true }, Cooking: { primary: false }, 'First Aid': { primary: false }, Fishing: { primary: false },
   },
 
+  // Extras that bigger guilds use. Switched off here (hidden from the slash-command menu) because <peon> is a small group of
+  // friends. Attendance is still recorded quietly either way — /lockouts needs it. Flip to true and restart to bring one back.
+  features: { dkp: false, attendance: false },
+
   // Discord role given to everyone with a character (created by /setup roles).
   raiderRoleName: 'Raider',
 
