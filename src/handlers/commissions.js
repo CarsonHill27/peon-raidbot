@@ -17,7 +17,7 @@ async function orderButton(i, profession) {
   if (!setup) return say(i, 'That desk isn\'t set up.');
   const rows = Object.entries(setup.menu).slice(0, 5).map(([cat, items], n) => new ActionRowBuilder().addComponents(
     new StringSelectMenuBuilder().setCustomId(`co:item:${profession}:${n}`).setPlaceholder(cat)
-      .addOptions([...items.slice(0, 24).map((it, k) => ({ label: it.slice(0, 100), value: String(k) })),
+      .addOptions([...items.slice(0, 24).map((it, k) => ({ label: it.slice(0, 100), value: String(k), ...(setup.info?.[it] ? { description: setup.info[it].slice(0, 100) } : {}) })),
         { label: 'Something else…', value: OTHER, description: 'Type it in yourself' }]),
   ));
   const taking = co.available(i.guildId, profession);

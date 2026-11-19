@@ -85,7 +85,9 @@ const who = (c) => (c.name ? `**${view.plain(c.name, 24)}** <@${c.user_id}>` : `
 // The card for one order.
 function orderMessage(o) {
   const setup = config.commissions[o.profession];
+  const info = setup?.info?.[o.item];
   const lines = [
+    info ? `-# ${info}` : null,
     `Ordered by <@${o.requester_id}> <t:${o.created_ts}:R>`,
     needBy(o) ? `**Need by:** ${needBy(o)}` : null,
     o.mats ? `**Mats:** ${view.plain(o.mats, 120)}` : null,

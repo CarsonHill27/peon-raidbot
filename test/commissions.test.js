@@ -39,7 +39,7 @@ const now = () => Math.floor(Date.now() / 1000);
   // ---- Wind orders 3 Flasks of the Titans by a date ----
   i = await run('button', 'wind', { customId: 'co:order:Alchemy' });
   assert.strictEqual(i.out[0].components.length, 4, 'one dropdown per category');
-  assert.ok(i.out[0].components[0].components[0].options.some((o) => o.label === 'Flask of the Titans'));
+  assert.ok(i.out[0].components[0].components[0].options.some((o) => o.label === 'Flask of the Titans' && o.description.includes('1200 max health')), 'menu shows what each item does');
   i = await run('select', 'wind', { customId: 'co:item:Alchemy:0', values: ['0'] });
   assert.ok(i.modal && i.modal.title === 'Order: Flask of the Titans' && i.modal.components.length === 4);
   i = await run('modal', 'wind', { customId: i.modal.custom_id, fields: { qty: 'lots', need: '', mats: '', notes: '' } });
