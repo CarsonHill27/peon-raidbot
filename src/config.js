@@ -78,12 +78,14 @@ module.exports = {
     Tailoring: { primary: true }, Cooking: { primary: false }, 'First Aid': { primary: false }, Fishing: { primary: false },
   },
 
-  // Commission desks in the commissions channel. Only Alchemy for now — add another profession here the same way later.
-  // The menu is the Classic recipe list; add, remove or rename lines if Forever changes them (people can also pick
-  // "Something else" and type anything). cooldown = a once-every-few-days craft the board keeps a timer for.
+  // Crafting order desks — one per crafting profession. Orders live in the orders forum (one post each) and/or the
+  // commissions channel. Each desk has a short menu of common orders with a one-line "what it does" (max 100 characters);
+  // people can always pick "Something else" and type anything. Numbers are Classic / WoW: Forever tooltip values — edit
+  // freely if Forever changes something. cooldown = a once-every-few-days craft the board keeps a timer for.
   commissions: {
     Alchemy: {
       emoji: '⚗️',
+      crafter: 'alchemist',
       blurb: 'Flasks, elixirs, potions and transmutes from the guild\'s alchemists.',
       cooldown: { name: 'Transmute', hours: 48 },
       menu: {
@@ -143,6 +145,100 @@ module.exports = {
         'Transmute: Iron to Gold': 'Iron Bar → Gold Bar',
         'Transmute: Mithril to Truesilver': 'Mithril Bar → Truesilver Bar',
         'Philosopher\'s Stone': 'The tool alchemists need for most transmutes',
+      },
+    },
+    Enchanting: {
+      emoji: '✨',
+      crafter: 'enchanter',
+      blurb: 'Weapon and armor enchants. These go through the trade window, so you\'ll meet up in game — bring the mats if you have them.',
+      menu: {
+        Weapon: ['Enchant Weapon - Crusader', 'Enchant Weapon - Spell Power', 'Enchant Weapon - Healing Power', 'Enchant 2H Weapon - Major Agility',
+          'Enchant Weapon - Fiery Weapon'],
+        Armor: ['Enchant Chest - Greater Stats', 'Enchant Chest - Major Health', 'Enchant Bracer - Superior Strength', 'Enchant Bracer - Superior Stamina',
+          'Enchant Bracer - Greater Intellect', 'Enchant Bracer - Healing Power', 'Enchant Gloves - Greater Agility', 'Enchant Cloak - Lesser Agility',
+          'Enchant Boots - Minor Speed', 'Enchant Boots - Greater Agility', 'Enchant Boots - Greater Stamina', 'Enchant Shield - Greater Stamina'],
+      },
+      info: {
+        'Enchant Weapon - Crusader': 'Chance on hit: heals you and gives +100 Strength for 15 sec',
+        'Enchant Weapon - Spell Power': '+30 spell damage and healing',
+        'Enchant Weapon - Healing Power': '+55 healing',
+        'Enchant 2H Weapon - Major Agility': '+25 Agility on a two-hander',
+        'Enchant Weapon - Fiery Weapon': 'Chance on hit: extra fire damage',
+        'Enchant Chest - Greater Stats': '+4 to all stats',
+        'Enchant Chest - Major Health': '+100 health',
+        'Enchant Bracer - Superior Strength': '+9 Strength',
+        'Enchant Bracer - Superior Stamina': '+9 Stamina',
+        'Enchant Bracer - Greater Intellect': '+7 Intellect',
+        'Enchant Bracer - Healing Power': '+24 healing',
+        'Enchant Gloves - Greater Agility': '+7 Agility',
+        'Enchant Cloak - Lesser Agility': '+3 Agility',
+        'Enchant Boots - Minor Speed': 'A little extra run speed',
+        'Enchant Boots - Greater Agility': '+7 Agility',
+        'Enchant Boots - Greater Stamina': '+7 Stamina',
+        'Enchant Shield - Greater Stamina': '+7 Stamina',
+      },
+    },
+    Blacksmithing: {
+      emoji: '⚒️',
+      crafter: 'blacksmith',
+      blurb: 'Weapons, plate and mail, and the stones everyone forgets to buy before raid.',
+      menu: { Stones: ['Dense Sharpening Stone', 'Dense Weightstone', 'Elemental Sharpening Stone'] },
+      info: {
+        'Dense Sharpening Stone': '+8 damage on a bladed weapon · 30 min',
+        'Dense Weightstone': '+8 damage on a blunt weapon · 30 min',
+        'Elemental Sharpening Stone': '+2% crit on a weapon · 30 min',
+      },
+    },
+    Engineering: {
+      emoji: '⚙️',
+      crafter: 'engineer',
+      blurb: 'Bombs, ammo and gadgets.',
+      menu: { 'Bombs & gadgets': ['Thorium Grenade', 'Dense Dynamite', 'Goblin Sapper Charge', 'Goblin Jumper Cables XL', 'Thorium Shells'] },
+      info: {
+        'Thorium Grenade': 'Fire damage in an area plus a 3 sec stun',
+        'Dense Dynamite': 'Fire damage in an area',
+        'Goblin Sapper Charge': 'Big fire damage all around you — hurts you too',
+        'Goblin Jumper Cables XL': 'A chance to bring a dead player back to life',
+        'Thorium Shells': 'Gun ammo for hunters',
+      },
+    },
+    Leatherworking: {
+      emoji: '🐾',
+      crafter: 'leatherworker',
+      blurb: 'Leather and mail gear, armor kits and quivers.',
+      menu: { Leather: ['Rugged Armor Kit', 'Devilsaur Gauntlets', 'Devilsaur Leggings'] },
+      info: {
+        'Rugged Armor Kit': '+40 armor on a chest, legs, hands or feet piece',
+        'Devilsaur Gauntlets': 'Pre-raid pick for hunters and rogues · bring the Devilsaur Leather',
+        'Devilsaur Leggings': 'Pre-raid pick for hunters and rogues · bring the Devilsaur Leather',
+      },
+    },
+    Tailoring: {
+      emoji: '🧵',
+      crafter: 'tailor',
+      blurb: 'Bags, cloth gear and Mooncloth.',
+      menu: { Tailoring: ['Runecloth Bag', 'Bottomless Bag', 'Mooncloth', 'Bolt of Runecloth'] },
+      info: {
+        'Runecloth Bag': '14-slot bag',
+        'Bottomless Bag': '18-slot bag',
+        'Mooncloth': 'Crafting material · each tailor can only make one every few days',
+        'Bolt of Runecloth': 'Crafting material made from Runecloth',
+      },
+    },
+    Cooking: {
+      emoji: '🍖',
+      crafter: 'cook',
+      blurb: 'Raid food and buff food.',
+      menu: { Food: ['Grilled Squid', 'Nightfin Soup', 'Runn Tum Tuber Surprise', 'Smoked Desert Dumplings', 'Dirge\'s Kickin\' Chimaerok Chops',
+        'Monster Omelet', 'Tender Wolf Steak'] },
+      info: {
+        'Grilled Squid': '+10 Agility (Well Fed)',
+        'Nightfin Soup': '8 mana every 5 sec (Well Fed)',
+        'Runn Tum Tuber Surprise': '+10 Intellect (Well Fed)',
+        'Smoked Desert Dumplings': '+20 Strength (Well Fed)',
+        'Dirge\'s Kickin\' Chimaerok Chops': '+25 Stamina (Well Fed)',
+        'Monster Omelet': '+12 Stamina and Spirit (Well Fed)',
+        'Tender Wolf Steak': '+12 Stamina and Spirit (Well Fed)',
       },
     },
   },

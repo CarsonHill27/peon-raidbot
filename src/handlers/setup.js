@@ -1,4 +1,5 @@
 // /setup — server settings for admins
+const { PermissionFlagsBits } = require('discord.js');
 const config = require('../config');
 const { settings, voice } = require('../db');
 const { EPHEMERAL, say, updateCalendar, isAdmin } = require('../services');
@@ -23,7 +24,7 @@ async function setupCommand(i) {
       `Raid signups post in: ${s.raid_channel_id ? `<#${s.raid_channel_id}>` : 'wherever /raid create is used'}`,
       `Dungeon groups post in: ${s.dungeon_channel_id ? `<#${s.dungeon_channel_id}>` : 'wherever /lfg is used'}`,
       `LFG chat: ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'not set'}`,
-      `Commissions channel: ${s.commissions_channel_id ? `<#${s.commissions_channel_id}>` : 'not set'}`,
+      `Crafting orders: ${s.orders_forum_id ? `forum <#${s.orders_forum_id}>` : 'no forum'} · board ${s.commissions_channel_id ? `<#${s.commissions_channel_id}>` : s.orders_forum_id ? 'pinned in the forum' : 'not set'} · archive ${s.archive_channel_id ? `<#${s.archive_channel_id}>` : 'off'}`,
       `Professions channel: ${s.professions_channel_id ? `<#${s.professions_channel_id}> (read automatically)` : 'not set'}`,
       `Voice channels: ${voice.list(g).length ? voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ') : 'none set — add some with /setup voice'}`,
       `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
@@ -73,13 +74,59 @@ async function setupCommand(i) {
   }
 
   if (sub === 'commissions') {
-    const channel = i.options.getChannel('channel');
-    if (settings.get(g).commissions_channel_id !== channel.id) settings.set(g, { commissions_panel_id: null });
-    settings.set(g, { commissions_channel_id: channel.id });
-    await require('../commissions').updateBoard(g);
-    return say(i, settings.get(g).commissions_panel_id
-      ? `⚗️ The alchemy order board is up in ${channel}. Alchemists press **Taking orders on/off** to get pinged for new orders.`
-      : `I couldn't post in ${channel} — I need View Channel, Send Messages and Embed Links there.`);
+    const co = require('../commissions');
+    const [channel, forum, archive] = ['channel', 'forum', 'archive'].map((k) => i.options.getChannel(k));
+    const before = settings.get(g);
+    if (!channel && !forum && !archive) {
+      return say(i, [
+        '**Crafting orders**',
+        `Orders forum: ${before.orders_forum_id ? `<#${before.orders_forum_id}>` : 'not set'}`,
+        `Board channel: ${before.commissions_channel_id ? `<#${before.commissions_channel_id}>` : 'not set'}`,
+        `Archive: ${before.archive_channel_id ? `<#${before.archive_channel_id}>` : 'not set'}`,
+        '-# Pick at least one of forum, archive or channel to change them.',
+      ].join('\n'));
+    }
+    await i.deferReply(EPHEMERAL);
+    const me = i.guild?.members?.me;
+    const lacks = (ch, ...flags) => {
+      const p = me && ch.permissionsFor ? ch.permissionsFor(me) : null;
+      return p ? flags.filter((f) => !p.has(PermissionFlagsBits[f])) : [];
+    };
+    const lines = [];
+    if (channel) {
+      if (before.commissions_channel_id !== channel.id) settings.set(g, { commissions_panel_id: null });
+      settings.set(g, { commissions_channel_id: channel.id });
+    }
+    if (forum) {
+      if (before.orders_forum_id !== forum.id) settings.set(g, { orders_board_id: null });
+      settings.set(g, { orders_forum_id: forum.id });
+      const r = await co.setupForum(forum);
+      lines.push(r.tags
+        ? `🧵 New orders become posts in ${forum}, tagged by profession and status. People can also just make a post there — title = what they need (like "Major Mana Potion x5"), tag the profession — and I'll turn it into an order.`
+        : `🧵 New orders become posts in ${forum}, but I couldn't add the profession and status tags (${r.error}). Give me **Manage Channels** on that forum, then run this again.`);
+      const missing = lacks(forum, 'ManageThreads');
+      if (missing.length) lines.push('-# Also give me **Manage Threads** on that forum, so I can pin the board, retag posts people make themselves, and lock finished orders.');
+    }
+    if (archive) {
+      settings.set(g, { archive_channel_id: archive.id });
+      const missing = lacks(archive, 'ViewChannel', 'SendMessages', 'EmbedLinks');
+      lines.push(missing.length
+        ? `🗄️ ${archive} is the archive, but I can't post there yet — I need ${missing.join(', ')} in it.`
+        : `🗄️ Every delivered order gets a short record in ${archive}${forum || before.orders_forum_id ? ' and its forum post is closed' : ''}.`);
+    }
+    await co.updateBoard(g);
+    const s = settings.get(g);
+    if (channel) {
+      lines.unshift(s.commissions_panel_id
+        ? `🛠️ The order board is up in ${channel}. Crafters press **Taking orders on/off** to get pinged for new orders.`
+        : `I couldn't post the board in ${channel} — I need View Channel, Send Messages and Embed Links there.`);
+    }
+    if (forum) {
+      lines.push(s.orders_board_id
+        ? `📌 The order board is the first post in ${forum}${lacks(forum, 'ManageThreads').length ? ' (pin it by hand, or give me Manage Threads)' : ', pinned'}.`
+        : `I couldn't make posts in ${forum} — I need View Channel, Send Messages (Create Posts) and Embed Links there.`);
+    }
+    return i.editReply(view.cut(lines.join('\n'), 1990));
   }
 
   if (sub === 'professions') {

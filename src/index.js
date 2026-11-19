@@ -32,7 +32,7 @@ lock.listen(LOCK_PORT, '127.0.0.1', () => {
 
 // Only basic connections are needed — no privileged intents.
 const client = new Client({
-  // GuildMessages: notice deleted signup posts. MessageContent: read the #professions channel.
+  // Guilds: also new/deleted forum posts (crafting orders). GuildMessages: notice deleted signup posts. MessageContent: read #professions.
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent],
   partials: [Partials.Message], // …including posts from before the bot last restarted
   allowedMentions: { parse: ['users'] }, // role pings are switched on per message, @everyone never
@@ -68,6 +68,15 @@ const onProfessionPost = async (message) => {
 };
 client.on(Events.MessageCreate, onProfessionPost);
 client.on(Events.MessageUpdate, (_old, message) => onProfessionPost(message));
+
+// Crafting orders forum: someone's own post becomes an order; deleting an order post cancels it.
+const commissions = require('./commissions');
+client.on(Events.ThreadCreate, (thread, newlyCreated) => {
+  commissions.onThreadCreate(thread, newlyCreated).catch((e) => console.error('Reading a new order post failed:', e.message));
+});
+client.on(Events.ThreadDelete, (thread) => {
+  commissions.onThreadDelete(thread).catch((e) => console.error('Cleanup after a deleted order post failed:', e.message));
+});
 
 // Someone deleted a signup post → cancel that raid and remove its Discord event, instead of leaving a ghost behind.
 client.on(Events.MessageDelete, async (message) => {

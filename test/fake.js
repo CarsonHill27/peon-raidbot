@@ -73,7 +73,57 @@ function makeWorld() {
     }
     return channels.get(id);
   };
+  // A forum channel: posts are threads whose first message has the thread's id (like real Discord).
+  const thread = (id, { parent, name, ownerId, appliedTags = [] }) => {
+    const th = channel(id);
+    Object.assign(th, {
+      name, ownerId, guildId: guild.id, parentId: parent.id, parent, appliedTags: [...appliedTags], archived: false, locked: false, pinned: false,
+      members: { list: [], add: async (u) => { th.members.list.push(u); } },
+      url: `https://discord.com/channels/${guild.id}/${id}`,
+      isThread: () => true,
+      setAppliedTags: async (tags) => {
+        if (tags.length > 5) throw new Error('max 5 tags');
+        if (th.ownerId !== 'bot' && !parent.botCanManageThreads) throw new Error('Missing Permissions');
+        th.appliedTags = [...tags];
+      },
+      setArchived: async (a) => { th.archived = a; },
+      edit: async (d) => { if ('locked' in d && !parent.botCanManageThreads) throw new Error('Missing Permissions'); Object.assign(th, d); },
+      pin: async () => { if (!parent.botCanManageThreads) throw new Error('Missing Permissions'); th.pinned = true; },
+    });
+    const send = th.send;
+    th.send = async (p) => { if (th.locked) throw new Error('thread locked'); return send(p); };
+    return th;
+  };
+  const forum = (id) => {
+    const ch = channel(id);
+    if (ch.type) return ch;
+    Object.assign(ch, {
+      type: 15, availableTags: [], topic: null, botCanManageChannels: true, botCanManageThreads: true, posts: [],
+      setAvailableTags: async (tags) => {
+        if (!ch.botCanManageChannels) throw new Error('Missing Permissions');
+        if (tags.length > 20) throw new Error('max 20 tags');
+        ch.availableTags = tags.map((t) => ({ id: t.id || nextId(), ...t }));
+      },
+      setTopic: async (t) => { if (!ch.botCanManageChannels) throw new Error('Missing Permissions'); ch.topic = t; },
+      threads: {
+        create: async ({ name, message, appliedTags = [], ownerId = 'bot' }) => {
+          if (!name || name.length > 100) throw new Error(`bad post title (${name?.length})`);
+          if (appliedTags.length > 5) throw new Error('max 5 tags');
+          const th = thread(nextId(), { parent: ch, name, ownerId, appliedTags });
+          const starter = await th.send(message);
+          th.sent.pop();
+          starter.id = th.id; // the first message of a forum post has the post's id
+          th.sent.push(starter);
+          ch.posts.push(th);
+          return th;
+        },
+      },
+    });
+    return ch;
+  };
+
   const client = {
+    user: { id: 'bot' },
     channels: { fetch: async (id) => channel(id) },
     guilds: { fetch: async () => guild },
     users: { send: async (id, content) => { check(content, 'dm'); dms.push({ id, content }); } },
@@ -106,7 +156,7 @@ function makeWorld() {
     const i = {
       out: [], modal: null, replied: false, deferred: false,
       client, guild, guildId: guild.id, channelId: spec.channelId || 'raids', channel: channel(spec.channelId || 'raids'),
-      user: u.user, member: u.member, memberPermissions: u.perms,
+      user: u.user, member: u.member, memberPermissions: u.perms, message: spec.message,
       commandName: spec.command, customId: spec.customId, values: spec.values || [],
       inGuild: () => true,
       isAutocomplete: () => kind === 'autocomplete',
@@ -127,9 +177,13 @@ function makeWorld() {
       },
       fields: { getTextInputValue: (k) => { if (!(k in (spec.fields || {}))) throw new Error('no field'); return spec.fields[k]; } },
       reply: async (p) => { if (i.replied || i.deferred) throw new Error('already replied'); i.replied = true; i.out.push({ via: 'reply', ...check(p, 'reply') }); },
-      deferUpdate: async () => { if (i.replied || i.deferred) throw new Error('already replied'); i.deferred = true; },
+      deferUpdate: async () => { if (i.replied || i.deferred) throw new Error('already replied'); i.deferred = true; i.deferredUpdate = true; },
       deferReply: async () => { if (i.replied || i.deferred) throw new Error('already replied'); i.deferred = true; },
-      editReply: async (p) => { if (!i.deferred && !i.replied) throw new Error('nothing to edit'); i.out.push({ via: 'editReply', ...check(p, 'editReply') }); },
+      editReply: async (p) => {
+        if (!i.deferred && !i.replied) throw new Error('nothing to edit');
+        i.out.push({ via: 'editReply', ...check(p, 'editReply') });
+        if (i.deferredUpdate && spec.message) await spec.message.edit(p); // deferUpdate + editReply edits the post itself
+      },
       followUp: async (p) => { if (!i.deferred && !i.replied) throw new Error('followUp before reply'); i.out.push({ via: 'followUp', ...check(p, 'followUp') }); },
       update: async (p) => {
         if (i.replied || i.deferred) throw new Error('already replied');
@@ -150,7 +204,7 @@ function makeWorld() {
     return i;
   }
 
-  return { client, guild, channel, dms, interaction, user };
+  return { client, guild, channel, forum, thread, dms, interaction, user };
 }
 
 module.exports = { makeWorld, check };

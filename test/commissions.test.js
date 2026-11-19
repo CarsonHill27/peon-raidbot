@@ -1,4 +1,4 @@
-// The alchemy commission desk, start to finish, against a pretend Discord.
+// Crafting orders (alchemy desk, the orders forum, the archive), start to finish, against a pretend Discord.
 process.env.DB_PATH = ':memory:';
 const assert = require('assert');
 const { makeWorld, check } = require('./fake');
@@ -28,7 +28,7 @@ const now = () => Math.floor(Date.now() / 1000);
   const refresh = () => co.updateBoard(G);
   assert.deepStrictEqual(board().components[0].components.map((b) => b.label), ['Order', 'My orders', 'Taking orders on/off', 'Used transmute']);
   assert.ok(board().embeds[0].description.includes('<@kevin>') && board().embeds[0].description.includes('**BogartBingle** <@nilly>'));
-  assert.ok(board().embeds[0].description.includes('not taking orders'));
+  assert.ok(board().embeds[0].description.includes('⚪ <@kevin>'), 'on break until they switch on');
 
   // ---- Kevin switches on; customers can't ----
   assert.ok((await run('button', 'wind', { customId: 'co:avail:Alchemy' })).text().includes('for people with Alchemy'));
@@ -92,7 +92,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(i.text().includes('ready again'));
   assert.ok((await run('button', 'kevin', { customId: 'co:cd:Alchemy' })).text().includes('still cooling down'));
   await refresh();
-  assert.ok(board().embeds[0].description.includes('Transmute <t:'));
+  assert.ok(board().embeds[0].description.includes('(transmute <t:'));
   const dms = [];
   const dm = async (_c, g, u, text) => { dms.push({ u, text }); return true; };
   await co.tick(w.client, now(), dm);
@@ -107,9 +107,112 @@ const now = () => Math.floor(Date.now() / 1000);
   await run('modal', 'wind', { customId: 'co:new:Alchemy:2:0', fields: { qty: '2', need: '', mats: '', notes: '' } });
   assert.strictEqual(w.channel('commissions').sent.at(-1).payload.content, undefined);
 
+  // ---- the orders forum + archive ----
+  prof.setOn(chars.main(G, 'nilly').id, ['Herbalism', 'Alchemy', 'Enchanting']);
+  await run('button', 'kevin', { customId: 'co:avail:all' }); // back from break
+  i = await run('button', 'nilly', { customId: 'co:avail:all' });
+  assert.ok(i.text().includes('taking orders for Alchemy and Enchanting'), 'one switch covers every crafting profession you have');
+  const forum = w.forum('orders');
+  i = await run('command', 'boss', { command: 'setup', sub: 'commissions', admin: true, opts: { forum: 'orders', archive: 'archive' } });
+  assert.ok(i.text().includes('New orders become posts in <#orders>') && i.text().includes('delivered order gets a short record in <#archive>'), i.text());
+  const tagNames = forum.availableTags.map((t) => t.name);
+  assert.deepStrictEqual(tagNames, ['Alchemy', 'Enchanting', 'Blacksmithing', 'Engineering', 'Leatherworking', 'Tailoring', 'Cooking', 'Open', 'Being made', 'Ready', 'Delivered', 'Cancelled']);
+  assert.ok(forum.availableTags.filter((t) => t.moderated).length === 5, 'only the bot sets status tags');
+  assert.ok(forum.topic.includes('make a post'));
+  await run('command', 'boss', { command: 'setup', sub: 'commissions', admin: true, opts: { forum: 'orders' } });
+  assert.strictEqual(forum.availableTags.length, 12, 'running setup again adds nothing twice');
+  const tag = (n) => forum.availableTags.find((t) => t.name === n).id;
+  const boardPost = forum.posts[0];
+  assert.ok(boardPost.name.startsWith('📌') && boardPost.pinned && settings.get(G).orders_board_id === boardPost.id);
+  assert.ok(boardPost.sent[0].payload.embeds[0].description.includes('make your own post in <#orders>'));
+
+  // order from the board → its own forum post
+  i = await run('button', 'wind', { customId: 'co:order:any' });
+  const deskMenu = i.out[0].components[0].components[0];
+  assert.strictEqual(deskMenu.options.length, 7);
+  assert.ok(deskMenu.options.find((o) => o.value === 'Enchanting').description.includes('1 taking orders'));
+  i = await run('select', 'wind', { customId: 'co:desk', values: ['Enchanting'] });
+  assert.strictEqual(i.out[0].via, 'update');
+  assert.deepStrictEqual(i.out[0].components.map((r) => r.components[0].placeholder), ['Weapon', 'Armor']);
+  i = await run('select', 'wind', { customId: 'co:item:Enchanting:1', values: ['0'] });
+  assert.strictEqual(i.modal.title, 'Order: Enchant Chest - Greater Stats');
+  i = await run('modal', 'wind', { customId: i.modal.custom_id, fields: { qty: '1', need: '', mats: 'have the shards', notes: '' } });
+  const post = forum.posts.at(-1);
+  assert.ok(i.text().includes('**Enchant Chest - Greater Stats**') && i.text().includes(post.url), i.text());
+  assert.strictEqual(post.name, '✨ Enchant Chest - Greater Stats');
+  assert.deepStrictEqual(post.appliedTags, [tag('Enchanting'), tag('Open')]);
+  assert.strictEqual(post.sent[0].payload.content, '<@nilly> — new order!', 'only enchanters taking orders get pinged');
+  assert.ok(post.sent[0].payload.embeds[0].description.includes('+4 to all stats'));
+  assert.ok(post.members.list.includes('wind'), 'the customer follows their own post');
+  const eid = co.orders.inChannel(post.id)[0].id;
+  const press = (u, action, extra = {}) => run('button', u, { customId: `co:${action}:${eid}`, channelId: post.id, message: post.sent[0], ...extra });
+  await press('nilly', 'accept');
+  assert.deepStrictEqual(post.appliedTags, [tag('Enchanting'), tag('Being made')]);
+  assert.ok(post.members.list.includes('nilly'));
+  // a quiet week archives the post — buttons still work
+  post.archived = true;
+  i = await press('nilly', 'ready');
+  assert.ok(post.sent[0].payload.embeds[0].description.includes('Ready for pickup'), 'card updated after reopening the post');
+  assert.ok(i.out.at(-1).content.startsWith('<@wind> — your **Enchant Chest - Greater Stats** is ready!'));
+  assert.deepStrictEqual(post.appliedTags, [tag('Enchanting'), tag('Ready')]);
+  await press('wind', 'done');
+  assert.ok(post.archived && post.locked, 'delivered posts are closed');
+  assert.deepStrictEqual(post.appliedTags, [tag('Enchanting'), tag('Delivered')]);
+  const rec = w.channel('archive').sent.at(-1).payload;
+  assert.strictEqual(rec.embeds[0].title, '✅ Enchant Chest - Greater Stats');
+  assert.ok(rec.embeds[0].description.includes('**For** <@wind> · **made by** <@nilly>') && rec.embeds[0].description.includes(`/${post.id}/${post.id})`));
+  assert.deepStrictEqual(rec.allowedMentions, { parse: [] }, 'the archive never pings');
+
+  // someone makes their own post with a profession tag → it becomes an order
+  const own = await forum.threads.create({ name: 'Major Mana Potion x5', ownerId: 'wind', appliedTags: [tag('Alchemy')], message: { content: 'for MC thursday!' } });
+  await co.onThreadCreate(own, true);
+  const ownOrder = co.orders.inChannel(own.id)[0];
+  assert.ok(ownOrder && ownOrder.item === 'Major Mana Potion' && ownOrder.qty === 5 && ownOrder.requester_id === 'wind' && ownOrder.from_post === 1);
+  const ownCard = own.sent.at(-1);
+  assert.ok(['kevin', 'nilly'].every((u) => ownCard.payload.content.includes(`<@${u}>`)) && ownCard.payload.content.endsWith('— new order!'));
+  assert.ok(ownCard.payload.embeds[0].description.includes('Restores 1350–2250 mana') && ownCard.payload.embeds[0].description.includes('details in the post above'));
+  assert.deepStrictEqual(own.appliedTags, [tag('Alchemy'), tag('Open')]);
+  await co.onThreadCreate(own, true);
+  assert.strictEqual(co.orders.inChannel(own.id).length, 1, 'never doubled');
+  await co.onThreadCreate(await forum.threads.create({ name: 'raid night?', ownerId: 'bot', message: { content: 'x' } }), true);
+  assert.strictEqual(co.orders.inChannel(forum.posts.at(-1).id).length, 0, 'the bot\'s own posts are left alone');
+
+  // …without a tag: the bot asks which crafter
+  const bare = await forum.threads.create({ name: '2 Runecloth Bags', ownerId: 'wind', message: { content: 'please' } });
+  await co.onThreadCreate(bare, true);
+  const picker = bare.sent.at(-1);
+  assert.strictEqual(picker.payload.components[0].components[0].custom_id, `co:adopt:${bare.id}`);
+  assert.ok((await run('select', 'nilly', { customId: `co:adopt:${bare.id}`, values: ['Tailoring'], channelId: bare.id, message: picker })).text().includes('Only whoever made the post'));
+  await run('select', 'wind', { customId: `co:adopt:${bare.id}`, values: ['Tailoring'], channelId: bare.id, message: picker });
+  const bagOrder = co.orders.inChannel(bare.id)[0];
+  assert.ok(bagOrder.profession === 'Tailoring' && bagOrder.qty === 2 && bagOrder.item === 'Runecloth Bags' && bagOrder.message_id === picker.id);
+  assert.ok(picker.payload.embeds[0].author.name.includes('Tailoring order'), 'the menu turned into the order card');
+  // deleting the post cancels the order
+  await co.onThreadDelete(bare);
+  assert.strictEqual(co.orders.get(bagOrder.id).status, 'cancelled');
+
+  // titles people actually type
+  assert.deepStrictEqual(co.parseTitle('5x Dense Sharpening Stone'), { item: 'Dense Sharpening Stone', qty: 5 });
+  assert.deepStrictEqual(co.parseTitle('Mana pots (10)'), { item: 'Mana pots', qty: 10 });
+  assert.deepStrictEqual(co.parseTitle('Enchant 2H Weapon - Major Agility'), { item: 'Enchant 2H Weapon - Major Agility', qty: 1 });
+  assert.deepStrictEqual(co.parseTitle('Thorium Grenade × 20'), { item: 'Thorium Grenade', qty: 20 });
+
+  // /craft for any desk lands in the forum too
+  i = await run('command', 'wind', { command: 'craft', opts: { item: 'Dense Weightstone', profession: 'Blacksmithing', note: null } });
+  assert.ok(i.text().includes('No blacksmith is taking orders right now') && forum.posts.at(-1).name === '⚒️ Dense Weightstone');
+
+  // a forum where the bot can't make tags still takes orders, and setup says what's missing
+  const plain = w.forum('orders2');
+  plain.botCanManageChannels = false;
+  plain.botCanManageThreads = false;
+  i = await run('command', 'boss', { command: 'setup', sub: 'commissions', admin: true, opts: { forum: 'orders2' } });
+  assert.ok(i.text().includes('couldn\'t add the profession and status tags') && i.text().includes('Manage Channels'));
+  await run('modal', 'wind', { customId: 'co:new:Alchemy:2:1', fields: { qty: '1', need: '', mats: '', notes: '' } });
+  assert.ok(plain.posts.at(-1).name === '⚗️ Major Mana Potion' && plain.posts.at(-1).appliedTags.length === 0);
+
   // ---- every card and the board fit Discord's limits ----
   for (let n = 0; n < 40; n++) co.orders.create({ guild_id: G, profession: 'Alchemy', item: `Potion number ${n} with a long-ish name`, qty: 20, requester_id: `u${n}`, need_by_text: 'whenever you have time really' });
   check(co.boardMessage(G), 'busy board');
-  console.log('✅ alchemy commission desk works start to finish');
+  console.log('✅ crafting orders work start to finish (desks, forum posts, archive)');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

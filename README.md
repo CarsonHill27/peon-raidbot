@@ -52,9 +52,17 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Casual events.** `/event` posts something lighter than a raid — RP night, world PvP, "anyone doing Strat tonight?" No roles and no character needed: just Going, Maybe and Can't. It gets the same reminders, voice channel and Discord event as everything else, and anyone who's going can press Finished.
 
-**Alchemy commissions.** The commissions channel holds an order board for the guild's alchemists (`/setup commissions` puts it there). Anyone presses **Order**, picks from Flasks / Elixirs / Potions / Transmutes (or "Something else"), and fills in how many, need-by, mats and notes. Each order gets its own small card. The alchemist presses "I'll make it", then "Ready" (which pings the person who ordered), then it's "Delivered". The board shows the queue sorted by need-by date, what's ready for pickup, and which alchemists are taking orders.
+**Crafting orders.** Every crafting profession has an order desk: Alchemy, Enchanting, Blacksmithing, Engineering, Leatherworking, Tailoring and Cooking. Each has a short menu of common orders with a one-line "what it does" (Major Mana Potion — restores 1350–2250 mana), plus "Something else" to type anything. `/setup commissions` takes up to three channels:
 
-Only alchemists who press **Taking orders on/off** get pinged for new orders, and only once per order. Alchemists can also press **Used transmute** to start a 48-hour timer on the board and get a private DM when it's ready again. "Alchemist" means anyone with Alchemy in `/professions`, so registering there is all it takes. The menu lives in `src/config.js` (`commissions`) — easy to edit if Forever changes the recipes, or to add another profession later. `/craft` for Alchemy drops into the same queue.
+- **forum** — the orders forum. Every order becomes its own post, tagged with its profession and its status (Open → Being made → Ready → Delivered). A pinned "📌 Order board — start here" post at the top has the buttons. People can also just make a post themselves — title = what they need ("Major Mana Potion x5", "5x Dense Weightstone"), tag the profession — and the bot replies under it with the order card. No tag? The bot asks which crafter it's for. Deleting a post cancels its order. The bot adds the tags itself; status tags are bot-only so they can't be faked.
+- **archive** — every delivered order gets a short record here (who ordered, who made it, how long it took, link to the post), and its forum post is closed and locked. The archive never pings anyone.
+- **channel** — an extra copy of the order board in a normal text channel (orders go there as cards if there's no forum).
+
+The flow: **Order** → pick the profession → pick the item → how many, need-by, mats, notes. The crafter presses "I'll make it", then "Ready" (pings the person who ordered), then "Delivered". The board shows who has each profession (🟢 taking orders / ⚪ on break), the queue sorted by need-by date, and what's ready for pickup.
+
+Only crafters who press **Taking orders on/off** get pinged for new orders of their professions, and only once per order — one switch covers all your crafting professions. Alchemists can press **Used transmute** to start a 48-hour timer and get a DM when it's ready again. "Crafter" means anyone with that profession in `/professions`. Menus live in `src/config.js` (`commissions`). `/craft` for any of these professions drops into the same queue.
+
+For the forum, the bot needs (on that forum only) **Manage Channels** to add the tags and **Manage Threads** to pin the board, retag posts people make themselves and lock finished orders. Without them orders still work, just with fewer tags.
 
 **Craft requests.** `/craft` asks for something to be made: it posts in the professions channel and pings only the people who have that profession. Someone presses "I can make it", the person who asked gets a ping, and "Done" closes it.
 
@@ -95,7 +103,7 @@ Only alchemists who press **Taking orders on/off** get pinged for new orders, an
 | /raid add · remove · group · ping · export | Officers, raid leader | Manage the roster |
 | /loot add · remove · /dkp award · /attendance mark · /sr clear | Officers | Records |
 | /schedule poll · close | Officers | Find a time that works |
-| /setup … | Admins | Officer role, role tags, channel routing, professions channel, commissions channel, voice channels, calendar, log, reminders, Events tab, automatic DKP |
+| /setup … | Admins | Officer role, role tags, channel routing, professions channel, crafting orders (forum, archive, board), voice channels, calendar, log, reminders, Events tab, automatic DKP |
 
 "Admin" means the server owner or anyone with Discord's Administrator permission. Only admins can run `/setup`, and only admins can hand-pick a text or voice channel for a raid — officers and members always get the channels the admins configured.
 
