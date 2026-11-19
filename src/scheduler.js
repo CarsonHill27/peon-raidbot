@@ -25,6 +25,7 @@ async function sendReminder(client, raid, minutes, firstOne) {
 
 async function tick(client) {
   const t = now();
+  await require('./commissions').tick(client, t, dm).catch((e) => console.error('Commissions tick failed:', e));
   for (const raid of raids.live()) {
     try {
       // 1. Finished?
@@ -75,6 +76,8 @@ function start(client) {
   const { updateProfessionPanel, touchProfessionPanel } = require('./services');
   require('./professions').onChange((g) => touchProfessionPanel(client, g));
   for (const s of settings.withProfessions()) updateProfessionPanel(client, s.guild_id);
+  // Commission desk: keep the board current and post it if it's missing.
+  require('./commissions').start(client);
   // Calendars get a full refresh on startup in case anything changed while the bot was off.
   for (const s of settings.withCalendar()) updateCalendar(client, s.guild_id);
 }

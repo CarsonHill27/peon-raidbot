@@ -41,6 +41,12 @@ async function craftCommand(i) {
   const item = i.options.getString('item').trim();
   const profession = i.options.getString('profession');
   const s = settings.get(g);
+  // Professions with a commission desk (Alchemy) go into that queue instead of a loose request.
+  if (config.commissions[profession] && s.commissions_channel_id) {
+    await i.deferReply(EPHEMERAL);
+    const r = await require('./commissions').placeOrder(i, { profession, item, qty: 1, notes: i.options.getString('note') });
+    return i.editReply(r.text);
+  }
   const channelId = s.professions_channel_id || i.channelId;
   const id = crafts.create({ guild_id: g, channel_id: channelId, requester_id: i.user.id, item, profession, note: i.options.getString('note') });
   const people = craftersFor(g, profession, i.user.id);

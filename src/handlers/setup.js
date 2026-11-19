@@ -23,6 +23,7 @@ async function setupCommand(i) {
       `Raid signups post in: ${s.raid_channel_id ? `<#${s.raid_channel_id}>` : 'wherever /raid create is used'}`,
       `Dungeon groups post in: ${s.dungeon_channel_id ? `<#${s.dungeon_channel_id}>` : 'wherever /lfg is used'}`,
       `LFG chat: ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'not set'}`,
+      `Commissions channel: ${s.commissions_channel_id ? `<#${s.commissions_channel_id}>` : 'not set'}`,
       `Professions channel: ${s.professions_channel_id ? `<#${s.professions_channel_id}> (read automatically)` : 'not set'}`,
       `Voice channels: ${voice.list(g).length ? voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ') : 'none set — add some with /setup voice'}`,
       `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
@@ -69,6 +70,16 @@ async function setupCommand(i) {
       `LFG chat (heads-up for each new signup, reminders, bench call-ups, quest sheets): ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'same channel as the signup'}`,
       '-# Make sure I can View Channel, Send Messages and Embed Links in each of them. To limit which channels people can *type* commands in: Server Settings → Integrations → RaidBot.',
     ].join('\n'));
+  }
+
+  if (sub === 'commissions') {
+    const channel = i.options.getChannel('channel');
+    if (settings.get(g).commissions_channel_id !== channel.id) settings.set(g, { commissions_panel_id: null });
+    settings.set(g, { commissions_channel_id: channel.id });
+    await require('../commissions').updateBoard(g);
+    return say(i, settings.get(g).commissions_panel_id
+      ? `⚗️ The alchemy order board is up in ${channel}. Alchemists press **Taking orders on/off** to get pinged for new orders.`
+      : `I couldn't post in ${channel} — I need View Channel, Send Messages and Embed Links there.`);
   }
 
   if (sub === 'professions') {

@@ -212,7 +212,7 @@ addMissingColumns('signups', { note: 'TEXT', group_no: 'INTEGER' });
 addMissingColumns('raids', { started: 'INTEGER NOT NULL DEFAULT 0', voice_channel_id: 'TEXT', created_ts: 'INTEGER', quests_msg_id: 'TEXT' });
 addMissingColumns('user_prefs', { tz: 'TEXT' });
 addMissingColumns('guild_settings', {
-  raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT', professions_channel_id: 'TEXT', professions_panel_id: 'TEXT',
+  raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT', professions_channel_id: 'TEXT', professions_panel_id: 'TEXT', commissions_channel_id: 'TEXT', commissions_panel_id: 'TEXT',
   log_channel_id: 'TEXT', calendar_channel_id: 'TEXT', calendar_message_id: 'TEXT', reminders: 'TEXT',
   dm_reminders: 'INTEGER NOT NULL DEFAULT 1', discord_events: 'INTEGER NOT NULL DEFAULT 1', dkp_per_raid: 'INTEGER NOT NULL DEFAULT 0',
 });
@@ -422,7 +422,7 @@ const voice = {
 };
 
 // ---------- settings ----------
-const SETTING_KEYS = ['professions_channel_id', 'professions_panel_id', 'raid_channel_id', 'dungeon_channel_id', 'chat_channel_id', 'officer_role_id', 'log_channel_id', 'calendar_channel_id', 'calendar_message_id', 'reminders', 'dm_reminders', 'discord_events', 'dkp_per_raid'];
+const SETTING_KEYS = ['commissions_channel_id', 'commissions_panel_id', 'professions_channel_id', 'professions_panel_id', 'raid_channel_id', 'dungeon_channel_id', 'chat_channel_id', 'officer_role_id', 'log_channel_id', 'calendar_channel_id', 'calendar_message_id', 'reminders', 'dm_reminders', 'discord_events', 'dkp_per_raid'];
 const settings = {
   get: (g) => db.prepare('SELECT * FROM guild_settings WHERE guild_id=?').get(g)
     || { guild_id: g, dm_reminders: 1, discord_events: 1, dkp_per_raid: 0 },
@@ -431,6 +431,7 @@ const settings = {
     const keys = Object.keys(fields).filter((k) => SETTING_KEYS.includes(k));
     if (keys.length) db.prepare(`UPDATE guild_settings SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE guild_id=@g`).run({ ...fields, g });
   },
+  withCommissions: () => db.prepare('SELECT * FROM guild_settings WHERE commissions_channel_id IS NOT NULL').all(),
   withProfessions: () => db.prepare('SELECT * FROM guild_settings WHERE professions_channel_id IS NOT NULL').all(),
   withCalendar: () => db.prepare('SELECT * FROM guild_settings WHERE calendar_channel_id IS NOT NULL').all(),
 };

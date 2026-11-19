@@ -52,6 +52,10 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Casual events.** `/event` posts something lighter than a raid — RP night, world PvP, "anyone doing Strat tonight?" No roles and no character needed: just Going, Maybe and Can't. It gets the same reminders, voice channel and Discord event as everything else, and anyone who's going can press Finished.
 
+**Alchemy commissions.** The commissions channel holds an order board for the guild's alchemists (`/setup commissions` puts it there). Anyone presses **Order**, picks from Flasks / Elixirs / Potions / Transmutes (or "Something else"), and fills in how many, need-by, mats and notes. Each order gets its own small card. The alchemist presses "I'll make it", then "Ready" (which pings the person who ordered), then it's "Delivered". The board shows the queue sorted by need-by date, what's ready for pickup, and which alchemists are taking orders.
+
+Only alchemists who press **Taking orders on/off** get pinged for new orders, and only once per order. Alchemists can also press **Used transmute** to start a 48-hour timer on the board and get a private DM when it's ready again. "Alchemist" means anyone with Alchemy in `/professions`, so registering there is all it takes. The menu lives in `src/config.js` (`commissions`) — easy to edit if Forever changes the recipes, or to add another profession later. `/craft` for Alchemy drops into the same queue.
+
 **Craft requests.** `/craft` asks for something to be made: it posts in the professions channel and pings only the people who have that profession. Someone presses "I can make it", the person who asked gets a ping, and "Done" closes it.
 
 **Lockouts.** `/lockouts` shows who's already saved to each raid this week (and which mains are still free for an alt run), worked out from who was on the roster of runs that started since the weekly reset.
@@ -91,7 +95,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 | /raid add · remove · group · ping · export | Officers, raid leader | Manage the roster |
 | /loot add · remove · /dkp award · /attendance mark · /sr clear | Officers | Records |
 | /schedule poll · close | Officers | Find a time that works |
-| /setup … | Admins | Officer role, role tags, channel routing, professions channel, voice channels, calendar, log, reminders, Events tab, automatic DKP |
+| /setup … | Admins | Officer role, role tags, channel routing, professions channel, commissions channel, voice channels, calendar, log, reminders, Events tab, automatic DKP |
 
 "Admin" means the server owner or anyone with Discord's Administrator permission. Only admins can run `/setup`, and only admins can hand-pick a text or voice channel for a raid — officers and members always get the channels the admins configured.
 

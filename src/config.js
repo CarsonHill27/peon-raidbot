@@ -78,6 +78,29 @@ module.exports = {
     Tailoring: { primary: true }, Cooking: { primary: false }, 'First Aid': { primary: false }, Fishing: { primary: false },
   },
 
+  // Commission desks in the commissions channel. Only Alchemy for now — add another profession here the same way later.
+  // The menu is the Classic recipe list; add, remove or rename lines if Forever changes them (people can also pick
+  // "Something else" and type anything). cooldown = a once-every-few-days craft the board keeps a timer for.
+  commissions: {
+    Alchemy: {
+      emoji: '⚗️',
+      blurb: 'Flasks, elixirs, potions and transmutes from the guild\'s alchemists.',
+      cooldown: { name: 'Transmute', hours: 48 },
+      menu: {
+        Flasks: ['Flask of the Titans', 'Flask of Supreme Power', 'Flask of Distilled Wisdom', 'Flask of Chromatic Resistance', 'Flask of Petrification'],
+        Elixirs: ['Elixir of the Mongoose', 'Elixir of Giants', 'Elixir of Greater Agility', 'Elixir of Brute Force', 'Greater Arcane Elixir',
+          'Elixir of Shadow Power', 'Elixir of Greater Firepower', 'Elixir of Frost Power', 'Elixir of Fortitude', 'Elixir of Superior Defense',
+          'Mageblood Potion', 'Elixir of Greater Intellect'],
+        Potions: ['Major Healing Potion', 'Major Mana Potion', 'Superior Healing Potion', 'Superior Mana Potion', 'Major Rejuvenation Potion',
+          'Greater Fire Protection Potion', 'Greater Nature Protection Potion', 'Greater Shadow Protection Potion', 'Greater Frost Protection Potion',
+          'Greater Arcane Protection Potion', 'Free Action Potion', 'Limited Invulnerability Potion', 'Restorative Potion', 'Swiftness Potion',
+          'Mighty Rage Potion', 'Greater Stoneshield Potion'],
+        'Transmutes & other': ['Transmute: Arcanite', 'Transmute: Elemental Fire', 'Transmute: Undeath to Water', 'Transmute: Iron to Gold',
+          'Transmute: Mithril to Truesilver', 'Philosopher\'s Stone'],
+      },
+    },
+  },
+
   // Extras that bigger guilds use. Switched off here (hidden from the slash-command menu) because <peon> is a small group of
   // friends. Attendance is still recorded quietly either way — /lockouts needs it. Flip to true and restart to bring one back.
   features: { dkp: false, attendance: false },

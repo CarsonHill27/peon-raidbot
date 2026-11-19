@@ -69,9 +69,9 @@ const firstKey = (name) => key(String(name || '').trim().split(/\s+/)[0]);
 const sameChar = (charName, claimName) => key(charName) === key(claimName) || (firstKey(charName) && firstKey(charName) === firstKey(claimName));
 const list = (s) => (s ? s.split(',').filter(Boolean) : []);
 // Whoever wants to know when professions change (the board in #professions) registers here.
-let listener = null;
-const onChange = (fn) => { listener = fn; };
-const touch = (g) => { if (g && listener) listener(g); };
+const listeners = [];
+const onChange = (fn) => { listeners.push(fn); };
+const touch = (g) => { if (g) listeners.forEach((fn) => fn(g)); };
 
 const setOn = (charId, profs) => {
   db.prepare('UPDATE characters SET professions=? WHERE id=?').run(profs.join(','), charId);
