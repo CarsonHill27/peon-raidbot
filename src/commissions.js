@@ -174,7 +174,7 @@ function boardMessage(g) {
   };
   const waiting = open.filter((o) => o.status !== 'ready');
   const ready = open.filter((o) => o.status === 'ready');
-  const how = `Press **Order**, pick the profession and what you need.${s.orders_forum_id ? ` Or make your own post in <#${s.orders_forum_id}>: title = what you need (like "Major Mana Potion x5"), tag the profession.` : ''}\nOnly crafters who are taking orders get pinged — once per order.`;
+  const how = `Press **Order**, pick the profession and what you need.${s.orders_forum_id ? ` Or make your own post in <#${s.orders_forum_id}>: title = what you need (like "Major Mana Potion x5"), tag the profession.` : ''}\nOnly crafters who are taking orders get pinged — once per order.${s.wishlist_post_id ? `\n🧺 Need mats for leveling instead? Add them to the [guild bank wishlist](https://discord.com/channels/${g}/${s.wishlist_post_id}).` : ''}`;
   const embed = new EmbedBuilder().setColor(0x9b59b6)
     .setTitle('🛠️ Crafting orders')
     .setDescription(view.cut([
@@ -218,14 +218,15 @@ const tagId = (forum, name) => (forum?.availableTags || []).find((t) => t.name.t
 async function setupForum(forum) {
   const have = forum.availableTags || [];
   const want = [...desks().map((p) => ({ name: p, emoji: { id: null, name: emojiOf(p) }, moderated: false })),
-    ...Object.values(STATUS_TAGS).map(([name, emoji]) => ({ name, emoji: { id: null, name: emoji }, moderated: true }))];
+    ...Object.values(STATUS_TAGS).map(([name, emoji]) => ({ name, emoji: { id: null, name: emoji }, moderated: true })),
+    { name: 'Wishlist', emoji: { id: null, name: '🧺' }, moderated: true }];
   const missing = want.filter((w) => !have.some((h) => h.name.toLowerCase() === w.name.toLowerCase()));
   const result = { tags: true, added: missing.length };
   if (missing.length) {
     if (have.length + missing.length > 20) return { tags: false, error: 'the forum already has too many tags (Discord allows 20)' };
     try { await forum.setAvailableTags([...have, ...missing]); } catch (e) { return { tags: false, error: e.message }; }
   }
-  await Promise.resolve(forum.setTopic?.('Need something crafted? Press Order on the 📌 board post — or make a post: title = what you need (e.g. "Major Mana Potion x5"), tag the profession, add details. A crafter taking orders gets pinged.')).catch(() => {});
+  await Promise.resolve(forum.setTopic?.('Need something crafted? Press Order on the 📌 board post — or make a post: title = what you need (e.g. "Major Mana Potion x5"), tag the profession, add details. A crafter taking orders gets pinged. Need mats for leveling? Add them to the 🧺 Guild bank wishlist post.')).catch(() => {});
   return result;
 }
 
@@ -248,9 +249,13 @@ async function syncPost(o) {
   }
 }
 
-// "Major Mana Potion x5", "5x Major Mana Potion", "Mana pots (10)" → item + how many.
+// "Major Mana Potion x5", "5x Major Mana Potion", "Need 8 Cerulean Dye", "Mana pots (10) pls" → item + how many.
 function parseTitle(name) {
-  let item = String(name || '').replace(/\s+/g, ' ').trim();
+  let item = String(name || '').replace(/\s+/g, ' ').trim()
+    .replace(/^(?:i\s+)?(?:need(?:s|ing)?|lf|wtb|looking\s+for|requesting|request|can\s+(?:someone|anyone|i\s+get)(?:\s+make)?(?:\s+me)?)\b[:\s-]*/i, '')
+    .replace(/[\s!?.]*$/, '')
+    .replace(/\s+(?:pls|plz|please|thanks|thank\s+you|ty)$/i, '')
+    .replace(/[\s!?.,]*$/, '');
   let qty = 1;
   let m = item.match(/^(\d{1,3})\s*[x×]?\s+(.+)$/i);
   if (m) [qty, item] = [Number(m[1]), m[2]];
@@ -389,6 +394,7 @@ async function updateBoard(g) {
   const payload = boardMessage(g);
   if (s.commissions_channel_id) await boardInChannel(g, s, payload);
   if (s.orders_forum_id) await boardInForum(g, s, payload);
+  await require('./wishlist').update(g);
 }
 function touchBoard(g) {
   const s = settings.get(g);
@@ -400,12 +406,14 @@ function touchBoard(g) {
 }
 function start(c) {
   client = c;
+  require('./wishlist').start(c);
   prof.onChange((g) => touchBoard(g)); // a new crafter registering shows up on the board
   for (const s of settings.withCommissions()) updateBoard(s.guild_id);
 }
 
 // Once a minute: tell crafters (privately) when a cooldown is ready again, and refresh the board's timer.
 async function tick(c, t = now(), dm) {
+  require('./wishlist').tick(t);
   for (const row of crafter.cooldownsDue(t)) {
     crafter.set(row.guild_id, row.user_id, row.profession, { cooldown_notified: 1 });
     const name = desk(row.profession)?.cooldown?.name || 'Cooldown';
@@ -416,6 +424,6 @@ async function tick(c, t = now(), dm) {
 
 module.exports = {
   orders, crafter, craftersOf, isCrafter, available, desksOf, desks, emojiOf, crafterWord, infoFor, parseTitle,
-  orderMessage, archiveMessage, boardMessage, deskPicker, updateBoard, touchBoard, start, tick, OPEN,
+  orderMessage, archiveMessage, boardMessage, deskPicker, tagId, updateBoard, touchBoard, start, tick, OPEN,
   createOrder, adoptPost, onThreadCreate, onThreadDelete, archiveOrder, syncPost, setupForum, inForum,
 };

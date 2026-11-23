@@ -94,15 +94,15 @@ async function setupCommand(i) {
     };
     const lines = [];
     if (channel) {
-      if (before.commissions_channel_id !== channel.id) settings.set(g, { commissions_panel_id: null });
+      if (before.commissions_channel_id !== channel.id) settings.set(g, { commissions_panel_id: null, wishlist_msg_id: null });
       settings.set(g, { commissions_channel_id: channel.id });
     }
     if (forum) {
-      if (before.orders_forum_id !== forum.id) settings.set(g, { orders_board_id: null });
+      if (before.orders_forum_id !== forum.id) settings.set(g, { orders_board_id: null, wishlist_post_id: null });
       settings.set(g, { orders_forum_id: forum.id });
       const r = await co.setupForum(forum);
       lines.push(r.tags
-        ? `🧵 New orders become posts in ${forum}, tagged by profession and status. People can also just make a post there — title = what they need (like "Major Mana Potion x5"), tag the profession — and I'll turn it into an order.`
+        ? `🧵 New orders become posts in ${forum}, tagged by profession and status. People can also just make a post there — title = what they need (like "Major Mana Potion x5"), tag the profession — and I'll turn it into an order. There's also a 🧺 guild bank wishlist post for mats people need.`
         : `🧵 New orders become posts in ${forum}, but I couldn't add the profession and status tags (${r.error}). Give me **Manage Channels** on that forum, then run this again.`);
       const missing = lacks(forum, 'ManageThreads');
       if (missing.length) lines.push('-# Also give me **Manage Threads** on that forum, so I can pin the board, retag posts people make themselves, and lock finished orders.');
