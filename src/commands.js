@@ -39,7 +39,7 @@ const char = new SlashCommandBuilder().setName('char').setDescription('Manage yo
 const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid signups and rosters')
   .addSubcommand((s) => s.setName('create').setDescription('Post a raid signup')
     .addStringOption((o) => o.setName('raid').setDescription('Raid').setRequired(true).addChoices(...raidChoices))
-    .addStringOption((o) => o.setName('when').setDescription('e.g. "thursday 8pm" or "12/9 7:30pm" — your timezone (/me timezone)').setRequired(true))
+    .addStringOption((o) => o.setName('when').setDescription('e.g. "thursday 8pm", "12/9 7:30pm" — or "whenever" to just gauge interest').setRequired(true))
     .addStringOption((o) => o.setName('title').setDescription('Custom title').setMaxLength(80))
     .addStringOption((o) => o.setName('notes').setDescription('Notes (requirements, consumables, loot rules…)').setMaxLength(500))
     .addIntegerOption((o) => o.setName('repeat').setDescription('Re-post automatically after it ends').addChoices(...repeatChoices))
@@ -74,7 +74,7 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
   .addSubcommand((s) => s.setName('cancel').setDescription('Cancel a raid').addIntegerOption(raidOpt))
   .addSubcommand((s) => s.setName('finish').setDescription('Close a raid now and record attendance').addIntegerOption(raidOpt))
   .addSubcommand((s) => s.setName('reschedule').setDescription('Change the time').addIntegerOption(raidOpt)
-    .addStringOption((o) => o.setName('when').setDescription('New time').setRequired(true)))
+    .addStringOption((o) => o.setName('when').setDescription('New time, e.g. "friday 8pm" — or "whenever" for no set time').setRequired(true)))
   .addSubcommand((s) => s.setName('ping').setDescription('Ping people about a raid').addIntegerOption(raidOpt)
     .addStringOption((o) => o.setName('who').setDescription('Who to ping (default: the roster)').addChoices(
       { name: 'Roster', value: 'roster' }, { name: 'Everyone signed (incl. bench & tentative)', value: 'signed' },
@@ -143,7 +143,7 @@ const schedule = new SlashCommandBuilder().setName('schedule').setDescription('F
 
 const lfg = new SlashCommandBuilder().setName('lfg').setDescription('Post a 5-man dungeon group')
   .addStringOption((o) => o.setName('dungeon').setDescription('Dungeon').setRequired(true).setMaxLength(60).setAutocomplete(true))
-  .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "tomorrow 7pm"').setRequired(true))
+  .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "tomorrow 7pm" — or "whenever" to gauge interest').setRequired(true))
   .addStringOption((o) => o.setName('notes').setDescription('Notes').setMaxLength(300));
 
 const questsCmd = new SlashCommandBuilder().setName('quests').setDescription('Alliance quests and quest chains for a dungeon or raid')
@@ -201,7 +201,7 @@ const setup = new SlashCommandBuilder().setName('setup').setDescription('Server 
 
 const eventCmd = new SlashCommandBuilder().setName('event').setDescription('Post a casual event — RP night, world PvP, "anyone doing Strat?"')
   .addStringOption((o) => o.setName('title').setDescription('What is it?').setRequired(true).setMaxLength(80))
-  .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "friday 8pm"').setRequired(true))
+  .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "friday 8pm" — or "whenever" to gauge interest').setRequired(true))
   .addStringOption((o) => o.setName('notes').setDescription('Details, meeting spot…').setMaxLength(300))
   .addNumberOption((o) => o.setName('hours').setDescription('How long (default 2)').setMinValue(0.5).setMaxValue(12));
 

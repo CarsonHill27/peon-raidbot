@@ -99,7 +99,7 @@ const now = () => Math.floor(Date.now() / 1000);
   // ---- raid create ----
   i = await cmd('pleb', 'raid', 'create', { raid: 'barrow', when: 'tomorrow 8pm' });
   assert.ok(i.text().includes('Only officers'));
-  i = await officer('raid', 'create', { raid: 'barrow', when: 'whenever' });
+  i = await officer('raid', 'create', { raid: 'barrow', when: 'the blue moon' });
   assert.ok(i.text().includes("Couldn't read"));
   i = await officer('raid', 'create', {
     raid: 'barrow', when: 'tomorrow 8pm', notes: 'Bring pots', repeat: 7, mention: 'R_RAIDER', deadline: 2, soft_reserves: 2, thread: true, hours: 2.5,

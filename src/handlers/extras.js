@@ -186,7 +186,7 @@ async function awayCommand(i) {
   away.add(g, i.user.id, from.ts, to.ts, reason);
 
   // Mark them Absent on anything already posted in that window.
-  const hit = raids.upcoming(g).filter((r) => r.start_ts >= from.ts && r.start_ts <= to.ts);
+  const hit = raids.upcoming(g).filter((r) => !r.flexible && r.start_ts >= from.ts && r.start_ts <= to.ts);
   for (const r of hit) {
     const cur = signups.get(r.id, i.user.id);
     const c = cur?.char_id ? chars.get(cur.char_id) : chars.main(g, i.user.id);
@@ -323,7 +323,7 @@ async function helpCommand(i) {
     .setDescription('Sign up for raids with the buttons on each raid post. First time? Just press **Sign Up** — I\'ll ask for your class, spec and character name.')
     .addFields(
       { name: '🧙 Characters', value: '`/char add` · `/char list` · `/char main` · `/char remove` · `/char attune`\n`/roster` — everyone\'s mains by role and class' },
-      { name: '📅 Raids & runs', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/lfg` — post a 5-man dungeon group\n`/event` — casual thing (RP night, world PvP, "anyone doing Strat?"), no roles needed\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lockouts` — who\'s already saved this week\n`/quests` — Alliance quests for any dungeon or raid\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
+      { name: '📅 Raids & runs', value: '`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/lfg` — post a 5-man dungeon group\n`/event` — casual thing (RP night, world PvP, "anyone doing Strat?"), no roles needed\n🕓 Put **whenever** as the time on any of these to just gauge interest — press **Set a time** on it later\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lockouts` — who\'s already saved this week\n`/quests` — Alliance quests for any dungeon or raid\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
       { name: '⚒️ Professions', value: '`/craft` — ask the crafters to make something\n`/professions` — who has what · `/char professions` — set yours (or use the panel in the professions channel)' },
       { name: '🎁 Loot', value: `**Soft reserve** button on raid posts · \`/sr list\` · \`/loot history\`${config.features.dkp ? ' · `/dkp show` · `/dkp standings`' : ''}` },
       { name: '🔔 Reminders', value: 'I ping the roster before each raid (with the voice channel) and DM you once. `/me dms` turns the DMs off.' },

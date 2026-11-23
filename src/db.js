@@ -211,6 +211,7 @@ addMissingColumns('raids', {
 addMissingColumns('signups', { note: 'TEXT', group_no: 'INTEGER' });
 addMissingColumns('raids', { started: 'INTEGER NOT NULL DEFAULT 0', voice_channel_id: 'TEXT', created_ts: 'INTEGER', quests_msg_id: 'TEXT' });
 addMissingColumns('user_prefs', { tz: 'TEXT' });
+addMissingColumns('raids', { flexible: 'INTEGER NOT NULL DEFAULT 0' }); // 1 = "whenever": no time yet, gauging interest
 addMissingColumns('guild_settings', {
   raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT', professions_channel_id: 'TEXT', professions_panel_id: 'TEXT', commissions_channel_id: 'TEXT', commissions_panel_id: 'TEXT',
   orders_forum_id: 'TEXT', orders_board_id: 'TEXT', archive_channel_id: 'TEXT', wishlist_post_id: 'TEXT', wishlist_msg_id: 'TEXT',
@@ -265,14 +266,14 @@ const chars = {
 
 // ---------- raids ----------
 const RAID_DEFAULTS = {
-  notes: null, repeat_days: 0, deadline_min: 0, sr_count: 0, mention_role_id: null, want_thread: 0, duration_min: 180,
+  notes: null, repeat_days: 0, deadline_min: 0, sr_count: 0, mention_role_id: null, want_thread: 0, duration_min: 180, flexible: 0,
 };
 const raids = {
   create: (r) =>
     db.prepare(`INSERT INTO raids (guild_id,channel_id,kind,title,start_ts,duration_min,size,cap_tank,cap_healer,cap_dps,leader_id,notes,
-                  repeat_days,deadline_min,sr_count,mention_role_id,want_thread,created_ts)
+                  repeat_days,deadline_min,sr_count,mention_role_id,want_thread,flexible,created_ts)
                 VALUES (@guild_id,@channel_id,@kind,@title,@start_ts,@duration_min,@size,@cap_tank,@cap_healer,@cap_dps,@leader_id,@notes,
-                  @repeat_days,@deadline_min,@sr_count,@mention_role_id,@want_thread,@created_ts)`)
+                  @repeat_days,@deadline_min,@sr_count,@mention_role_id,@want_thread,@flexible,@created_ts)`)
       .run({ ...RAID_DEFAULTS, ...r, created_ts: now() }).lastInsertRowid,
   get: (id) => db.prepare('SELECT * FROM raids WHERE id=?').get(id),
   byMessage: (messageId) => db.prepare('SELECT * FROM raids WHERE message_id=?').get(messageId),
@@ -283,12 +284,12 @@ const raids = {
   // Only the listed columns can be changed this way.
   update: (id, fields) => {
     const ok = ['message_id', 'thread_id', 'event_id', 'title', 'start_ts', 'duration_min', 'size', 'cap_tank', 'cap_healer', 'cap_dps',
-      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started', 'voice_channel_id', 'quests_msg_id'];
+      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started', 'voice_channel_id', 'quests_msg_id', 'flexible'];
     const keys = Object.keys(fields).filter((k) => ok.includes(k));
     if (!keys.length) return;
     db.prepare(`UPDATE raids SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE id=@id`).run({ ...fields, id });
   },
-  upcoming: (g) => db.prepare(`SELECT * FROM raids WHERE guild_id=? AND status IN ${LIVE} ORDER BY start_ts`).all(g),
+  upcoming: (g) => db.prepare(`SELECT * FROM raids WHERE guild_id=? AND status IN ${LIVE} ORDER BY flexible, start_ts`).all(g), // "whenever" posts last
   recent: (g, limit = 25) => db.prepare("SELECT * FROM raids WHERE guild_id=? AND status != 'cancelled' ORDER BY start_ts DESC LIMIT ?").all(g, limit),
   live: () => db.prepare(`SELECT * FROM raids WHERE status IN ${LIVE} ORDER BY start_ts`).all(),
   // Other posts of the same raid in the same lockout week where this character already has a spot.

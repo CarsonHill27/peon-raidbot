@@ -106,7 +106,7 @@ function buildGroups(players, groupSize = 5) {
 const POSTED_GRACE = 600;
 function inProgress(raid, t = Math.floor(Date.now() / 1000)) {
   const live = raid.status === 'open' || raid.status === 'locked';
-  return live && t >= Math.max(raid.start_ts, (raid.created_ts || 0) + POSTED_GRACE);
+  return live && !raid.flexible && t >= Math.max(raid.start_ts, (raid.created_ts || 0) + POSTED_GRACE);
 }
 
 module.exports = { signUp, remove, promote, buildGroups, bucket, isIn, inProgress };

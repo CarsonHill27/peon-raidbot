@@ -28,6 +28,16 @@ async function tick(client) {
   await require('./commissions').tick(client, t, dm).catch((e) => console.error('Commissions tick failed:', e));
   for (const raid of raids.live()) {
     try {
+      // 0. "Whenever" interest checks: nothing time-based applies. Close it if nobody set a time within two weeks.
+      if (raid.flexible) {
+        if (t >= raid.start_ts) {
+          await finishRaid(client, raid);
+          const n = signups.forRaid(raid.id).filter((s) => roster.isIn(s) || s.status === 'tentative').length;
+          await dm(client, raid.guild_id, raid.leader_id, `🕓 Your interest check for **${raid.title}** closed after two weeks without a time — ${n} ${n === 1 ? 'person was' : 'people were'} interested. Post it again with a time whenever you're ready!\n-# Turn these off with /me dms in the server.`);
+          await log(client, raid.guild_id, `🕓 Interest check #${raid.id} ${raid.title} closed (no time set, ${n} interested)`);
+        }
+        continue;
+      }
       // 1. Finished?
       if (t >= raid.start_ts + raid.duration_min * 60) {
         await finishRaid(client, raid);

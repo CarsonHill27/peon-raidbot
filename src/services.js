@@ -160,6 +160,10 @@ function pickVoice(raid) {
 // Gives the raid a voice channel if it has none, or a new one if its current one now clashes (after a reschedule).
 function assignVoice(raidId) {
   const raid = raids.get(raidId);
+  if (raid.flexible) { // no time yet → no voice channel; one is picked when a time is set
+    if (raid.voice_channel_id) raids.update(raidId, { voice_channel_id: null });
+    return null;
+  }
   const end = raid.start_ts + raid.duration_min * 60;
   const clash = raid.voice_channel_id
     && raids.voiceClashes(raid.guild_id, raid.start_ts, end, raid.id).some((r) => r.voice_channel_id === raid.voice_channel_id);
@@ -172,6 +176,8 @@ function assignVoice(raidId) {
 // Mirrors a raid or dungeon run into the server's Events tab. Quietly does nothing if the bot lacks the permission.
 async function syncEvent(client, raid, action) {
   if (!settings.get(raid.guild_id).discord_events) return;
+  if (raid.flexible && action === 'upsert') action = raid.event_id ? 'delete' : null; // no time → no event
+  if (!action) return;
   // Discord only accepts events that start in the future, so "/lfg now" runs are left out.
   if (action === 'upsert' && raid.start_ts < Math.floor(Date.now() / 1000) + 300) return;
   try {
@@ -223,7 +229,7 @@ async function createRaid(client, row, { signLeader = false } = {}) {
   let raid = raids.get(id);
 
   // Anyone on leave over this date is marked Absent up front.
-  for (const a of away.covering(raid.guild_id, raid.start_ts)) {
+  for (const a of raid.flexible ? [] : away.covering(raid.guild_id, raid.start_ts)) {
     signups.put(id, a.user_id, chars.main(raid.guild_id, a.user_id)?.id ?? null, 'absent', false, false);
     signups.setNote(id, a.user_id, a.reason ? `Away: ${a.reason}` : 'Away');
   }
@@ -243,7 +249,7 @@ async function createRaid(client, row, { signLeader = false } = {}) {
     raids.update(id, { message_id: msg.id });
     if (raid.want_thread) {
       try {
-        const thread = await msg.startThread({ name: view.cut(`${raid.title} — ${require('./time').fmt(raid.start_ts)}`, 100), autoArchiveDuration: 4320 });
+        const thread = await msg.startThread({ name: view.cut(`${raid.title} — ${raid.flexible ? 'whenever' : require('./time').fmt(raid.start_ts)}`, 100), autoArchiveDuration: 4320 });
         raids.update(id, { thread_id: thread.id });
       } catch (e) {
         console.warn(`Thread for raid #${id} skipped:`, e.message);
@@ -264,7 +270,9 @@ async function createRaid(client, row, { signLeader = false } = {}) {
       const chat = await client.channels.fetch(chatId);
       const filled = signups.forRaid(id).filter(roster.isIn).length;
       await chat.send({
-        content: `📣 <@${raid.leader_id}> is putting together **${raid.title}** — <t:${raid.start_ts}:F> (<t:${raid.start_ts}:R>) · ${filled} of ${raid.size} so far`,
+        content: raid.flexible
+          ? `🕓 <@${raid.leader_id}> is gauging interest in **${raid.title}** — no time yet. Sign up if you'd go!${raid.kind === 'casual' ? '' : ` · ${filled} of ${raid.size} so far`}`
+          : `📣 <@${raid.leader_id}> is putting together **${raid.title}** — <t:${raid.start_ts}:F> (<t:${raid.start_ts}:R>) · ${filled} of ${raid.size} so far`,
         components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open the signup').setURL(view.raidLink(raid)))],
         allowedMentions: { parse: [] },
       });
@@ -279,7 +287,7 @@ async function createRaid(client, row, { signLeader = false } = {}) {
 async function finishRaid(client, raid) {
   raids.update(raid.id, { status: 'done' });
   const g = raid.guild_id;
-  if (raid.kind !== 'dungeon' && raid.kind !== 'casual') {
+  if (raid.kind !== 'dungeon' && raid.kind !== 'casual' && !raid.flexible) { // an interest check that never got a time isn't attendance
     const map = { confirmed: 'present', late: 'late', bench: 'bench', tentative: 'absent', absent: 'absent' };
     const perRaid = settings.get(g).dkp_per_raid;
     for (const s of signups.forRaid(raid.id)) {
@@ -293,7 +301,7 @@ async function finishRaid(client, raid) {
   const nowTs = Math.floor(Date.now() / 1000);
   if (raid.event_id && nowTs < raid.start_ts + raid.duration_min * 60) await syncEvent(client, raid, nowTs < raid.start_ts ? 'delete' : 'end');
 
-  if (raid.repeat_days > 0) {
+  if (raid.repeat_days > 0 && !raid.flexible) {
     let next = raid.start_ts + raid.repeat_days * 86400;
     const t = Math.floor(Date.now() / 1000);
     while (next < t) next += raid.repeat_days * 86400; // in case the bot was offline a while

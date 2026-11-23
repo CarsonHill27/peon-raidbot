@@ -12,6 +12,20 @@ const cardColor = (raid) => (raid.status !== 'open' ? COLORS[raid.status] || COL
   : raid.kind === 'dungeon' ? COLORS.open : raid.kind === 'casual' ? COLORS.casual : COLORS.raid);
 const STATUS_TEXT = { open: '🟢 Signups open', locked: '🔒 Roster locked', cancelled: '❌ Cancelled', done: '✅ Finished' };
 const TAG = `${config.guild.name} · ${config.guild.faction} · ${config.guild.realmType}`;
+// The time line in lists and calendars: the real time, or "Whenever" for an interest check.
+const whenLine = (r) => (r.flexible ? `🕓 Whenever — gauging interest · open until <t:${r.start_ts}:D>` : `<t:${r.start_ts}:F> · <t:${r.start_ts}:R>`);
+// The top of a signup card: when it is and who runs it.
+function whenBlock(raid, started, verb) {
+  const live = raid.status === 'open' || raid.status === 'locked';
+  const voice = raid.voice_channel_id && live ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : '';
+  if (raid.flexible) {
+    return raid.status === 'done'
+      ? `**🕓 Interest check — closed**\nNo time was set · ${verb.host} <@${raid.leader_id}>`
+      : `**🕓 Whenever — no time set yet**\nJust gauging interest: sign up if you'd go, and the ${verb.who} sets a time once there's enough. Open until <t:${raid.start_ts}:D> · ${verb.host} <@${raid.leader_id}>`;
+  }
+  return `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? verb.past : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · ${verb.host} <@${raid.leader_id}>${voice}`;
+}
+const setTimeBtn = (raid) => new ButtonBuilder().setCustomId(`when:${raid.id}`).setLabel('Set a time').setStyle(ButtonStyle.Primary).setEmoji('📅');
 
 const classEmoji = (cls) => config.classes[cls]?.emoji || '❔';
 const roleEmoji = (role) => config.roles[role]?.emoji || '❔';
@@ -99,8 +113,8 @@ function build(raid, all, line, limit) {
   ].filter(Boolean);
 
   const desc = [
-    `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? 'Ran' : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · led by <@${raid.leader_id}>${raid.voice_channel_id && live ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : ''}`,
-    `${started ? '⚔️ In progress' : STATUS_TEXT[raid.status] || raid.status} — **${rostered.length} of ${raid.size}** spots filled${raid.status === 'open' && spotsLeft > 0 ? ` · ${spotsLeft} to go` : ''}\n`
+    whenBlock(raid, started, { host: 'led by', past: 'Ran', who: 'leader' }),
+    `${started ? '⚔️ In progress' : raid.flexible && raid.status === 'done' ? '🕓 Closed' : STATUS_TEXT[raid.status] || raid.status} — **${rostered.length} of ${raid.size}** ${raid.flexible ? 'interested' : 'spots filled'}${raid.status === 'open' && spotsLeft > 0 ? ` · ${spotsLeft} to go` : ''}\n`
       + `Tanks ${byRole('tank').length}/${raid.cap_tank} · Healers ${byRole('healer').length}/${raid.cap_healer} · DPS ${dpsCount}/${raid.cap_dps}`,
     extras.length ? extras.join('\n') : null,
     raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
@@ -146,7 +160,8 @@ function build(raid, all, line, limit) {
   }
 
   const row2 = [btn(`swap:${raid.id}`, 'Change character', ButtonStyle.Secondary), btn(`note:${raid.id}`, 'Add note', ButtonStyle.Secondary)];
-  if (raid.sr_count) row2.push(btn(`sr:${raid.id}`, 'Soft reserve', ButtonStyle.Secondary));
+  if (raid.flexible) row2.unshift(setTimeBtn(raid)); // no soft reserves until it has a time, so the row still fits
+  if (raid.sr_count && !raid.flexible) row2.push(btn(`sr:${raid.id}`, 'Soft reserve', ButtonStyle.Secondary));
   if (questBtn) row2.push(questBtn);
   row2.push(btn(`leave:${raid.id}`, 'Remove me', ButtonStyle.Secondary));
   return {
@@ -174,8 +189,8 @@ function casualMessage(raid) {
   const started = inProgress(raid);
   const who = (s) => `<@${s.user_id}>${s.name ? ` · ${escapeMarkdown(s.name)}` : ''}${s.note ? `\n> *${plain(s.note)}*` : ''}`;
   const desc = [
-    `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? 'Was' : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · hosted by <@${raid.leader_id}>${raid.voice_channel_id && live ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : ''}`,
-    raid.status === 'open' || raid.status === 'locked' ? `${started ? '⚔️ Happening now' : STATUS_TEXT[raid.status]} — **${going.length} going**${maybe.length ? ` · ${maybe.length} maybe` : ''}` : STATUS_TEXT[raid.status] || raid.status,
+    whenBlock(raid, started, { host: 'hosted by', past: 'Was', who: 'host' }),
+    raid.status === 'open' || raid.status === 'locked' ? `${started ? '⚔️ Happening now' : STATUS_TEXT[raid.status]} — **${going.length} ${raid.flexible ? 'interested' : 'going'}**${maybe.length ? ` · ${maybe.length} maybe` : ''}` : raid.flexible && raid.status === 'done' ? `🕓 Closed — ${going.length} were interested` : STATUS_TEXT[raid.status] || raid.status,
     raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
   ].filter(Boolean).join('\n\n');
   const embed = new EmbedBuilder().setColor(cardColor(raid)).setAuthor({ name: 'Event · anyone welcome' }).setTitle(raid.title)
@@ -193,7 +208,9 @@ function casualMessage(raid) {
     : [btn(`su:${raid.id}:confirmed`, 'Going', ButtonStyle.Success).setEmoji('✅'), btn(`su:${raid.id}:tentative`, 'Maybe', ButtonStyle.Secondary),
       btn(`su:${raid.id}:absent`, 'Can\'t', ButtonStyle.Danger), btn(`note:${raid.id}`, 'Add note', ButtonStyle.Secondary)];
   if (questBtn) row.push(questBtn);
-  return { embeds: [embed], components: [new ActionRowBuilder().addComponents(...row)] };
+  const rows = [new ActionRowBuilder().addComponents(...row)];
+  if (raid.flexible && !started) rows.push(new ActionRowBuilder().addComponents(setTimeBtn(raid)));
+  return { embeds: [embed], components: rows };
 }
 
 // A craft request card.
@@ -240,7 +257,7 @@ function calendarEmbed(guildId) {
     const link = raidLink(r);
     const state = inProgress(r) ? ' · in progress' : r.status === 'locked' ? ' · locked' : '';
     const label = r.title.replace(/[[\]]/g, '');
-    return `**${link ? `[${label}](${link})` : label}**${state}\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${kindLabel(r)} · ${COUNT_WORD(r, n)}${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
+    return `**${link ? `[${label}](${link})` : label}**${state}\n${whenLine(r)}\n-# ${kindLabel(r)} · ${COUNT_WORD(r, n)}${r.voice_channel_id ? ` · <#${r.voice_channel_id}>` : ''}`;
   });
   return embed.setDescription(fitLines(lines, { sep: '\n\n', more: (n) => `…and ${n} more — see \`/raid list\`` }));
 }
@@ -349,6 +366,6 @@ function pollMessage(poll) {
 }
 
 module.exports = {
-  raidMessage, craftMessage, COUNT_WORD, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage, professionsBoard, professionsPanel, panel, fitLines, plain, kindLabel,
+  raidMessage, craftMessage, COUNT_WORD, whenLine, groupsEmbed, calendarEmbed, reservesEmbed, pollMessage, questMessage, professionsBoard, professionsPanel, panel, fitLines, plain, kindLabel,
   classEmoji, roleEmoji, describeChar, raidLink, hasAttune, attuneKey, cut, COLORS, TAG,
 };

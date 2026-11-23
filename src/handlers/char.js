@@ -140,7 +140,7 @@ async function meCommand(i) {
     const state = s ? `${WORD[s.status] || s.status}${c ? ` as **${c.name}**` : ''}` : '❔ No answer yet';
     const link = view.raidLink(r);
     const title = r.title.replace(/[[\]]/g, '');
-    return `**${link ? `[${title}](${link})` : title}**\n<t:${r.start_ts}:F> · <t:${r.start_ts}:R>\n-# ${state}`;
+    return `**${link ? `[${title}](${link})` : title}**\n${view.whenLine(r)}\n-# ${state}`;
   });
   const e = view.panel('Your upcoming raids', { footer: `Times you type are read as ${zoneFor(i)} — /me timezone to change` })
     .setDescription(lines.length ? view.fitLines(lines, { sep: '\n\n' }) : 'Nothing scheduled.');

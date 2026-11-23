@@ -21,7 +21,7 @@ function notices(raid, userId, c, result, isNew, charCount) {
       const a = config.attunements[key];
       out.push(`🔑 **${c.name}** isn't marked attuned for ${a.name}. Once you have the ${a.item}: \`/char attune\`.`);
     }
-    if (raid.kind !== 'dungeon' && raid.kind !== 'custom') {
+    if (raid.kind !== 'dungeon' && raid.kind !== 'custom' && !raid.flexible) {
       const wk = resetWeek(raid.start_ts);
       const clash = raids.sameLockout(raid, c.id, wk.start, wk.end);
       if (clash.length) out.push(`⚠️ **${c.name}** is also on **${clash[0].title}** (<t:${clash[0].start_ts}:f>) in the same weekly lockout.`);

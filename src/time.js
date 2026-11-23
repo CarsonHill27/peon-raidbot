@@ -4,13 +4,20 @@ const chrono = require('chrono-node');
 const { DateTime } = require('luxon');
 const config = require('./config');
 
+// "whenever", "tbd", "anytime", "flexible"… = no time yet, just gauging interest (only where the caller allows it).
+const WHENEVER = /^\s*(whenever|any\s*time|anytime|tbd|tba|flex|flexible|sometime|some\s*day|someday|not sure|idk|interest(\s+check)?|\?+)\s*[!.]*\s*$/i;
+const FLEX_DAYS = 14; // an interest check stays open this long unless someone sets a time
+const isWhenever = (text) => WHENEVER.test(String(text || ''));
+
 // needTime: require an explicit hour. If false, a bare date means the start of that day (or end, with endOfDay).
-function parseWhen(text, { zone = config.timezone, nowMs = Date.now(), needTime = true, endOfDay = false, allowPast = false } = {}) {
+function parseWhen(text, { zone = config.timezone, nowMs = Date.now(), needTime = true, endOfDay = false, allowPast = false, whenever = false } = {}) {
+  // No time yet: a placeholder end date for the interest check; everything time-based skips flexible posts.
+  if (whenever && isWhenever(text)) return { ts: Math.floor(nowMs / 1000) + FLEX_DAYS * 86400, flexible: true };
   const wall = DateTime.fromMillis(nowMs, { zone });
   // chrono works in the machine's local time, so hand it a Date whose local fields = the guild's wall clock.
   const ref = new Date(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
   const [result] = chrono.parse(String(text), ref, { forwardDate: true });
-  if (!result) return { error: `Couldn't read "${text}" as a date. Try something like "thursday 8pm" or "12/9 7:30pm".` };
+  if (!result) return { error: `Couldn't read "${text}" as a date. Try something like "thursday 8pm" or "12/9 7:30pm"${whenever ? ' — or "whenever" to just gauge interest' : ''}.` };
   const s = result.start;
   const hasTime = s.isCertain('hour');
   if (needTime && !hasTime) return { error: `Add a time too, like "thursday 8pm" (got "${text}").` };
@@ -51,4 +58,4 @@ function resetWeek(ts, zone = config.timezone, reset = config.reset) {
 const fmt = (ts, zone = config.timezone) => DateTime.fromSeconds(ts, { zone }).toFormat('ccc LLL d, h:mm a ZZZZ');
 const isZone = (zone) => typeof zone === 'string' && DateTime.local().setZone(zone).isValid;
 
-module.exports = { parseWhen, resetWeek, fmt, isZone };
+module.exports = { parseWhen, resetWeek, fmt, isZone, isWhenever, FLEX_DAYS };

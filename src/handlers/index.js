@@ -24,9 +24,9 @@ const COMMANDS = {
   craft: (i) => require('./fun').craftCommand(i),
   lockouts: (i) => require('./fun').lockoutsCommand(i),
 };
-const BUTTONS = { su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton, pp: (i) => require('./professions').button(i), cr: (i) => require('./fun').craftButton(i), co: (i) => require('./commissions').button(i), wl: (i) => require('./wishlist').button(i) };
+const BUTTONS = { when: (i) => require('./raid').whenButton(i), su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton, pp: (i) => require('./professions').button(i), cr: (i) => require('./fun').craftButton(i), co: (i) => require('./commissions').button(i), wl: (i) => require('./wishlist').button(i) };
 const SELECTS = { pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect, pp: (i) => require('./professions').select(i), co: (i) => require('./commissions').select(i), wl: (i) => require('./wishlist').select(i) };
-const MODALS = { qn: signup.quickName, notem: signup.noteModal, srm: signup.reserveModal, co: (i) => require('./commissions').modal(i), wl: (i) => require('./wishlist').modal(i) };
+const MODALS = { whenm: (i) => require('./raid').whenModal(i), qn: signup.quickName, notem: signup.noteModal, srm: signup.reserveModal, co: (i) => require('./commissions').modal(i), wl: (i) => require('./wishlist').modal(i) };
 
 async function autocomplete(i) {
   const focused = i.options.getFocused(true);
@@ -60,7 +60,7 @@ async function autocomplete(i) {
     const past = ['loot', 'dkp', 'attendance', 'sr'].includes(i.commandName) || sub === 'export' || sub === 'groups';
     const list = past ? raids.recent(i.guildId) : raids.upcoming(i.guildId);
     const flag = { done: ' ✅', locked: ' 🔒', open: '' };
-    options = list.map((r) => ({ name: `#${r.id} ${r.title} — ${fmt(r.start_ts, zoneFor(i))}${flag[r.status] ?? ''}`.slice(0, 100), value: r.id }));
+    options = list.map((r) => ({ name: `#${r.id} ${r.title} — ${r.flexible && r.status !== 'done' ? 'whenever' : fmt(r.start_ts, zoneFor(i))}${flag[r.status] ?? ''}`.slice(0, 100), value: r.id }));
   }
   return i.respond(options.filter((o) => o.name.toLowerCase().includes(q)).slice(0, 25));
 }
