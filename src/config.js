@@ -77,6 +77,30 @@ module.exports = {
 
   // Professions people can have on a character. primary = counts toward the usual two-profession limit.
   // These are the Classic professions; add or rename lines here if Forever changes them.
+  // Gear that raises a gathering skill past what you've trained (people tick what they have under Edit character).
+  // Only the best item in a `group` counts — e.g. one glove enchant. raidSkin: Skinning needed for raid bosses
+  // (creature level × 5, so a level-63 boss like Onyxia takes 315). From the WoW: Forever profession guides.
+  skillGear: {
+    raidSkin: 315,
+    Skinning: [
+      { id: 'pips', name: 'Pip\'s Skinner', bonus: 10, note: 'The Beast, UBRS · also a skinning knife' },
+      { id: 'shapers', name: 'Cartilage Shapers', bonus: 4 },
+      { id: 'gskin', name: 'Enchant Gloves - Skinning', bonus: 5, group: 'gloves' },
+      { id: 'gskin2', name: 'Enchant Gloves - Advanced Skinning', bonus: 10, group: 'gloves' },
+    ],
+    Mining: [
+      { id: 'mhelm', name: 'Goblin Mining Helm', bonus: 5 },
+      { id: 'mcape', name: 'Miner\'s Cape', bonus: 2 },
+      { id: 'gmine', name: 'Enchant Gloves - Mining', bonus: 2, group: 'gloves' },
+      { id: 'gmine2', name: 'Enchant Gloves - Advanced Mining', bonus: 5, group: 'gloves' },
+    ],
+    Herbalism: [
+      { id: 'hgloves', name: 'Herbalist\'s Gloves', bonus: 5 },
+      { id: 'gherb', name: 'Enchant Gloves - Herbalism', bonus: 2, group: 'gloves' },
+      { id: 'gherb2', name: 'Enchant Gloves - Advanced Herbalism', bonus: 5, group: 'gloves' },
+    ],
+  },
+
   professions: {
     Alchemy: { primary: true }, Blacksmithing: { primary: true }, Enchanting: { primary: true }, Engineering: { primary: true },
     Herbalism: { primary: true }, Leatherworking: { primary: true }, Mining: { primary: true }, Skinning: { primary: true },

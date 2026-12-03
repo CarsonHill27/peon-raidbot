@@ -139,12 +139,22 @@ function panel(c, mode = 'edit') {
   const btn = (id, label, style, opts = {}) => new ButtonBuilder().setCustomId(`rs:ed:${id}:${c.id}`).setLabel(label).setStyle(style).setDisabled(Boolean(opts.disabled));
   return {
     content: [head, `Level: **${c.level || '—'}** · Off-spec: **${offLabel}** · Professions: **${board.profText(c, ', ') || 'not set'}**`,
-      '-# Changes save as soon as you pick them. Different class? Add it as a new character.'].join('\n'),
-    components: [row(specMenu), row(offMenu), row(profMenu(c, `rs:ed:prof:${c.id}`, '⚒️ Professions — or None yet')), new ActionRowBuilder().addComponents(
+      `-# Changes save as soon as you pick them.${gearFor(c).length ? ' Add your skill level with 📈 Levels to see your total with gear.' : ''} Different class? Add it as a new character.`].join('\n'),
+    components: [row(specMenu), row(offMenu), row(profMenu(c, `rs:ed:prof:${c.id}`, '⚒️ Professions — or None yet')), ...gearRow(c), new ActionRowBuilder().addComponents(
       btn('lv', 'Levels', ButtonStyle.Primary), btn('name', 'Rename', ButtonStyle.Secondary), btn('main', c.is_main ? 'Your main' : 'Make main', ButtonStyle.Secondary, { disabled: c.is_main }),
       btn('rm', 'Remove', ButtonStyle.Danger),
     )],
   };
+}
+
+// Skill gear for their gathering professions (Skinning / Mining / Herbalism): tick what you have. Only shown when it applies.
+const gearFor = (c) => board.profsOf(c).flatMap((p) => (config.skillGear?.[p] || []).map((x) => ({ ...x, profession: p })));
+function gearRow(c) {
+  const list = gearFor(c);
+  if (!list.length) return [];
+  const mine = board.gearOf(c);
+  return [row(new StringSelectMenuBuilder().setCustomId(`rs:ed:gear:${c.id}`).setPlaceholder('🧰 Skill gear — tick what you have').setMinValues(0).setMaxValues(list.length)
+    .addOptions(list.map((x) => ({ label: x.name, value: x.id, description: `+${x.bonus} ${x.profession}${x.note ? ` · ${x.note}` : ''}`.slice(0, 100), default: mine.includes(x.id) }))))];
 }
 
 // Your own character from a button/menu id (never someone else's).
@@ -184,6 +194,9 @@ async function editSelect(i) {
     const [spec, role] = i.values[0] === 'none' ? [null, null] : i.values[0].split('|');
     if (spec && spec === c.spec && role === c.role) return say(i, 'That\'s already the main spec — pick a different one.');
     chars.setOffspec(i.guildId, i.user.id, c.id, spec, role);
+  } else if (what === 'gear') {
+    const ok = new Set(gearFor(c).map((x) => x.id));
+    chars.setGear(i.guildId, i.user.id, c.id, i.values.filter((v) => ok.has(v)));
   } else if (what === 'prof') {
     const r = readProfPick(i.values);
     if (r.error) return say(i, r.error);

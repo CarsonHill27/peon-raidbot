@@ -215,6 +215,7 @@ addMissingColumns('characters', { offspec: 'TEXT', offspec_role: 'TEXT' }); // a
 // level: character level (optional). prof_skill: "Alchemy:265,Herbalism:300" (optional). prof_set: they've answered the
 // professions question — "none yet" counts — so we stop asking.
 addMissingColumns('characters', { level: 'INTEGER', prof_skill: "TEXT NOT NULL DEFAULT ''", prof_set: 'INTEGER NOT NULL DEFAULT 0' });
+addMissingColumns('characters', { prof_gear: "TEXT NOT NULL DEFAULT ''" }); // skill-boosting gear they have (ids from config.skillGear)
 db.exec("UPDATE characters SET prof_set=1 WHERE prof_set=0 AND professions <> ''");
 addMissingColumns('raids', { flexible: 'INTEGER NOT NULL DEFAULT 0' }); // 1 = "whenever": no time yet, gauging interest
 addMissingColumns('guild_settings', {
@@ -255,6 +256,7 @@ const chars = {
   // Character level and profession skill levels; null/missing = not given.
   setLevels: (g, u, id, { level, skills }) => db.prepare('UPDATE characters SET level=?, prof_skill=? WHERE id=? AND guild_id=? AND user_id=?')
     .run(level ?? null, Object.entries(skills || {}).filter(([, n]) => n).map(([p, n]) => `${p}:${n}`).join(','), id, g, u),
+  setGear: (g, u, id, ids) => db.prepare('UPDATE characters SET prof_gear=? WHERE id=? AND guild_id=? AND user_id=?').run(ids.join(','), id, g, u),
   setOffspec: (g, u, id, spec, role) => db.prepare('UPDATE characters SET offspec=?, offspec_role=? WHERE id=? AND guild_id=? AND user_id=?').run(spec || null, spec ? role : null, id, g, u),
   // Renames a character; false if they already have another one with that name.
   rename: (g, u, id, name) => {
@@ -288,7 +290,7 @@ const RAID_DEFAULTS = {
 // Anyone who wants to know when characters change (the roster board) registers here.
 const charListeners = [];
 chars.onChange = (fn) => { charListeners.push(fn); };
-for (const k of ['upsert', 'setMain', 'remove', 'setOffspec', 'rename', 'setLevels']) {
+for (const k of ['upsert', 'setMain', 'remove', 'setOffspec', 'rename', 'setLevels', 'setGear']) {
   const inner = chars[k];
   chars[k] = (g, ...rest) => {
     const out = inner(g, ...rest);

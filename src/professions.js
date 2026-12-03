@@ -77,7 +77,9 @@ const touch = (g) => { if (g) listeners.forEach((fn) => fn(g)); };
 const setOn = (charId, profs) => {
   const c = chars.get(charId);
   const skills = (c?.prof_skill || '').split(',').filter((x) => profs.includes(x.split(':')[0])).join(',');
-  db.prepare('UPDATE characters SET professions=?, prof_skill=?, prof_set=1 WHERE id=?').run(profs.join(','), skills, charId);
+  const gearOk = new Set(profs.flatMap((p) => (config.skillGear?.[p] || []).map((x) => x.id)));
+  const gear = (c?.prof_gear || '').split(',').filter((id) => gearOk.has(id)).join(',');
+  db.prepare('UPDATE characters SET professions=?, prof_skill=?, prof_gear=?, prof_set=1 WHERE id=?').run(profs.join(','), skills, gear, charId);
   touch(chars.get(charId)?.guild_id);
 };
 

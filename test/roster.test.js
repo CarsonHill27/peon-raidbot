@@ -95,7 +95,8 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   i = await run('select', 'logan', { customId: 'rs:pick:edit', values: [String(aluzu)] });
   let p = i.out[0];
   assert.ok(p.content.includes('**Aluzu** — Discipline Priest · ⭐ main') && p.content.includes('Level: **47** · Off-spec: **none**') && p.content.includes('Professions: **Herbalism 300, Alchemy 265**'), p.content);
-  assert.deepStrictEqual(p.components.map((r) => r.components[0].custom_id), [`rs:ed:spec:${aluzu}`, `rs:ed:off:${aluzu}:edit`, `rs:ed:prof:${aluzu}`, `rs:ed:lv:${aluzu}`]);
+  assert.deepStrictEqual(p.components.map((r) => r.components[0].custom_id), [`rs:ed:spec:${aluzu}`, `rs:ed:off:${aluzu}:edit`, `rs:ed:prof:${aluzu}`, `rs:ed:gear:${aluzu}`, `rs:ed:lv:${aluzu}`]);
+  assert.deepStrictEqual(p.components[3].components[0].options.map((o) => o.label), ['Herbalist\'s Gloves', 'Enchant Gloves - Herbalism', 'Enchant Gloves - Advanced Herbalism'], 'gear only for their gathering professions');
   assert.ok(p.components[2].components[0].options.filter((o) => o.default).map((o) => o.value).join() === 'Alchemy,Herbalism', 'current professions are pre-ticked');
   assert.ok(!p.components[1].components[0].options.some((o) => o.value === 'Discipline|healer'), 'off-spec menu leaves out the main spec');
   const ed = (what, values, user = 'logan', mode = '') => run('select', user, { customId: `rs:ed:${what}:${aluzu}${mode}`, values });
@@ -124,12 +125,23 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   // the quick Off-spec button
   i = await run('select', 'logan', { customId: 'rs:pick:off', values: [String(ids.Logrog)] });
   assert.ok(i.out[0].content.includes('Off-spec: **none**') && i.out[0].components.length === 1);
+  // skill gear: Logrog skins with Pip's Skinner + a glove enchant (only the best glove enchant counts)
+  const lr = ids.Logrog;
+  i = await run('select', 'logan', { customId: 'rs:pick:edit', values: [String(lr)] });
+  const gearMenu = i.out[0].components.find((r) => r.components[0].custom_id === `rs:ed:gear:${lr}`).components[0];
+  assert.ok(gearMenu.options.some((o) => o.value === 'pips' && o.description === '+10 Skinning · The Beast, UBRS · also a skinning knife'));
+  assert.ok(gearMenu.options.some((o) => o.value === 'mhelm') && gearMenu.min_values === 0);
+  i = await run('select', 'logan', { customId: `rs:ed:gear:${lr}`, values: ['pips', 'gskin', 'gskin2', 'mhelm'] });
+  assert.ok(i.out[0].content.includes('Mining (+5 gear), Skinning (+20 gear)'), i.out[0].content);
+  await run('modal', 'logan', { customId: `rs:lv:${lr}`, fields: { level: '60', sk0: '280', sk1: '300' } });
+  assert.ok(chars.get(lr).prof_skill === 'Mining:280,Skinning:300');
+  assert.ok((await run('select', 'carson', { customId: `rs:ed:gear:${lr}`, values: [] })).text().includes('isn\'t one of your characters'));
   i = await run('select', 'logan', { customId: `rs:ed:off:${ids.Logrog}:off`, values: ['Subtlety|melee'] });
   assert.ok(i.out[0].content.includes('Off-spec: **Subtlety (Melee)**') && i.out[0].components.length === 1, 'stays on the small off-spec panel');
   // make main, then remove (asks first)
   i = await run('button', 'logan', { customId: `rs:ed:main:${ids.Logrog}` });
   assert.strictEqual(chars.main(G, 'logan').name, 'Logrog');
-  assert.ok(i.out[0].components[3].components[2].disabled, 'make-main greys out once it is the main');
+  assert.ok(i.out[0].components.at(-1).components[2].disabled, 'make-main greys out once it is the main');
   i = await run('button', 'logan', { customId: `rs:ed:rm:${aluzu}` });
   assert.ok(i.out[0].content.includes('Remove **Aluzu The Great**') && chars.list(G, 'logan').length === 2, 'nothing removed until confirmed');
   i = await run('button', 'logan', { customId: `rs:ed:back:${aluzu}` });
@@ -141,6 +153,12 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok(fe.description.includes('💚 1 healers · ⚔️ 1 dps (+1 off-spec)'), fe.description);
   assert.ok(!fe.description.includes('Aluzu'), 'only mains count');
   assert.ok(fe.fields.find((f) => f.name.includes('Melee')).value.includes('-# off-spec Subtlety ⚔️'), JSON.stringify(fe.fields));
+  assert.ok(fe.fields.find((f) => f.name.includes('Melee')).value.includes('Mining 280 +5 → 285 · Skinning 300 +20 → 320'));
+  assert.ok(fe.description.includes('🔪 **Can skin raid bosses** (315+ Skinning): Logrog (320)'), fe.description);
+  // dropping Skinning drops its gear too
+  prof.setOn(lr, ['Mining']);
+  assert.strictEqual(chars.get(lr).prof_gear, 'mhelm');
+  prof.setOn(lr, ['Mining', 'Skinning']);
   i = await run('button', 'logan', { customId: `rs:rmok:${aluzu}` });
   assert.ok(i.out[0].content.includes('Removed **Aluzu The Great**') && chars.list(G, 'logan').length === 1);
   await settle();

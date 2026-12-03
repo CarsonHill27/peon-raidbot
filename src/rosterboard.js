@@ -9,10 +9,33 @@ const view = require('./view');
 const profsOf = (c) => (c.professions || '').split(',').filter(Boolean);
 // { Alchemy: 265, ... } from "Alchemy:265,...".
 const skillsOf = (c) => Object.fromEntries((c.prof_skill || '').split(',').filter(Boolean).map((x) => x.split(':')).map(([p, n]) => [p, Number(n)]));
+// Skill-boosting gear: the ids they ticked, and the bonus for one profession (only the best item per group counts).
+const gearOf = (c) => (c.prof_gear || '').split(',').filter(Boolean);
+function gearBonus(c, p) {
+  const mine = new Set(gearOf(c));
+  const best = {};
+  let total = 0;
+  for (const x of config.skillGear?.[p] || []) {
+    if (!mine.has(x.id)) continue;
+    if (x.group) best[x.group] = Math.max(best[x.group] || 0, x.bonus);
+    else total += x.bonus;
+  }
+  return total + Object.values(best).reduce((a, b) => a + b, 0);
+}
+// Trained skill + gear (null if they never gave a skill level).
+const totalSkill = (c, p) => (skillsOf(c)[p] ? skillsOf(c)[p] + gearBonus(c, p) : null);
+const canSkinRaidBosses = (c) => profsOf(c).includes('Skinning') && (totalSkill(c, 'Skinning') || 0) >= (config.skillGear?.raidSkin || 315);
+// One profession: "Alchemy 265", "Skinning 300 +20 → 320", or "Skinning (+10 gear)" with no skill level given.
+function profPart(c, p) {
+  const skill = skillsOf(c)[p];
+  const bonus = gearBonus(c, p);
+  if (skill && bonus) return `${p} ${skill} +${bonus} → ${skill + bonus}`;
+  if (skill) return `${p} ${skill}`;
+  return bonus ? `${p} (+${bonus} gear)` : p;
+}
 // "Alchemy 265 · Herbalism" — or "no professions yet" once they've said so; empty if they never answered.
 function profText(c, sep = ' · ') {
-  const skills = skillsOf(c);
-  const list = profsOf(c).map((p) => (skills[p] ? `${p} ${skills[p]}` : p));
+  const list = profsOf(c).map((p) => profPart(c, p));
   return list.length ? list.join(sep) : c.prof_set ? 'no professions yet' : '';
 }
 const levelText = (c) => (c.level ? `lvl ${c.level} · ` : '');
@@ -37,6 +60,7 @@ function boardMessage(g) {
   const plus = (n) => (n ? ` (+${n} off-spec)` : '');
   const classes = Object.keys(config.classes).map((k) => [k, mains.filter((c) => c.class === k).length]).filter(([, n]) => n);
   const thanks = config.roster?.thanks;
+  const bossSkinners = all.filter(canSkinRaidBosses);
 
   const embed = new EmbedBuilder().setColor(0x5865f2)
     .setTitle(`📜 ${config.guild.name} — Guild Roster`)
@@ -46,6 +70,7 @@ function boardMessage(g) {
         : '*Nobody is on the roster yet — be the first!*',
       'Press **Add a character** to get on it. **Edit character** changes spec, off-spec, professions, name or your main. Professions also come from <#professions>.'
         .replace('<#professions>', settings.get(g).professions_channel_id ? `<#${settings.get(g).professions_channel_id}>` : '#professions'),
+      bossSkinners.length ? `🔪 **Can skin raid bosses** (${config.skillGear.raidSkin}+ Skinning): ${bossSkinners.map((c) => `${view.plain(c.name, 24)} (${totalSkill(c, 'Skinning')})`).join(', ')}` : null,
       thanks || null,
     ].filter(Boolean).join('\n\n'))
     .setFooter({ text: `Updates by itself · ${view.TAG}` });
@@ -99,4 +124,4 @@ function start(c) {
   for (const s of settings.withRoster()) update(s.guild_id);
 }
 
-module.exports = { boardMessage, update, touch, start, profsOf, skillsOf, profText };
+module.exports = { boardMessage, update, touch, start, profsOf, skillsOf, profText, gearOf, gearBonus, totalSkill, canSkinRaidBosses };
