@@ -1,8 +1,9 @@
-// Buttons on the roster: add a character (class → spec → name), and edit your own (spec, off-spec, professions, name,
-// main, remove).
+// Buttons on the roster: add a character (class → spec → name → professions), and edit your own (spec, off-spec,
+// professions, levels, name, main, remove). The professions step is also shown after a first raid signup and /char add.
 const { ActionRowBuilder, StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ButtonBuilder, ButtonStyle } = require('discord.js');
 const config = require('../config');
 const { chars } = require('../db');
+const board = require('../rosterboard');
 const view = require('../view');
 const prof = require('../professions');
 const { EPHEMERAL, say, log, syncDiscordRoles } = require('../services');
@@ -37,6 +38,7 @@ function specSelect(i) {
   const modal = new ModalBuilder().setCustomId(`rs:name:${cls}:${spec}:${role}`).setTitle(view.cut(`${spec} ${cls}`, 45)).addComponents(
     input('name', 'Character name', { required: true, min: 2, max: 24 }),
     input('main', 'Is this your main? (yes / no)', { max: 3, placeholder: 'Your first character is your main automatically' }),
+    input('level', 'Level (optional)', { max: 2, placeholder: '1–60' }),
   );
   return i.showModal(modal);
 }
@@ -48,15 +50,72 @@ async function nameModal(i) {
   if (r.error) return done(r.error);
   const name = tidyName(i.fields.getTextInputValue('name'));
   if (badName(name)) return done(`${badName(name)} Press **Add a character** to try again.`);
-  let main = '';
-  try { main = i.fields.getTextInputValue('main').trim().toLowerCase(); } catch { /* left blank */ }
+  const field = (k) => { try { return i.fields.getTextInputValue(k).trim(); } catch { return ''; } };
+  const main = field('main').toLowerCase();
+  const level = field('level') ? levelFrom(field('level'), MAX_LEVEL) : null;
+  if (level === false) return done(`"${field('level')}" isn't a level — use 1 to ${MAX_LEVEL}, or leave it blank. Press **Add a character** to try again.`);
   const existed = Boolean(chars.byName(i.guildId, i.user.id, name));
   const c = chars.upsert(i.guildId, i.user.id, { name, cls, spec, role: r.role, makeMain: /^y/.test(main) });
   prof.applyClaims(i.guildId, i.user.id); // professions they posted before having a character
   await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
   await log(i.client, i.guildId, `📜 <@${i.user.id}> ${existed ? 'updated' : 'added'} ${c.name} (${spec} ${cls}) on the roster`);
-  const isMain = chars.get(c.id).is_main;
-  return done(`${config.classes[cls].emoji} ${existed ? 'Updated' : 'Added'} **${c.name}** — ${spec} ${cls}${isMain ? ', your main' : ', an alt'}. The roster updates in a moment.`);
+  if (level) chars.setLevels(i.guildId, i.user.id, c.id, { level, skills: board.skillsOf(chars.get(c.id)) });
+  const fresh = chars.get(c.id);
+  const lead = `${config.classes[cls].emoji} ${existed ? 'Updated' : 'Added'} **${c.name}** — ${spec} ${cls}${fresh.is_main ? ', your main' : ', an alt'}.`;
+  if (!fresh.prof_set) return respond(i, setupPrompt(fresh, lead)); // professions are part of setup
+  return done(`${lead} The roster updates in a moment.`);
+}
+
+// ---------- the professions step (part of setting up a character) ----------
+const NONE = '__none__';
+const MAX_LEVEL = 60;
+const MAX_SKILL = 300;
+// "47" → 47; blank → null; anything else (or out of range) → false.
+const levelFrom = (text, max) => {
+  const t = String(text ?? '').trim();
+  if (!t) return null;
+  const n = Number(t);
+  return Number.isInteger(n) && n >= 1 && n <= max ? n : false;
+};
+// Updates the message the button/menu was on, or replies if there isn't one.
+const respond = (i, payload) => (i.isFromMessage?.() || i.isMessageComponent?.() ? i.update(payload) : i.reply({ ...payload, ...EPHEMERAL }));
+
+// Every profession plus "None yet", with what they have pre-ticked. Picking is required — "None yet" is an answer.
+function profMenu(c, customId, placeholder) {
+  const mine = board.profsOf(c);
+  return new StringSelectMenuBuilder().setCustomId(customId).setPlaceholder(placeholder).setMinValues(1).setMaxValues(Object.keys(config.professions).length + 1)
+    .addOptions([
+      { label: 'None yet — just leveling', value: NONE, emoji: '🌱', default: Boolean(c.prof_set && !mine.length) },
+      ...Object.entries(config.professions).map(([p, d]) => ({ label: p, value: p, description: d.primary ? 'Primary' : 'Secondary', default: mine.includes(p) })),
+    ]);
+}
+function setupPrompt(c, lead = '') {
+  return {
+    content: `${lead ? `${lead}
+` : ''}**Last step — ${view.plain(c.name, 24)}'s professions?** Pick all that apply, or **None yet** if you're just leveling.`,
+    components: [row(profMenu(c, `rs:setup:${c.id}`, '⚒️ Professions — or None yet'))],
+  };
+}
+// Checks a professions pick; returns { picked } or { error }.
+function readProfPick(values) {
+  const picked = values.filter((p) => config.professions[p]);
+  const primaries = picked.filter((p) => config.professions[p].primary);
+  if (primaries.length > PRIMARY_MAX) return { error: `A character can only have ${PRIMARY_MAX} primary professions (you picked ${primaries.join(', ')}). Cooking, First Aid and Fishing don't count.` };
+  return { picked };
+}
+async function setupSelect(i) {
+  const c = ownChar(i, i.customId.split(':')[2]);
+  if (!c) return say(i, 'That isn\'t one of your characters (or it was removed).');
+  const r = readProfPick(i.values);
+  if (r.error) return say(i, r.error);
+  prof.setOn(c.id, r.picked);
+  const fresh = chars.get(c.id);
+  const btn = (id, label, style, emoji) => new ButtonBuilder().setCustomId(`rs:ed:${id}:${c.id}`).setLabel(label).setStyle(style).setEmoji(emoji);
+  return i.update({
+    content: `✅ **${view.plain(c.name, 24)}** is all set — ${board.profText(fresh, ', ')}. You're on the roster.
+-# Optional: add your level${r.picked.length ? ' and profession skill' : ''} — or change anything later with **Edit character** on the roster.`,
+    components: [new ActionRowBuilder().addComponents(btn('lv', 'Levels', ButtonStyle.Primary, '📈'), btn('back', 'More edits', ButtonStyle.Secondary, '✏️'))],
+  });
 }
 
 // ---------- editing your characters ----------
@@ -64,7 +123,6 @@ async function nameModal(i) {
 // "off" mode is the quick Off-spec button: just the off-spec menu.
 const specOptions = (c, pick) => Object.entries(config.classes[c.class]?.specs || {}).flatMap(([spec, rolesFor]) =>
   rolesFor.map((r) => ({ label: `${spec} — ${config.roles[r].name}`, value: `${spec}|${r}`, emoji: config.roles[r].emoji, default: pick(spec, r) })));
-const profsOf = (c) => (c.professions || '').split(',').filter(Boolean);
 const PRIMARY_MAX = 2;
 
 function panel(c, mode = 'edit') {
@@ -78,16 +136,12 @@ function panel(c, mode = 'edit') {
   }
   const specMenu = new StringSelectMenuBuilder().setCustomId(`rs:ed:spec:${c.id}`).setPlaceholder('🎯 Main spec')
     .addOptions(specOptions(c, (spec, r) => spec === c.spec && r === c.role));
-  const mine = profsOf(c);
-  const profMenu = new StringSelectMenuBuilder().setCustomId(`rs:ed:prof:${c.id}`).setPlaceholder('⚒️ Professions (pick all that apply)')
-    .setMinValues(0).setMaxValues(Object.keys(config.professions).length)
-    .addOptions(Object.entries(config.professions).map(([p, d]) => ({ label: p, value: p, description: d.primary ? 'Primary' : 'Secondary', default: mine.includes(p) })));
   const btn = (id, label, style, opts = {}) => new ButtonBuilder().setCustomId(`rs:ed:${id}:${c.id}`).setLabel(label).setStyle(style).setDisabled(Boolean(opts.disabled));
   return {
-    content: [head, `Off-spec: **${offLabel}** · Professions: **${mine.length ? mine.join(', ') : 'none'}**`,
+    content: [head, `Level: **${c.level || '—'}** · Off-spec: **${offLabel}** · Professions: **${board.profText(c, ', ') || 'not set'}**`,
       '-# Changes save as soon as you pick them. Different class? Add it as a new character.'].join('\n'),
-    components: [row(specMenu), row(offMenu), row(profMenu), new ActionRowBuilder().addComponents(
-      btn('name', 'Rename', ButtonStyle.Secondary), btn('main', c.is_main ? 'Your main' : 'Make main', ButtonStyle.Secondary, { disabled: c.is_main }),
+    components: [row(specMenu), row(offMenu), row(profMenu(c, `rs:ed:prof:${c.id}`, '⚒️ Professions — or None yet')), new ActionRowBuilder().addComponents(
+      btn('lv', 'Levels', ButtonStyle.Primary), btn('name', 'Rename', ButtonStyle.Secondary), btn('main', c.is_main ? 'Your main' : 'Make main', ButtonStyle.Secondary, { disabled: c.is_main }),
       btn('rm', 'Remove', ButtonStyle.Danger),
     )],
   };
@@ -131,10 +185,9 @@ async function editSelect(i) {
     if (spec && spec === c.spec && role === c.role) return say(i, 'That\'s already the main spec — pick a different one.');
     chars.setOffspec(i.guildId, i.user.id, c.id, spec, role);
   } else if (what === 'prof') {
-    const picked = i.values.filter((p) => config.professions[p]);
-    const primaries = picked.filter((p) => config.professions[p].primary);
-    if (primaries.length > PRIMARY_MAX) return say(i, `A character can only have ${PRIMARY_MAX} primary professions (you picked ${primaries.join(', ')}). Cooking, First Aid and Fishing don't count.`);
-    prof.setOn(c.id, picked);
+    const r = readProfPick(i.values);
+    if (r.error) return say(i, r.error);
+    prof.setOn(c.id, r.picked);
   } else return undefined;
   return i.update(panel(chars.get(c.id), mode === 'off' ? 'off' : 'edit'));
 }
@@ -163,7 +216,38 @@ async function editButton(i) {
     });
   }
   if (what === 'back') return i.update(panel(c));
+  if (what === 'lv') {
+    const skills = board.skillsOf(c);
+    const input = (id, label, value, max) => {
+      const t = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(TextInputStyle.Short).setRequired(false).setMaxLength(max);
+      if (value) t.setValue(String(value));
+      return new ActionRowBuilder().addComponents(t);
+    };
+    const profs = board.profsOf(c).slice(0, 4); // a form holds 5 boxes: level + up to 4 professions
+    return i.showModal(new ModalBuilder().setCustomId(`rs:lv:${c.id}`).setTitle(view.cut(`${c.name} — levels`, 45)).addComponents(
+      input('level', `Character level (1–${MAX_LEVEL}, optional)`, c.level, 2),
+      ...profs.map((p, n) => input(`sk${n}`, view.cut(`${p} skill (1–${MAX_SKILL}, optional)`, 45), skills[p], 3)),
+    ));
+  }
   return undefined;
+}
+
+async function levelsModal(i) {
+  const c = ownChar(i, i.customId.split(':')[2]);
+  if (!c) return say(i, 'That isn\'t one of your characters (or it was removed).');
+  const field = (k) => { try { return i.fields.getTextInputValue(k); } catch { return ''; } };
+  const level = levelFrom(field('level'), MAX_LEVEL);
+  if (level === false) return say(i, `"${field('level').trim()}" isn't a level — use 1 to ${MAX_LEVEL}, or leave it blank.`);
+  const skills = {};
+  const profs = board.profsOf(c).slice(0, 4);
+  for (const [n, p] of profs.entries()) {
+    const v = levelFrom(field(`sk${n}`), MAX_SKILL);
+    if (v === false) return say(i, `"${field(`sk${n}`).trim()}" isn't a ${p} skill — use 1 to ${MAX_SKILL}, or leave it blank.`);
+    if (v) skills[p] = v;
+  }
+  for (const [p, v] of Object.entries(board.skillsOf(c))) if (!profs.includes(p) && board.profsOf(c).includes(p)) skills[p] = v; // ones not in the form
+  chars.setLevels(i.guildId, i.user.id, c.id, { level, skills });
+  return respond(i, panel(chars.get(c.id)));
 }
 
 async function renameModal(i) {
@@ -202,12 +286,14 @@ function select(i) {
   if (action === 'spec') return specSelect(i);
   if (action === 'pick') return pickSelect(i);
   if (action === 'ed') return editSelect(i);
+  if (action === 'setup') return setupSelect(i);
   return undefined;
 }
 function modal(i) {
   if (i.customId.startsWith('rs:name:')) return nameModal(i);
   if (i.customId.startsWith('rs:nm:')) return renameModal(i);
+  if (i.customId.startsWith('rs:lv:')) return levelsModal(i);
   return undefined;
 }
 
-module.exports = { button, select, modal };
+module.exports = { button, select, modal, setupPrompt };

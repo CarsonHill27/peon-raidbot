@@ -2,7 +2,7 @@
 const { EmbedBuilder, MessageFlags } = require('discord.js');
 const config = require('../config');
 const { chars, raids, signups, prefs } = require('../db');
-const { say, syncDiscordRoles, refreshRaid, zoneFor } = require('../services');
+const { EPHEMERAL, say, syncDiscordRoles, refreshRaid, zoneFor } = require('../services');
 const { isZone } = require('../time');
 const prof = require('../professions');
 const view = require('../view');
@@ -41,6 +41,8 @@ async function charCommand(i) {
     if (picked.includes(c.name)) notes.push(`⚒️ Added the professions you posted earlier: ${prof.list(chars.get(c.id).professions).join(', ')}`);
     if (r.choice) notes.push(`-# ${spec} can also be ${config.classes[cls].specs[spec].slice(1).map((x) => config.roles[x].name).join('/')} — run this again with the **role** option to switch.`);
     if (c.is_main && !(await syncDiscordRoles(i.member, c))) notes.push('-# (Couldn\'t update your Discord roles — an admin needs to run `/setup roles` and put my role above them.)');
+    const fresh = chars.get(c.id);
+    if (!fresh.prof_set) return i.reply({ ...require('./rosterboard').setupPrompt(fresh, [`Saved ${view.describeChar(c)}`, ...notes].join('\n')), ...EPHEMERAL });
     return say(i, [`Saved ${view.describeChar(c)}`, ...notes].join('\n'));
   }
 

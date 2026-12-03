@@ -7,6 +7,15 @@ const { chars, settings } = require('./db');
 const view = require('./view');
 
 const profsOf = (c) => (c.professions || '').split(',').filter(Boolean);
+// { Alchemy: 265, ... } from "Alchemy:265,...".
+const skillsOf = (c) => Object.fromEntries((c.prof_skill || '').split(',').filter(Boolean).map((x) => x.split(':')).map(([p, n]) => [p, Number(n)]));
+// "Alchemy 265 · Herbalism" — or "no professions yet" once they've said so; empty if they never answered.
+function profText(c, sep = ' · ') {
+  const skills = skillsOf(c);
+  const list = profsOf(c).map((p) => (skills[p] ? `${p} ${skills[p]}` : p));
+  return list.length ? list.join(sep) : c.prof_set ? 'no professions yet' : '';
+}
+const levelText = (c) => (c.level ? `lvl ${c.level} · ` : '');
 
 function boardMessage(g) {
   const all = chars.all(g);
@@ -16,10 +25,10 @@ function boardMessage(g) {
     const alts = altsOf(c.user_id);
     const extra = [
       c.offspec ? `off-spec ${c.offspec} ${config.roles[c.offspec_role]?.emoji || ''}`.trim() : null,
-      profsOf(c).join(' · '),
-      alts.length ? `alts: ${alts.map((a) => `${view.classEmoji(a.class)} ${view.plain(a.name, 20)}`).join(', ')}` : null,
+      profText(c),
+      alts.length ? `alts: ${alts.map((a) => `${view.classEmoji(a.class)} ${view.plain(a.name, 20)}${a.level ? ` ${a.level}` : ''}`).join(', ')}` : null,
     ].filter(Boolean).join(' — ');
-    return `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** · ${c.spec} ${c.class} · <@${c.user_id}>${extra ? `\n-# ${extra}` : ''}`;
+    return `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** · ${levelText(c)}${c.spec} ${c.class} · <@${c.user_id}>${extra ? `\n-# ${extra}` : ''}`;
   };
   const byRole = (r) => mains.filter((c) => c.role === r);
   const dps = byRole('melee').length + byRole('ranged').length;
@@ -90,4 +99,4 @@ function start(c) {
   for (const s of settings.withRoster()) update(s.guild_id);
 }
 
-module.exports = { boardMessage, update, touch, start };
+module.exports = { boardMessage, update, touch, start, profsOf, skillsOf, profText };

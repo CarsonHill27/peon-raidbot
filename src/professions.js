@@ -73,8 +73,11 @@ const listeners = [];
 const onChange = (fn) => { listeners.push(fn); };
 const touch = (g) => { if (g) listeners.forEach((fn) => fn(g)); };
 
+// Saves a character's professions (an empty list = "none yet"), and drops skill levels for ones they no longer have.
 const setOn = (charId, profs) => {
-  db.prepare('UPDATE characters SET professions=? WHERE id=?').run(profs.join(','), charId);
+  const c = chars.get(charId);
+  const skills = (c?.prof_skill || '').split(',').filter((x) => profs.includes(x.split(':')[0])).join(',');
+  db.prepare('UPDATE characters SET professions=?, prof_skill=?, prof_set=1 WHERE id=?').run(profs.join(','), skills, charId);
   touch(chars.get(charId)?.guild_id);
 };
 

@@ -33,20 +33,49 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok(specs.includes('Shadow|ranged'));
   i = await run('select', 'logan', { customId: 'rs:spec:Priest', values: ['Shadow|ranged'] });
   assert.strictEqual(i.modal.custom_id, 'rs:name:Priest:Shadow:ranged');
-  i = await run('modal', 'logan', { customId: 'rs:name:Priest:Shadow:ranged', fields: { name: 'aluzu', main: '' } });
+  assert.strictEqual(i.modal.components[2].components[0].label, 'Level (optional)');
+  assert.ok((await run('modal', 'logan', { customId: 'rs:name:Priest:Shadow:ranged', fields: { name: 'aluzu', main: '', level: '99' } })).text().includes('isn\'t a level'));
+  assert.ok(!chars.main(G, 'logan'), 'nothing saved on a bad level');
+  i = await run('modal', 'logan', { customId: 'rs:name:Priest:Shadow:ranged', fields: { name: 'aluzu', main: '', level: '42' } });
   assert.ok(i.text().includes('Added **Aluzu** — Shadow Priest, your main'), i.text());
+  // setup isn't finished until professions are answered
+  assert.ok(i.text().includes('Last step — Aluzu\'s professions?'));
+  const step = i.out[0].components[0].components[0];
+  assert.ok(step.custom_id === `rs:setup:${chars.main(G, 'logan').id}` && step.min_values === 1 && step.options[0].label === 'None yet — just leveling');
+  assert.strictEqual(chars.main(G, 'logan').level, 42);
+  i = await run('select', 'logan', { customId: step.custom_id, values: ['__none__'] });
+  assert.ok(i.out[0].content.includes('**Aluzu** is all set — no professions yet'), i.out[0].content);
+  assert.ok(chars.main(G, 'logan').prof_set === 1 && chars.main(G, 'logan').professions === '');
+  assert.deepStrictEqual(i.out[0].components[0].components.map((b) => b.label), ['Levels', 'More edits']);
   // characters added anywhere else show up too (here: like /char add or a raid signup would)
   chars.upsert(G, 'carson', { name: 'Carsonchills', cls: 'Shaman', spec: 'Restoration', role: 'healer' });
   chars.upsert(G, 'm3tro', { name: 'Metro', cls: 'Warrior', spec: 'Protection', role: 'tank' });
   i = await run('modal', 'logan', { customId: 'rs:name:Rogue:Combat:melee', fields: { name: 'Logrog', main: 'no' } });
   assert.ok(i.text().includes('an alt'));
+  // picking professions in setup: too many primaries refused; "None yet" alongside real ones is ignored
+  const rogue = chars.byName(G, 'logan', 'Logrog');
+  assert.ok((await run('select', 'logan', { customId: `rs:setup:${rogue.id}`, values: ['Mining', 'Skinning', 'Herbalism'] })).text().includes('only have 2 primary'));
+  assert.ok((await run('select', 'carson', { customId: `rs:setup:${rogue.id}`, values: ['Mining'] })).text().includes('isn\'t one of your characters'));
+  i = await run('select', 'logan', { customId: `rs:setup:${rogue.id}`, values: ['__none__', 'Mining', 'Skinning'] });
+  assert.ok(i.out[0].content.includes('all set — Mining, Skinning'));
   prof.setOn(chars.main(G, 'logan').id, ['Herbalism', 'Alchemy']);
+  // levels: character level + profession skill, all optional
+  const al = chars.main(G, 'logan').id;
+  i = await run('button', 'logan', { customId: `rs:ed:lv:${al}` });
+  assert.deepStrictEqual(i.modal.components.map((r) => r.components[0].label), ['Character level (1–60, optional)', 'Herbalism skill (1–300, optional)', 'Alchemy skill (1–300, optional)']);
+  assert.strictEqual(i.modal.components[0].components[0].value, '42');
+  assert.ok((await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', sk0: '301', sk1: '' } })).text().includes('isn\'t a Herbalism skill'));
+  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', sk0: '300', sk1: '265' } });
+  assert.ok(chars.get(al).level === 47 && chars.get(al).prof_skill === 'Herbalism:300,Alchemy:265');
+  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '', sk0: '300', sk1: '' } });
+  assert.ok(chars.get(al).level === null && chars.get(al).prof_skill === 'Herbalism:300', 'blank clears');
+  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', sk0: '300', sk1: '265' } });
   await settle();
   assert.strictEqual(ch.sent.length, 1, 'edits the same message, never posts a new one');
   const e = board().embeds[0];
   assert.ok(e.description.includes('**3 members** · 🛡️ 1 tanks · 💚 1 healers · ⚔️ 1 dps'), e.description);
   const field = (start) => e.fields.find((f) => f.name.includes(start)).value;
-  assert.ok(field('Ranged').includes('**Aluzu** · Shadow Priest · <@logan>') && field('Ranged').includes('-# Herbalism · Alchemy — alts:') && field('Ranged').includes('Logrog'), field('Ranged'));
+  assert.ok(field('Ranged').includes('**Aluzu** · lvl 47 · Shadow Priest · <@logan>') && field('Ranged').includes('-# Herbalism 300 · Alchemy 265 — alts:') && field('Ranged').includes('Logrog'), field('Ranged'));
   assert.ok(field('Tank').includes('**Metro**') && field('Heal').includes('**Carsonchills**'));
   assert.ok(!field('Melee').includes('Logrog'), 'alts are listed under their main, not as members');
 
@@ -65,8 +94,8 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok((await run('select', 'carson', { customId: 'rs:pick:edit', values: [String(aluzu)] })).text().includes('isn\'t one of your characters'));
   i = await run('select', 'logan', { customId: 'rs:pick:edit', values: [String(aluzu)] });
   let p = i.out[0];
-  assert.ok(p.content.includes('**Aluzu** — Discipline Priest · ⭐ main') && p.content.includes('Off-spec: **none**') && p.content.includes('Professions: **Herbalism, Alchemy**'), p.content);
-  assert.deepStrictEqual(p.components.map((r) => r.components[0].custom_id), [`rs:ed:spec:${aluzu}`, `rs:ed:off:${aluzu}:edit`, `rs:ed:prof:${aluzu}`, `rs:ed:name:${aluzu}`]);
+  assert.ok(p.content.includes('**Aluzu** — Discipline Priest · ⭐ main') && p.content.includes('Level: **47** · Off-spec: **none**') && p.content.includes('Professions: **Herbalism 300, Alchemy 265**'), p.content);
+  assert.deepStrictEqual(p.components.map((r) => r.components[0].custom_id), [`rs:ed:spec:${aluzu}`, `rs:ed:off:${aluzu}:edit`, `rs:ed:prof:${aluzu}`, `rs:ed:lv:${aluzu}`]);
   assert.ok(p.components[2].components[0].options.filter((o) => o.default).map((o) => o.value).join() === 'Alchemy,Herbalism', 'current professions are pre-ticked');
   assert.ok(!p.components[1].components[0].options.some((o) => o.value === 'Discipline|healer'), 'off-spec menu leaves out the main spec');
   const ed = (what, values, user = 'logan', mode = '') => run('select', user, { customId: `rs:ed:${what}:${aluzu}${mode}`, values });
@@ -80,7 +109,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   // professions: too many primaries is refused; secondaries are fine
   assert.ok((await ed('prof', ['Alchemy', 'Herbalism', 'Mining'])).text().includes('only have 2 primary'));
   i = await ed('prof', ['Alchemy', 'Herbalism', 'Cooking', 'First Aid']);
-  assert.ok(i.out[0].content.includes('Professions: **Alchemy, Herbalism, Cooking, First Aid**'));
+  assert.ok(i.out[0].content.includes('Professions: **Alchemy 265, Herbalism 300, Cooking, First Aid**'));
   // switching the main spec to the off-spec clears the off-spec
   await ed('spec', ['Holy|healer']);
   assert.ok(chars.get(aluzu).spec === 'Holy' && !chars.get(aluzu).offspec);
@@ -100,7 +129,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   // make main, then remove (asks first)
   i = await run('button', 'logan', { customId: `rs:ed:main:${ids.Logrog}` });
   assert.strictEqual(chars.main(G, 'logan').name, 'Logrog');
-  assert.ok(i.out[0].components[3].components[1].disabled, 'make-main greys out once it is the main');
+  assert.ok(i.out[0].components[3].components[2].disabled, 'make-main greys out once it is the main');
   i = await run('button', 'logan', { customId: `rs:ed:rm:${aluzu}` });
   assert.ok(i.out[0].content.includes('Remove **Aluzu The Great**') && chars.list(G, 'logan').length === 2, 'nothing removed until confirmed');
   i = await run('button', 'logan', { customId: `rs:ed:back:${aluzu}` });

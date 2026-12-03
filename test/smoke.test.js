@@ -128,6 +128,7 @@ const now = () => Math.floor(Date.now() / 1000);
   i = await run('modal', 'newbie', { customId: i.modal.custom_id, fields: { name: 'totemtank' } });
   assert.strictEqual(status(B, 'newbie'), 'confirmed');
   assert.strictEqual(chars.main('G1', 'newbie').name, 'Totemtank');
+  assert.ok(i.out[0].components[0].components[0].custom_id.startsWith('rs:setup:'), 'first signup finishes with the professions step');
   assert.ok(i.text().includes('soft reserves'), 'SR nudge shown');
 
   // third tank → auto bench (cap 2)

@@ -40,7 +40,14 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(w.channel('lfg').sent.at(-1).payload.content.includes('is gauging interest in **Scholomance** — no time yet'));
 
   // people show interest
-  await run('button', 'logan', { customId: `su:${run1.id}:confirmed` });
+  i = await run('button', 'logan', { customId: `su:${run1.id}:confirmed` });
+  // a character that never answered the professions question gets asked with the signup (the signup still counts)
+  const ask = i.out.at(-1);
+  assert.ok(ask.content.includes('Last step — Logan\'s professions?') && ask.components[0].components[0].custom_id.startsWith('rs:setup:'), JSON.stringify(ask));
+  assert.ok(signups.get(run1.id, 'logan'));
+  await run('select', 'logan', { customId: ask.components[0].components[0].custom_id, values: ['__none__'] });
+  i = await run('button', 'logan', { customId: `su:${run1.id}:confirmed` });
+  assert.ok(!JSON.stringify(i.out).includes('rs:setup:'), 'answered once, never asked again');
   await run('button', 'zillux', { customId: `su:${run1.id}:tentative` });
   assert.ok(signups.forRaid(run1.id).length === 3);
 

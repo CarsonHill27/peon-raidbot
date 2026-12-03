@@ -67,7 +67,10 @@ async function signupButton(i) {
   await log(i.client, raid.guild_id, `📋 <@${i.user.id}> → **${STATUS_WORD[result.status]}**${c ? ` (${c.name})` : ''} on #${raid.id} ${raid.title}`);
 
   const notes = notices(raid, i.user.id, c, result, !current, myChars.length);
-  if (notes.length) await say(i, notes.join('\n'));
+  if (c && !c.prof_set && wanted !== 'absent') {
+    const step = require('./rosterboard').setupPrompt(c, notes.join('\n'));
+    await i.followUp({ ...step, ...EPHEMERAL });
+  } else if (notes.length) await say(i, notes.join('\n'));
 }
 
 async function leaveButton(i) {
@@ -118,7 +121,7 @@ async function quickSpec(i) {
 
 async function quickName(i) {
   const [, raidId, wanted, cls, spec, role] = i.customId.split(':');
-  const done = (content) => (i.isFromMessage() ? i.update({ content, components: [] }) : i.reply({ content, ...EPHEMERAL }));
+  const done = (content, components = []) => (i.isFromMessage() ? i.update({ content, components }) : i.reply({ content, components, ...EPHEMERAL }));
   const r = resolveRole(cls, spec, role);
   if (r.error) return done(r.error);
   const name = tidyName(i.fields.getTextInputValue('name'));
@@ -134,7 +137,13 @@ async function quickName(i) {
   await announcePromotions(i.client, raid, result.promoted);
   await log(i.client, raid.guild_id, `📋 <@${i.user.id}> → **${STATUS_WORD[result.status]}** (${c.name}, new character) on #${raid.id} ${raid.title}`);
   const notes = notices(raid, i.user.id, c, result, false, 1);
-  return done([`Saved ${view.describeChar(c)} and you're **${STATUS_WORD[result.status]}** for ${raid.title}.`, ...notes, '-# Add alts any time with `/char add`.'].join('\n'));
+  const lead = [`Saved ${view.describeChar(c)} and you're **${STATUS_WORD[result.status]}** for ${raid.title}.`, ...notes].join('\n');
+  const fresh = chars.get(c.id);
+  if (!fresh.prof_set) { // finish setting up the character: professions (or "None yet")
+    const step = require('./rosterboard').setupPrompt(fresh, lead);
+    return done(step.content, step.components);
+  }
+  return done(`${lead}\n-# Add alts any time with \`/char add\`.`);
 }
 
 // ---------- character swap ----------
