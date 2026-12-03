@@ -211,6 +211,7 @@ addMissingColumns('raids', {
 addMissingColumns('signups', { note: 'TEXT', group_no: 'INTEGER' });
 addMissingColumns('raids', { started: 'INTEGER NOT NULL DEFAULT 0', voice_channel_id: 'TEXT', created_ts: 'INTEGER', quests_msg_id: 'TEXT' });
 addMissingColumns('user_prefs', { tz: 'TEXT' });
+addMissingColumns('characters', { offspec: 'TEXT', offspec_role: 'TEXT' }); // a second spec they can play (shown on the roster)
 addMissingColumns('raids', { flexible: 'INTEGER NOT NULL DEFAULT 0' }); // 1 = "whenever": no time yet, gauging interest
 addMissingColumns('guild_settings', {
   raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT', professions_channel_id: 'TEXT', professions_panel_id: 'TEXT', commissions_channel_id: 'TEXT', commissions_panel_id: 'TEXT',
@@ -247,6 +248,14 @@ const chars = {
     return chars.get(id);
   }),
   setMain: (g, u, id) => db.prepare('UPDATE characters SET is_main = (id = ?) WHERE guild_id=? AND user_id=?').run(id, g, u),
+  setOffspec: (g, u, id, spec, role) => db.prepare('UPDATE characters SET offspec=?, offspec_role=? WHERE id=? AND guild_id=? AND user_id=?').run(spec || null, spec ? role : null, id, g, u),
+  // Renames a character; false if they already have another one with that name.
+  rename: (g, u, id, name) => {
+    const clash = chars.byName(g, u, name);
+    if (clash && clash.id !== id) return false;
+    db.prepare('UPDATE characters SET name=? WHERE id=? AND guild_id=? AND user_id=?').run(name, id, g, u);
+    return true;
+  },
   setAttune: (id, key, done) => {
     const c = chars.get(id);
     const set = new Set(c.attunes.split(',').filter(Boolean));
@@ -272,7 +281,7 @@ const RAID_DEFAULTS = {
 // Anyone who wants to know when characters change (the roster board) registers here.
 const charListeners = [];
 chars.onChange = (fn) => { charListeners.push(fn); };
-for (const k of ['upsert', 'setMain', 'remove']) {
+for (const k of ['upsert', 'setMain', 'remove', 'setOffspec', 'rename']) {
   const inner = chars[k];
   chars[k] = (g, ...rest) => {
     const out = inner(g, ...rest);

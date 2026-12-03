@@ -15,6 +15,7 @@ function boardMessage(g) {
   const line = (c) => {
     const alts = altsOf(c.user_id);
     const extra = [
+      c.offspec ? `off-spec ${c.offspec} ${config.roles[c.offspec_role]?.emoji || ''}`.trim() : null,
       profsOf(c).join(' · '),
       alts.length ? `alts: ${alts.map((a) => `${view.classEmoji(a.class)} ${view.plain(a.name, 20)}`).join(', ')}` : null,
     ].filter(Boolean).join(' — ');
@@ -22,6 +23,9 @@ function boardMessage(g) {
   };
   const byRole = (r) => mains.filter((c) => c.role === r);
   const dps = byRole('melee').length + byRole('ranged').length;
+  // People whose off-spec covers a role, e.g. "🛡️ 2 tanks (+1 off-spec)".
+  const off = (...roles) => mains.filter((c) => roles.includes(c.offspec_role) && !roles.includes(c.role)).length;
+  const plus = (n) => (n ? ` (+${n} off-spec)` : '');
   const classes = Object.keys(config.classes).map((k) => [k, mains.filter((c) => c.class === k).length]).filter(([, n]) => n);
   const thanks = config.roster?.thanks;
 
@@ -29,9 +33,9 @@ function boardMessage(g) {
     .setTitle(`📜 ${config.guild.name} — Guild Roster`)
     .setDescription([
       mains.length
-        ? `**${mains.length} members** · 🛡️ ${byRole('tank').length} tanks · 💚 ${byRole('healer').length} healers · ⚔️ ${dps} dps\n${classes.map(([k, n]) => `${view.classEmoji(k)} ${n}`).join('  ')}`
+        ? `**${mains.length} members** · 🛡️ ${byRole('tank').length} tanks${plus(off('tank'))} · 💚 ${byRole('healer').length} healers${plus(off('healer'))} · ⚔️ ${dps} dps${plus(off('melee', 'ranged'))}\n${classes.map(([k, n]) => `${view.classEmoji(k)} ${n}`).join('  ')}`
         : '*Nobody is on the roster yet — be the first!*',
-      'Press **Add a character** to get on it (or change your spec — same name updates it). Professions come from <#professions> / `/char professions`.'
+      'Press **Add a character** to get on it. **Edit character** changes spec, off-spec, professions, name or your main. Professions also come from <#professions>.'
         .replace('<#professions>', settings.get(g).professions_channel_id ? `<#${settings.get(g).professions_channel_id}>` : '#professions'),
       thanks || null,
     ].filter(Boolean).join('\n\n'))
@@ -45,7 +49,9 @@ function boardMessage(g) {
   const b = (id, label, style, emoji) => new ButtonBuilder().setCustomId(`rs:${id}`).setLabel(label).setStyle(style).setEmoji(emoji);
   return {
     embeds: [embed],
-    components: [new ActionRowBuilder().addComponents(b('add', 'Add a character', ButtonStyle.Primary, '➕'), b('mine', 'My characters', ButtonStyle.Secondary, '📝'))],
+    components: [new ActionRowBuilder().addComponents(
+      b('add', 'Add a character', ButtonStyle.Primary, '➕'), b('edit', 'Edit character', ButtonStyle.Secondary, '✏️'), b('off', 'Off-spec', ButtonStyle.Secondary, '🔁'),
+    )],
     allowedMentions: { parse: [] }, // the roster never pings anyone
   };
 }

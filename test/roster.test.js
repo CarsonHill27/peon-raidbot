@@ -23,7 +23,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok(board().embeds[0].description.includes('Nobody is on the roster yet'));
   assert.ok(board().embeds[0].description.includes('<@139874509455884289> for updating the roster'), 'Logan gets his line');
   assert.deepStrictEqual(board().allowedMentions, { parse: [] }, 'the roster never pings (not even Logan)');
-  assert.deepStrictEqual(board().components[0].components.map((b) => b.label), ['Add a character', 'My characters']);
+  assert.deepStrictEqual(board().components[0].components.map((b) => b.label), ['Add a character', 'Edit character', 'Off-spec']);
 
   // ---- add a character with the buttons ----
   i = await run('button', 'logan', { customId: 'rs:add' });
@@ -55,19 +55,65 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.strictEqual(chars.main(G, 'logan').spec, 'Discipline');
   assert.strictEqual(chars.list(G, 'logan').length, 2);
 
-  // ---- my characters: set main, remove (with a second ask) ----
-  i = await run('button', 'logan', { customId: 'rs:mine' });
-  assert.ok(i.out[0].content.includes('⭐ main'));
+  // ---- edit character: pick which one, then spec / off-spec / professions / rename / main / remove ----
+  assert.ok((await run('button', 'nobody', { customId: 'rs:edit' })).text().includes('not on the roster yet'));
+  i = await run('button', 'logan', { customId: 'rs:edit' });
+  const picker = i.out[0].components[0].components[0];
+  assert.strictEqual(picker.custom_id, 'rs:pick:edit');
   const ids = Object.fromEntries(chars.list(G, 'logan').map((c) => [c.name, c.id]));
-  assert.ok((await run('select', 'carson', { customId: 'rs:main', values: [String(ids.Logrog)] })).text().includes('isn\'t one of your characters'));
-  i = await run('select', 'logan', { customId: 'rs:main', values: [String(ids.Logrog)] });
-  assert.ok(i.out[0].content.includes('**Logrog** is your main'));
+  const aluzu = ids.Aluzu;
+  assert.ok((await run('select', 'carson', { customId: 'rs:pick:edit', values: [String(aluzu)] })).text().includes('isn\'t one of your characters'));
+  i = await run('select', 'logan', { customId: 'rs:pick:edit', values: [String(aluzu)] });
+  let p = i.out[0];
+  assert.ok(p.content.includes('**Aluzu** — Discipline Priest · ⭐ main') && p.content.includes('Off-spec: **none**') && p.content.includes('Professions: **Herbalism, Alchemy**'), p.content);
+  assert.deepStrictEqual(p.components.map((r) => r.components[0].custom_id), [`rs:ed:spec:${aluzu}`, `rs:ed:off:${aluzu}:edit`, `rs:ed:prof:${aluzu}`, `rs:ed:name:${aluzu}`]);
+  assert.ok(p.components[2].components[0].options.filter((o) => o.default).map((o) => o.value).join() === 'Alchemy,Herbalism', 'current professions are pre-ticked');
+  assert.ok(!p.components[1].components[0].options.some((o) => o.value === 'Discipline|healer'), 'off-spec menu leaves out the main spec');
+  const ed = (what, values, user = 'logan', mode = '') => run('select', user, { customId: `rs:ed:${what}:${aluzu}${mode}`, values });
+  // main spec back to Shadow
+  i = await ed('spec', ['Shadow|ranged']);
+  assert.ok(i.out[0].content.includes('— Shadow Priest') && chars.get(aluzu).role === 'ranged');
+  // off-spec: Holy healer
+  i = await ed('off', ['Holy|healer'], 'logan', ':edit');
+  assert.ok(i.out[0].content.includes('Off-spec: **Holy (Healer)**'), i.out[0].content);
+  assert.ok((await ed('off', ['Holy|healer'], 'carson', ':edit')).text().includes('isn\'t one of your characters'));
+  // professions: too many primaries is refused; secondaries are fine
+  assert.ok((await ed('prof', ['Alchemy', 'Herbalism', 'Mining'])).text().includes('only have 2 primary'));
+  i = await ed('prof', ['Alchemy', 'Herbalism', 'Cooking', 'First Aid']);
+  assert.ok(i.out[0].content.includes('Professions: **Alchemy, Herbalism, Cooking, First Aid**'));
+  // switching the main spec to the off-spec clears the off-spec
+  await ed('spec', ['Holy|healer']);
+  assert.ok(chars.get(aluzu).spec === 'Holy' && !chars.get(aluzu).offspec);
+  await ed('spec', ['Shadow|ranged']);
+  await ed('off', ['Holy|healer'], 'logan', ':edit');
+  // rename
+  i = await run('button', 'logan', { customId: `rs:ed:name:${aluzu}` });
+  assert.ok(i.modal.custom_id === `rs:nm:${aluzu}` && i.modal.components[0].components[0].value === 'Aluzu');
+  assert.ok((await run('modal', 'logan', { customId: `rs:nm:${aluzu}`, fields: { name: 'logrog' } })).text().includes('already have a character called **Logrog**'));
+  await run('modal', 'logan', { customId: `rs:nm:${aluzu}`, fields: { name: 'aluzu the great' } });
+  assert.strictEqual(chars.get(aluzu).name, 'Aluzu The Great');
+  // the quick Off-spec button
+  i = await run('select', 'logan', { customId: 'rs:pick:off', values: [String(ids.Logrog)] });
+  assert.ok(i.out[0].content.includes('Off-spec: **none**') && i.out[0].components.length === 1);
+  i = await run('select', 'logan', { customId: `rs:ed:off:${ids.Logrog}:off`, values: ['Subtlety|melee'] });
+  assert.ok(i.out[0].content.includes('Off-spec: **Subtlety (Melee)**') && i.out[0].components.length === 1, 'stays on the small off-spec panel');
+  // make main, then remove (asks first)
+  i = await run('button', 'logan', { customId: `rs:ed:main:${ids.Logrog}` });
   assert.strictEqual(chars.main(G, 'logan').name, 'Logrog');
-  i = await run('select', 'logan', { customId: 'rs:rm', values: [String(ids.Aluzu)] });
-  assert.ok(i.out[0].content.includes('Remove **Aluzu**') && chars.list(G, 'logan').length === 2, 'nothing removed until confirmed');
-  assert.ok((await run('button', 'carson', { customId: `rs:rmok:${ids.Aluzu}` })).text().includes('isn\'t one of your characters'));
-  i = await run('button', 'logan', { customId: `rs:rmok:${ids.Aluzu}` });
-  assert.ok(i.out[0].content.includes('Removed **Aluzu**') && chars.list(G, 'logan').length === 1);
+  assert.ok(i.out[0].components[3].components[1].disabled, 'make-main greys out once it is the main');
+  i = await run('button', 'logan', { customId: `rs:ed:rm:${aluzu}` });
+  assert.ok(i.out[0].content.includes('Remove **Aluzu The Great**') && chars.list(G, 'logan').length === 2, 'nothing removed until confirmed');
+  i = await run('button', 'logan', { customId: `rs:ed:back:${aluzu}` });
+  assert.ok(i.out[0].content.includes('Off-spec: **Holy (Healer)**'), 'Keep it goes back to the panel');
+  assert.ok((await run('button', 'carson', { customId: `rs:rmok:${aluzu}` })).text().includes('isn\'t one of your characters'));
+  chars.setOffspec(G, 'carson', chars.main(G, 'carson').id, 'Elemental', 'ranged'); // a healer who can also dps
+  await settle();
+  const fe = board().embeds[0];
+  assert.ok(fe.description.includes('💚 1 healers · ⚔️ 1 dps (+1 off-spec)'), fe.description);
+  assert.ok(!fe.description.includes('Aluzu'), 'only mains count');
+  assert.ok(fe.fields.find((f) => f.name.includes('Melee')).value.includes('-# off-spec Subtlety ⚔️'), JSON.stringify(fe.fields));
+  i = await run('button', 'logan', { customId: `rs:rmok:${aluzu}` });
+  assert.ok(i.out[0].content.includes('Removed **Aluzu The Great**') && chars.list(G, 'logan').length === 1);
   await settle();
   assert.ok(!board().embeds[0].description.includes('Aluzu') && board().embeds[0].fields.find((f) => f.name.includes('Melee')).value.includes('**Logrog**'));
 
