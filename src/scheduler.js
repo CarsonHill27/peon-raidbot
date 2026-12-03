@@ -88,6 +88,7 @@ function start(client) {
   for (const s of settings.withProfessions()) updateProfessionPanel(client, s.guild_id);
   // Commission desk: keep the board current and post it if it's missing.
   require('./commissions').start(client);
+  require('./rosterboard').start(client);
   // Calendars get a full refresh on startup in case anything changed while the bot was off.
   for (const s of settings.withCalendar()) updateCalendar(client, s.guild_id);
 }

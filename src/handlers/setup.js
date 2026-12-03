@@ -25,6 +25,7 @@ async function setupCommand(i) {
       `Dungeon groups post in: ${s.dungeon_channel_id ? `<#${s.dungeon_channel_id}>` : 'wherever /lfg is used'}`,
       `LFG chat: ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'not set'}`,
       `Crafting orders: ${s.orders_forum_id ? `forum <#${s.orders_forum_id}>` : 'no forum'} · board ${s.commissions_channel_id ? `<#${s.commissions_channel_id}>` : s.orders_forum_id ? 'pinned in the forum' : 'not set'} · archive ${s.archive_channel_id ? `<#${s.archive_channel_id}>` : 'off'}`,
+      `Roster: ${s.roster_channel_id ? `<#${s.roster_channel_id}>` : 'not set'}`,
       `Professions channel: ${s.professions_channel_id ? `<#${s.professions_channel_id}> (read automatically)` : 'not set'}`,
       `Voice channels: ${voice.list(g).length ? voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ') : 'none set — add some with /setup voice'}`,
       `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
@@ -71,6 +72,16 @@ async function setupCommand(i) {
       `LFG chat (heads-up for each new signup, reminders, bench call-ups, quest sheets): ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'same channel as the signup'}`,
       '-# Make sure I can View Channel, Send Messages and Embed Links in each of them. To limit which channels people can *type* commands in: Server Settings → Integrations → RaidBot.',
     ].join('\n'));
+  }
+
+  if (sub === 'roster') {
+    const channel = i.options.getChannel('channel');
+    if (settings.get(g).roster_channel_id !== channel.id) settings.set(g, { roster_msg_id: null });
+    settings.set(g, { roster_channel_id: channel.id });
+    await require('../rosterboard').update(g);
+    return say(i, settings.get(g).roster_msg_id
+      ? `📜 The official roster is up in ${channel}. It updates itself whenever anyone adds or changes a character.`
+      : `I couldn't post in ${channel} — I need View Channel, Send Messages and Embed Links there.`);
   }
 
   if (sub === 'commissions') {

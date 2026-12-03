@@ -24,9 +24,9 @@ const COMMANDS = {
   craft: (i) => require('./fun').craftCommand(i),
   lockouts: (i) => require('./fun').lockoutsCommand(i),
 };
-const BUTTONS = { when: (i) => require('./raid').whenButton(i), su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton, pp: (i) => require('./professions').button(i), cr: (i) => require('./fun').craftButton(i), co: (i) => require('./commissions').button(i), wl: (i) => require('./wishlist').button(i) };
-const SELECTS = { pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect, pp: (i) => require('./professions').select(i), co: (i) => require('./commissions').select(i), wl: (i) => require('./wishlist').select(i) };
-const MODALS = { whenm: (i) => require('./raid').whenModal(i), qn: signup.quickName, notem: signup.noteModal, srm: signup.reserveModal, co: (i) => require('./commissions').modal(i), wl: (i) => require('./wishlist').modal(i) };
+const BUTTONS = { when: (i) => require('./raid').whenButton(i), su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton, pp: (i) => require('./professions').button(i), cr: (i) => require('./fun').craftButton(i), co: (i) => require('./commissions').button(i), wl: (i) => require('./wishlist').button(i), rs: (i) => require('./rosterboard').button(i) };
+const SELECTS = { pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect, pp: (i) => require('./professions').select(i), co: (i) => require('./commissions').select(i), wl: (i) => require('./wishlist').select(i), rs: (i) => require('./rosterboard').select(i) };
+const MODALS = { whenm: (i) => require('./raid').whenModal(i), qn: signup.quickName, notem: signup.noteModal, srm: signup.reserveModal, co: (i) => require('./commissions').modal(i), wl: (i) => require('./wishlist').modal(i), rs: (i) => require('./rosterboard').modal(i) };
 
 async function autocomplete(i) {
   const focused = i.options.getFocused(true);

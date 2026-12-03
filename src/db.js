@@ -215,6 +215,7 @@ addMissingColumns('raids', { flexible: 'INTEGER NOT NULL DEFAULT 0' }); // 1 = "
 addMissingColumns('guild_settings', {
   raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT', professions_channel_id: 'TEXT', professions_panel_id: 'TEXT', commissions_channel_id: 'TEXT', commissions_panel_id: 'TEXT',
   orders_forum_id: 'TEXT', orders_board_id: 'TEXT', archive_channel_id: 'TEXT', wishlist_post_id: 'TEXT', wishlist_msg_id: 'TEXT',
+  roster_channel_id: 'TEXT', roster_msg_id: 'TEXT',
   log_channel_id: 'TEXT', calendar_channel_id: 'TEXT', calendar_message_id: 'TEXT', reminders: 'TEXT',
   dm_reminders: 'INTEGER NOT NULL DEFAULT 1', discord_events: 'INTEGER NOT NULL DEFAULT 1', dkp_per_raid: 'INTEGER NOT NULL DEFAULT 0',
 });
@@ -268,6 +269,18 @@ const chars = {
 const RAID_DEFAULTS = {
   notes: null, repeat_days: 0, deadline_min: 0, sr_count: 0, mention_role_id: null, want_thread: 0, duration_min: 180, flexible: 0,
 };
+// Anyone who wants to know when characters change (the roster board) registers here.
+const charListeners = [];
+chars.onChange = (fn) => { charListeners.push(fn); };
+for (const k of ['upsert', 'setMain', 'remove']) {
+  const inner = chars[k];
+  chars[k] = (g, ...rest) => {
+    const out = inner(g, ...rest);
+    for (const fn of charListeners) { try { fn(g); } catch (e) { console.warn('Character listener failed:', e.message); } }
+    return out;
+  };
+}
+
 const raids = {
   create: (r) =>
     db.prepare(`INSERT INTO raids (guild_id,channel_id,kind,title,start_ts,duration_min,size,cap_tank,cap_healer,cap_dps,leader_id,notes,
@@ -424,7 +437,7 @@ const voice = {
 };
 
 // ---------- settings ----------
-const SETTING_KEYS = ['commissions_channel_id', 'commissions_panel_id', 'orders_forum_id', 'orders_board_id', 'archive_channel_id', 'wishlist_post_id', 'wishlist_msg_id', 'professions_channel_id', 'professions_panel_id', 'raid_channel_id', 'dungeon_channel_id', 'chat_channel_id', 'officer_role_id', 'log_channel_id', 'calendar_channel_id', 'calendar_message_id', 'reminders', 'dm_reminders', 'discord_events', 'dkp_per_raid'];
+const SETTING_KEYS = ['commissions_channel_id', 'commissions_panel_id', 'orders_forum_id', 'orders_board_id', 'archive_channel_id', 'wishlist_post_id', 'wishlist_msg_id', 'roster_channel_id', 'roster_msg_id', 'professions_channel_id', 'professions_panel_id', 'raid_channel_id', 'dungeon_channel_id', 'chat_channel_id', 'officer_role_id', 'log_channel_id', 'calendar_channel_id', 'calendar_message_id', 'reminders', 'dm_reminders', 'discord_events', 'dkp_per_raid'];
 const settings = {
   get: (g) => db.prepare('SELECT * FROM guild_settings WHERE guild_id=?').get(g)
     || { guild_id: g, dm_reminders: 1, discord_events: 1, dkp_per_raid: 0 },
@@ -433,6 +446,7 @@ const settings = {
     const keys = Object.keys(fields).filter((k) => SETTING_KEYS.includes(k));
     if (keys.length) db.prepare(`UPDATE guild_settings SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE guild_id=@g`).run({ ...fields, g });
   },
+  withRoster: () => db.prepare('SELECT * FROM guild_settings WHERE roster_channel_id IS NOT NULL').all(),
   withCommissions: () => db.prepare('SELECT * FROM guild_settings WHERE commissions_channel_id IS NOT NULL OR orders_forum_id IS NOT NULL').all(),
   withProfessions: () => db.prepare('SELECT * FROM guild_settings WHERE professions_channel_id IS NOT NULL').all(),
   withCalendar: () => db.prepare('SELECT * FROM guild_settings WHERE calendar_channel_id IS NOT NULL').all(),

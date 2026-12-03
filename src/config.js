@@ -3,6 +3,11 @@ module.exports = {
   // Shown in the footer of raid posts.
   guild: { name: '<peon>', faction: 'Alliance', realmType: 'RP-PvP', game: 'WoW: Forever' },
 
+  // The official roster (/setup roster). `thanks` is a line shown on it — set it to null to drop it.
+  roster: {
+    thanks: '👑 A heartfelt thank-you to <@139874509455884289> for updating the roster. He asked for this line to be bigger. It will not be bigger.',
+  },
+
   // Times typed into /raid create, /lfg, /away and /schedule are read in this timezone.
   timezone: process.env.TIMEZONE || 'America/New_York',
 
