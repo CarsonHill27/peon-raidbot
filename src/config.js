@@ -65,12 +65,12 @@ module.exports = {
   // Each spec lists the roles it can fill in Forever; the first one is the default.
   classes: {
     Druid: { emoji: '🐻', specs: { Balance: ['ranged'], Feral: ['tank', 'melee'], Restoration: ['healer'] } },
-    Hunter: { emoji: '🎯', specs: { 'Beast Mastery': ['ranged'], Marksmanship: ['ranged'], Survival: ['melee', 'ranged'] } },
+    Hunter: { emoji: '🎯', specs: { 'Beast Mastery': ['ranged'], Marksmanship: ['ranged'], Survival: ['ranged'] } },
     Mage: { emoji: '🔮', specs: { Arcane: ['ranged'], Fire: ['ranged'], Frost: ['ranged'] } },
     Paladin: { emoji: '🔨', specs: { Holy: ['healer'], Protection: ['tank'], Retribution: ['melee'] } },
     Priest: { emoji: '✨', specs: { Discipline: ['healer'], Holy: ['healer'], Shadow: ['ranged'] } },
     Rogue: { emoji: '🗡️', specs: { Assassination: ['melee'], Combat: ['melee'], Subtlety: ['melee'] } },
-    Shaman: { emoji: '⚡', specs: { Elemental: ['ranged'], Enhancement: ['melee', 'tank'], Restoration: ['healer'] } },
+    Shaman: { emoji: '⚡', specs: { Elemental: ['ranged'], Enhancement: ['melee'], Restoration: ['healer'] } },
     Warlock: { emoji: '💀', specs: { Affliction: ['ranged'], Demonology: ['ranged'], Destruction: ['ranged'] } },
     Warrior: { emoji: '🪓', specs: { Arms: ['melee'], Fury: ['melee'], Protection: ['tank'] } },
   },

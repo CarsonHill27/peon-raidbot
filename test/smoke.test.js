@@ -120,11 +120,11 @@ const now = () => Math.floor(Date.now() / 1000);
   // brand-new player: class → spec → name pop-up
   i = await press('newbie', `su:${B}:confirmed`);
   assert.strictEqual(i.out[0].components[0].components[0].options.length, 9);
-  i = await run('select', 'newbie', { customId: `qc:${B}:confirmed`, values: ['Shaman'] });
+  i = await run('select', 'newbie', { customId: `qc:${B}:confirmed`, values: ['Druid'] });
   const specOpts = i.out[0].components[0].components[0].options.map((o) => o.value);
-  assert.ok(specOpts.includes('Enhancement|tank') && specOpts.includes('Enhancement|melee') && specOpts.length === 4);
-  i = await run('select', 'newbie', { customId: `qs:${B}:confirmed:Shaman`, values: ['Enhancement|tank'] });
-  assert.ok(i.modal && i.modal.custom_id === `qn:${B}:confirmed:Shaman:Enhancement:tank`);
+  assert.ok(specOpts.includes('Feral|tank') && specOpts.includes('Feral|melee') && specOpts.length === 4);
+  i = await run('select', 'newbie', { customId: `qs:${B}:confirmed:Druid`, values: ['Feral|tank'] });
+  assert.ok(i.modal && i.modal.custom_id === `qn:${B}:confirmed:Druid:Feral:tank`);
   i = await run('modal', 'newbie', { customId: i.modal.custom_id, fields: { name: 'totemtank' } });
   assert.strictEqual(status(B, 'newbie'), 'confirmed');
   assert.strictEqual(chars.main('G1', 'newbie').name, 'Totemtank');
