@@ -12,22 +12,26 @@ const { resolveRole, tidyName, badName } = require('./char');
 const row = (menu) => new ActionRowBuilder().addComponents(menu);
 
 // ---------- add a character ----------
-function addButton(i) {
-  const menu = new StringSelectMenuBuilder().setCustomId('rs:cls').setPlaceholder('Your class')
+// "Add an alt" is the same flow, minus the "is this your main?" question.
+function addButton(i, alt = false) {
+  if (alt && !chars.main(i.guildId, i.user.id)) return say(i, 'Add your main first with **Add a character** — then your alts go underneath it.');
+  const menu = new StringSelectMenuBuilder().setCustomId(alt ? 'rs:cls:alt' : 'rs:cls').setPlaceholder(alt ? 'Your alt\'s class' : 'Your class')
     .addOptions(Object.entries(config.classes).map(([cls, c]) => ({ label: cls, value: cls, emoji: c.emoji })));
-  return i.reply({ content: '➕ What class is it?', components: [row(menu)], ...EPHEMERAL });
+  return i.reply({ content: alt ? `👥 New alt for **${view.plain(chars.main(i.guildId, i.user.id).name, 24)}** — what class?` : '➕ What class is it?', components: [row(menu)], ...EPHEMERAL });
 }
 
 function classSelect(i) {
   const cls = i.values[0];
+  const alt = i.customId.split(':')[2] === 'alt' ? ':alt' : '';
   if (!config.classes[cls]) return say(i, 'Pick a class from the list.');
   const options = Object.entries(config.classes[cls].specs).flatMap(([spec, rolesFor]) =>
     rolesFor.map((r) => ({ label: `${spec} — ${config.roles[r].name}`, value: `${spec}|${r}`, emoji: config.roles[r].emoji })));
-  return i.update({ content: `${config.classes[cls].emoji} **${cls}** — and your spec?`, components: [row(new StringSelectMenuBuilder().setCustomId(`rs:spec:${cls}`).setPlaceholder('Your spec').addOptions(options))] });
+  return i.update({ content: `${config.classes[cls].emoji} **${cls}** — and your spec?`, components: [row(new StringSelectMenuBuilder().setCustomId(`rs:spec:${cls}${alt}`).setPlaceholder('Your spec').addOptions(options))] });
 }
 
 function specSelect(i) {
-  const cls = i.customId.split(':')[2];
+  const [, , cls, mode] = i.customId.split(':');
+  const alt = mode === 'alt';
   const [spec, role] = i.values[0].split('|');
   const input = (id, label, opts) => {
     const t = new TextInputBuilder().setCustomId(id).setLabel(label).setStyle(TextInputStyle.Short).setRequired(Boolean(opts.required)).setMaxLength(opts.max);
@@ -35,16 +39,17 @@ function specSelect(i) {
     if (opts.placeholder) t.setPlaceholder(opts.placeholder);
     return new ActionRowBuilder().addComponents(t);
   };
-  const modal = new ModalBuilder().setCustomId(`rs:name:${cls}:${spec}:${role}`).setTitle(view.cut(`${spec} ${cls}`, 45)).addComponents(
-    input('name', 'Character name', { required: true, min: 2, max: 24 }),
-    input('main', 'Is this your main? (yes / no)', { max: 3, placeholder: 'Your first character is your main automatically' }),
+  const modal = new ModalBuilder().setCustomId(`rs:name:${cls}:${spec}:${role}${alt ? ':alt' : ''}`).setTitle(view.cut(`${alt ? 'Alt: ' : ''}${spec} ${cls}`, 45)).addComponents(
+    input('name', alt ? 'Alt\'s name' : 'Character name', { required: true, min: 2, max: 24 }),
+    ...(alt ? [] : [input('main', 'Is this your main? (yes / no)', { max: 3, placeholder: 'Your first character is your main automatically' })]),
     input('level', 'Level (optional)', { max: 2, placeholder: '1–60' }),
   );
   return i.showModal(modal);
 }
 
 async function nameModal(i) {
-  const [, , cls, spec, role] = i.customId.split(':');
+  const [, , cls, spec, role, mode] = i.customId.split(':');
+  const alt = mode === 'alt';
   const done = (content) => (i.isFromMessage?.() ? i.update({ content, components: [] }) : i.reply({ content, ...EPHEMERAL }));
   const r = resolveRole(cls, spec, role);
   if (r.error) return done(r.error);
@@ -54,8 +59,10 @@ async function nameModal(i) {
   const main = field('main').toLowerCase();
   const level = field('level') ? levelFrom(field('level'), MAX_LEVEL) : null;
   if (level === false) return done(`"${field('level')}" isn't a level — use 1 to ${MAX_LEVEL}, or leave it blank. Press **Add a character** to try again.`);
-  const existed = Boolean(chars.byName(i.guildId, i.user.id, name));
-  const c = chars.upsert(i.guildId, i.user.id, { name, cls, spec, role: r.role, makeMain: /^y/.test(main) });
+  const existing = chars.byName(i.guildId, i.user.id, name);
+  if (alt && existing?.is_main) return done(`**${existing.name}** is your main — give your alt a different name. Press **Add an alt** to try again.`);
+  const existed = Boolean(existing);
+  const c = chars.upsert(i.guildId, i.user.id, { name, cls, spec, role: r.role, makeMain: !alt && /^y/.test(main) });
   prof.applyClaims(i.guildId, i.user.id); // professions they posted before having a character
   await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
   await log(i.client, i.guildId, `📜 <@${i.user.id}> ${existed ? 'updated' : 'added'} ${c.name} (${spec} ${cls}) on the roster`);
@@ -287,6 +294,7 @@ async function removeConfirm(i) {
 function button(i) {
   const action = i.customId.split(':')[1];
   if (action === 'add') return addButton(i);
+  if (action === 'alt') return addButton(i, true);
   if (action === 'edit' || action === 'mine') return startEdit(i, 'edit'); // 'mine' = the older roster's button
   if (action === 'off') return startEdit(i, 'off');
   if (action === 'ed') return editButton(i);

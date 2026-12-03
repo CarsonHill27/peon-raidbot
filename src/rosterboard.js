@@ -45,13 +45,13 @@ function boardMessage(g) {
   const mains = all.filter((c) => c.is_main).sort((a, b) => a.class.localeCompare(b.class) || a.name.localeCompare(b.name));
   const altsOf = (u) => all.filter((c) => c.user_id === u && !c.is_main);
   const line = (c) => {
-    const alts = altsOf(c.user_id);
     const extra = [
       c.offspec ? `off-spec ${c.offspec} ${config.roles[c.offspec_role]?.emoji || ''}`.trim() : null,
       profText(c),
-      alts.length ? `alts: ${alts.map((a) => `${view.classEmoji(a.class)} ${view.plain(a.name, 20)}${a.level ? ` ${a.level}` : ''}`).join(', ')}` : null,
     ].filter(Boolean).join(' — ');
-    return `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** · ${levelText(c)}${c.spec} ${c.class} · <@${c.user_id}>${extra ? `\n-# ${extra}` : ''}`;
+    // Alts sit underneath their main in small text, one line each.
+    const alts = altsOf(c.user_id).map((a) => `\n-# └ ${view.classEmoji(a.class)} **${view.plain(a.name, 20)}** · ${levelText(a)}${a.spec} ${a.class}${a.offspec ? ` · off-spec ${a.offspec}` : ''}${profText(a) ? ` · ${profText(a)}` : ''}`);
+    return `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** · ${levelText(c)}${c.spec} ${c.class} · <@${c.user_id}>${extra ? `\n-# ${extra}` : ''}${alts.join('')}`;
   };
   const byRole = (r) => mains.filter((c) => c.role === r);
   const dps = byRole('melee').length + byRole('ranged').length;
@@ -68,7 +68,7 @@ function boardMessage(g) {
       mains.length
         ? `**${mains.length} members** · 🛡️ ${byRole('tank').length} tanks${plus(off('tank'))} · 💚 ${byRole('healer').length} healers${plus(off('healer'))} · ⚔️ ${dps} dps${plus(off('melee', 'ranged'))}\n${classes.map(([k, n]) => `${view.classEmoji(k)} ${n}`).join('  ')}`
         : '*Nobody is on the roster yet — be the first!*',
-      'Press **Add a character** to get on it. **Edit character** changes spec, off-spec, professions, name or your main. Professions also come from <#professions>.'
+      'Press **Add a character** to get on it, and **Add an alt** for your other characters (they show under your main). **Edit character** changes spec, off-spec, professions, levels, name or which one is your main.'
         .replace('<#professions>', settings.get(g).professions_channel_id ? `<#${settings.get(g).professions_channel_id}>` : '#professions'),
       bossSkinners.length ? `🔪 **Can skin raid bosses** (${config.skillGear.raidSkin}+ Skinning): ${bossSkinners.map((c) => `${view.plain(c.name, 24)} (${totalSkill(c, 'Skinning')})`).join(', ')}` : null,
       thanks || null,
@@ -84,7 +84,8 @@ function boardMessage(g) {
   return {
     embeds: [embed],
     components: [new ActionRowBuilder().addComponents(
-      b('add', 'Add a character', ButtonStyle.Primary, '➕'), b('edit', 'Edit character', ButtonStyle.Secondary, '✏️'), b('off', 'Off-spec', ButtonStyle.Secondary, '🔁'),
+      b('add', 'Add a character', ButtonStyle.Primary, '➕'), b('alt', 'Add an alt', ButtonStyle.Secondary, '👥'), b('edit', 'Edit character', ButtonStyle.Secondary, '✏️'),
+      b('off', 'Off-spec', ButtonStyle.Secondary, '🔁'),
     )],
     allowedMentions: { parse: [] }, // the roster never pings anyone
   };

@@ -23,7 +23,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok(board().embeds[0].description.includes('Nobody is on the roster yet'));
   assert.ok(board().embeds[0].description.includes('<@139874509455884289> for updating the roster'), 'Logan gets his line');
   assert.deepStrictEqual(board().allowedMentions, { parse: [] }, 'the roster never pings (not even Logan)');
-  assert.deepStrictEqual(board().components[0].components.map((b) => b.label), ['Add a character', 'Edit character', 'Off-spec']);
+  assert.deepStrictEqual(board().components[0].components.map((b) => b.label), ['Add a character', 'Add an alt', 'Edit character', 'Off-spec']);
 
   // ---- add a character with the buttons ----
   i = await run('button', 'logan', { customId: 'rs:add' });
@@ -75,9 +75,28 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   const e = board().embeds[0];
   assert.ok(e.description.includes('**3 members** · 🛡️ 1 tanks · 💚 1 healers · ⚔️ 1 dps'), e.description);
   const field = (start) => e.fields.find((f) => f.name.includes(start)).value;
-  assert.ok(field('Ranged').includes('**Aluzu** · lvl 47 · Shadow Priest · <@logan>') && field('Ranged').includes('-# Herbalism 300 · Alchemy 265 — alts:') && field('Ranged').includes('Logrog'), field('Ranged'));
+  assert.ok(field('Ranged').includes('**Aluzu** · lvl 47 · Shadow Priest · <@logan>') && field('Ranged').includes('-# Herbalism 300 · Alchemy 265\n-# └ ') && field('Ranged').includes('**Logrog** · Combat Rogue · Mining · Skinning'), field('Ranged'));
   assert.ok(field('Tank').includes('**Metro**') && field('Heal').includes('**Carsonchills**'));
   assert.ok(!field('Melee').includes('Logrog'), 'alts are listed under their main, not as members');
+
+  // ---- Add an alt: no "main?" question, lands under the main ----
+  assert.ok((await run('button', 'stranger', { customId: 'rs:alt' })).text().includes('Add your main first'));
+  i = await run('button', 'carson', { customId: 'rs:alt' });
+  assert.ok(i.out[0].content.includes('New alt for **Carsonchills**') && i.out[0].components[0].components[0].custom_id === 'rs:cls:alt');
+  i = await run('select', 'carson', { customId: 'rs:cls:alt', values: ['Mage'] });
+  assert.strictEqual(i.out[0].components[0].components[0].custom_id, 'rs:spec:Mage:alt');
+  i = await run('select', 'carson', { customId: 'rs:spec:Mage:alt', values: ['Frost|ranged'] });
+  assert.ok(i.modal.custom_id === 'rs:name:Mage:Frost:ranged:alt' && i.modal.title === 'Alt: Frost Mage');
+  assert.deepStrictEqual(i.modal.components.map((r) => r.components[0].custom_id), ['name', 'level'], 'no main question for an alt');
+  assert.ok((await run('modal', 'carson', { customId: 'rs:name:Mage:Frost:ranged:alt', fields: { name: 'carsonchills', level: '' } })).text().includes('is your main — give your alt a different name'));
+  i = await run('modal', 'carson', { customId: 'rs:name:Mage:Frost:ranged:alt', fields: { name: 'Frostychills', level: '22' } });
+  assert.ok(i.text().includes('Added **Frostychills** — Frost Mage, an alt') && i.text().includes('Last step'), i.text());
+  assert.strictEqual(chars.main(G, 'carson').name, 'Carsonchills', 'main unchanged');
+  await run('select', 'carson', { customId: `rs:setup:${chars.byName(G, 'carson', 'Frostychills').id}`, values: ['Tailoring', 'Enchanting'] });
+  await settle();
+  const heal = board().embeds[0].fields.find((f) => f.name.includes('Heal')).value;
+  assert.ok(heal.includes('**Carsonchills** · Restoration Shaman · <@carson>\n-# └ 🔵 **Frostychills** · lvl 22 · Frost Mage · Tailoring · Enchanting') || heal.includes('-# └ ') && heal.includes('**Frostychills** · lvl 22 · Frost Mage · Tailoring · Enchanting'), heal);
+  assert.ok(!board().embeds[0].fields.find((f) => f.name.includes('Ranged')).value.includes('Frostychills'), 'alts aren\'t counted as members');
 
   // same name again = update the spec
   await run('modal', 'logan', { customId: 'rs:name:Priest:Discipline:healer', fields: { name: 'Aluzu', main: '' } });
