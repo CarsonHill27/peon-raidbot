@@ -46,7 +46,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   const e = board().embeds[0];
   assert.ok(e.description.includes('**3 members** · 🛡️ 1 tanks · 💚 1 healers · ⚔️ 1 dps'), e.description);
   const field = (start) => e.fields.find((f) => f.name.includes(start)).value;
-  assert.ok(field('Ranged').includes('**Aluzu** · Shadow · <@logan>') && field('Ranged').includes('-# Herbalism · Alchemy — alts:') && field('Ranged').includes('Logrog'), field('Ranged'));
+  assert.ok(field('Ranged').includes('**Aluzu** · Shadow Priest · <@logan>') && field('Ranged').includes('-# Herbalism · Alchemy — alts:') && field('Ranged').includes('Logrog'), field('Ranged'));
   assert.ok(field('Tank').includes('**Metro**') && field('Heal').includes('**Carsonchills**'));
   assert.ok(!field('Melee').includes('Logrog'), 'alts are listed under their main, not as members');
 

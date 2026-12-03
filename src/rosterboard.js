@@ -18,7 +18,7 @@ function boardMessage(g) {
       profsOf(c).join(' · '),
       alts.length ? `alts: ${alts.map((a) => `${view.classEmoji(a.class)} ${view.plain(a.name, 20)}`).join(', ')}` : null,
     ].filter(Boolean).join(' — ');
-    return `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** · ${c.spec} · <@${c.user_id}>${extra ? `\n-# ${extra}` : ''}`;
+    return `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** · ${c.spec} ${c.class} · <@${c.user_id}>${extra ? `\n-# ${extra}` : ''}`;
   };
   const byRole = (r) => mains.filter((c) => c.role === r);
   const dps = byRole('melee').length + byRole('ranged').length;
