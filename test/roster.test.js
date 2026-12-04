@@ -73,9 +73,9 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   await settle();
   assert.strictEqual(ch.sent.length, 1, 'edits the same message, never posts a new one');
   const e = board().embeds[0];
-  assert.ok(e.description.includes('**3 members** · 🛡️ 1 tanks · 💚 1 healers · ⚔️ 1 dps'), e.description);
+  assert.ok(e.description.includes('**3 members**\n🛡️ 1 tanks · 💚 1 healers · ⚔️ 1 dps'), e.description);
   const field = (start) => e.fields.find((f) => f.name.includes(start)).value;
-  assert.ok(field('Ranged').includes('**Aluzu** · lvl 47 · Shadow Priest · <@logan>') && field('Ranged').includes('-# Herbalism 300 · Alchemy 265\n-# └ ') && field('Ranged').includes('**Logrog** · Combat Rogue · Mining · Skinning'), field('Ranged'));
+  assert.ok(field('Ranged').includes('**Aluzu** · Shadow Priest · 47\n-# <@logan> · Herbalism 300 · Alchemy 265\n-# └ ') && field('Ranged').includes('**Logrog** · Combat Rogue · Mining · Skinning'), field('Ranged'));
   assert.ok(field('Tank').includes('**Metro**') && field('Heal').includes('**Carsonchills**'));
   assert.ok(!field('Melee').includes('Logrog'), 'alts are listed under their main, not as members');
 
@@ -95,7 +95,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   await run('select', 'carson', { customId: `rs:setup:${chars.byName(G, 'carson', 'Frostychills').id}`, values: ['Tailoring', 'Enchanting'] });
   await settle();
   const heal = board().embeds[0].fields.find((f) => f.name.includes('Heal')).value;
-  assert.ok(heal.includes('**Carsonchills** · Restoration Shaman · <@carson>\n-# └ 🔵 **Frostychills** · lvl 22 · Frost Mage · Tailoring · Enchanting') || heal.includes('-# └ ') && heal.includes('**Frostychills** · lvl 22 · Frost Mage · Tailoring · Enchanting'), heal);
+  assert.ok(heal.includes('**Carsonchills** · Restoration Shaman\n-# <@carson>\n-# └ ') && heal.includes('**Frostychills** · Frost Mage · 22 · Tailoring · Enchanting'), heal);
   assert.ok(!board().embeds[0].fields.find((f) => f.name.includes('Ranged')).value.includes('Frostychills'), 'alts aren\'t counted as members');
 
   // same name again = update the spec
@@ -169,11 +169,11 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   chars.setOffspec(G, 'carson', chars.main(G, 'carson').id, 'Elemental', 'ranged'); // a healer who can also dps
   await settle();
   const fe = board().embeds[0];
-  assert.ok(fe.description.includes('💚 1 healers · ⚔️ 1 dps (+1 off-spec)'), fe.description);
+  assert.ok(fe.description.includes('💚 1 healers · ⚔️ 1 dps\n-# Off-specs: +1 dps'), fe.description);
   assert.ok(!fe.description.includes('Aluzu'), 'only mains count');
   assert.ok(fe.fields.find((f) => f.name.includes('Melee')).value.includes('-# off-spec Subtlety ⚔️'), JSON.stringify(fe.fields));
   assert.ok(fe.fields.find((f) => f.name.includes('Melee')).value.includes('Mining 280 +5 → 285 · Skinning 300 +20 → 320'));
-  assert.ok(fe.description.includes('🔪 **Can skin raid bosses** (315+ Skinning): Logrog (320)'), fe.description);
+  assert.ok(fe.description.includes('🔪 **Can skin raid bosses** (315+)\n-# Logrog (320)'), fe.description);
   // dropping Skinning drops its gear too
   prof.setOn(lr, ['Mining']);
   assert.strictEqual(chars.get(lr).prof_gear, 'mhelm');

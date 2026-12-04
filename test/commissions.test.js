@@ -27,7 +27,7 @@ const now = () => Math.floor(Date.now() / 1000);
   const board = () => w.channel('commissions').sent.find((m) => m.id === settings.get(G).commissions_panel_id).payload;
   const refresh = () => co.updateBoard(G);
   assert.deepStrictEqual(board().components[0].components.map((b) => b.label), ['Order', 'My orders', 'Taking orders on/off', 'Used transmute']);
-  assert.ok(board().embeds[0].description.includes('<@kevin>') && board().embeds[0].description.includes('**BogartBingle** <@nilly>'));
+  assert.ok(board().embeds[0].description.includes('<@kevin>') && board().embeds[0].description.includes('⚪ BogartBingle') && board().embeds[0].description.includes('⚗️ **Alchemy**\n-# '), 'phone-friendly: profession, then people in small text');
   assert.ok(board().embeds[0].description.includes('⚪ <@kevin>'), 'on break until they switch on');
 
   // ---- Kevin switches on; customers can't ----
@@ -124,7 +124,7 @@ const now = () => Math.floor(Date.now() / 1000);
   const tag = (n) => forum.availableTags.find((t) => t.name === n).id;
   const boardPost = forum.posts[0];
   assert.ok(boardPost.name.startsWith('📌') && boardPost.pinned && settings.get(G).orders_board_id === boardPost.id);
-  assert.ok(boardPost.sent[0].payload.embeds[0].description.includes('make your own post in <#orders>'));
+  assert.ok(boardPost.sent[0].payload.embeds[0].description.includes('or make a post here: title = what you need, tag the profession'));
 
   // order from the board → its own forum post
   i = await run('button', 'wind', { customId: 'co:order:any' });

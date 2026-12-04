@@ -26,7 +26,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(board().embeds[0].description.includes('Nobody needs anything right now'));
   await co.updateBoard(G);
   const orderBoard = forum.posts.find((p) => p.id === settings.get(G).orders_board_id);
-  assert.ok(orderBoard.sent[0].payload.embeds[0].description.includes(`[guild bank wishlist](https://discord.com/channels/G1/${post.id})`), 'the order board links the wishlist');
+  assert.ok(orderBoard.sent[0].payload.embeds[0].description.includes(`[Guild bank wishlist](https://discord.com/channels/G1/${post.id})`), 'the order board links the wishlist');
 
   // ---- Logan needs runecloth for Tailoring ----
   let i = await run('button', 'logan', { customId: 'wl:add' });

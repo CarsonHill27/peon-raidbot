@@ -21,7 +21,7 @@ function whenBlock(raid, started, verb) {
   if (raid.flexible) {
     return raid.status === 'done'
       ? `**🕓 Interest check — closed**\nNo time was set · ${verb.host} <@${raid.leader_id}>`
-      : `**🕓 Whenever — no time set yet**\nJust gauging interest: sign up if you'd go, and the ${verb.who} sets a time once there's enough. Open until <t:${raid.start_ts}:D> · ${verb.host} <@${raid.leader_id}>`;
+      : `**🕓 Whenever — no time yet**\nSign up if you'd go; the ${verb.who} sets a time once there's enough.\n-# Open until <t:${raid.start_ts}:D> · ${verb.host} <@${raid.leader_id}>`;
   }
   return `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? verb.past : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · ${verb.host} <@${raid.leader_id}>${voice}`;
 }
@@ -78,7 +78,7 @@ function raidMessage(raid) {
   const marks = (s) => `${s.status === 'late' ? ' · *running late*' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
   const note = (s) => (s.note ? `\n> *${plain(s.note)}*` : '');
   const full = (s) => (s.name
-    ? `${classEmoji(s.class)} **${s.name}** · ${s.spec} · <@${s.user_id}>${marks(s)}${note(s)}`
+    ? `${classEmoji(s.class)} **${s.name}** · ${s.spec}${marks(s)}${note(s)}` // character names only — mention pills wrap badly on phones
     : `<@${s.user_id}>${note(s)}`);
   const compact = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${s.status === 'late' ? ' (late)' : ''}${key && !hasAttune(s, key) ? ' 🔑' : ''}` : `<@${s.user_id}>`);
 

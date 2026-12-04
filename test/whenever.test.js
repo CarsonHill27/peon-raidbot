@@ -34,7 +34,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(Math.abs(run1.start_ts - (now() + FLEX_DAYS * 86400)) < 5);
   const card = () => w.channel('dungeons').sent.find((m) => m.id === raids.get(run1.id).message_id).payload;
   let d = card().embeds[0].description;
-  assert.ok(d.includes('🕓 Whenever — no time set yet') && d.includes('the leader sets a time') && !d.includes('Starts <t:'), d);
+  assert.ok(d.includes('🕓 Whenever — no time yet') && d.includes('the leader sets a time') && !d.includes('Starts <t:'), d);
   assert.ok(d.includes('interested'), 'counts read as interest');
   assert.strictEqual(card().components[1].components[0].label, 'Set a time');
   assert.ok(w.channel('lfg').sent.at(-1).payload.content.includes('is gauging interest in **Scholomance** — no time yet'));

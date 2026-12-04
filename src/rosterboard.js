@@ -45,19 +45,23 @@ function boardMessage(g) {
   const mains = all.filter((c) => c.is_main).sort((a, b) => a.class.localeCompare(b.class) || a.name.localeCompare(b.name));
   const altsOf = (u) => all.filter((c) => c.user_id === u && !c.is_main);
   const line = (c) => {
-    const extra = [
+    // Phone-friendly: short first line (who + spec), then small lines underneath: the Discord person and professions,
+    // the off-spec, and each alt.
+    const small = [
+      [`<@${c.user_id}>`, profText(c)].filter(Boolean).join(' · '),
       c.offspec ? `off-spec ${c.offspec} ${config.roles[c.offspec_role]?.emoji || ''}`.trim() : null,
-      profText(c),
-    ].filter(Boolean).join(' — ');
-    // Alts sit underneath their main in small text, one line each.
-    const alts = altsOf(c.user_id).map((a) => `\n-# └ ${view.classEmoji(a.class)} **${view.plain(a.name, 20)}** · ${levelText(a)}${a.spec} ${a.class}${a.offspec ? ` · off-spec ${a.offspec}` : ''}${profText(a) ? ` · ${profText(a)}` : ''}`);
-    return `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** · ${levelText(c)}${c.spec} ${c.class} · <@${c.user_id}>${extra ? `\n-# ${extra}` : ''}${alts.join('')}`;
+      ...altsOf(c.user_id).map((a) => `└ ${view.classEmoji(a.class)} **${view.plain(a.name, 20)}** · ${a.spec} ${a.class}${a.level ? ` · ${a.level}` : ''}${profText(a) ? ` · ${profText(a)}` : ''}`),
+    ].filter(Boolean);
+    return `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** · ${c.spec} ${c.class}${c.level ? ` · ${c.level}` : ''}${small.map((x) => `\n-# ${x}`).join('')}`;
   };
   const byRole = (r) => mains.filter((c) => c.role === r);
   const dps = byRole('melee').length + byRole('ranged').length;
   // People whose off-spec covers a role, e.g. "🛡️ 2 tanks (+1 off-spec)".
   const off = (...roles) => mains.filter((c) => roles.includes(c.offspec_role) && !roles.includes(c.role)).length;
-  const plus = (n) => (n ? ` (+${n} off-spec)` : '');
+  const offLine = () => {
+    const parts = [['tank', off('tank')], ['healer', off('healer')], ['dps', off('melee', 'ranged')]].filter(([, n]) => n).map(([r, n]) => `+${n} ${r}`);
+    return parts.length ? `-# Off-specs: ${parts.join(' · ')}` : null;
+  };
   const classes = Object.keys(config.classes).map((k) => [k, mains.filter((c) => c.class === k).length]).filter(([, n]) => n);
   const thanks = config.roster?.thanks;
   const bossSkinners = all.filter(canSkinRaidBosses);
@@ -66,11 +70,12 @@ function boardMessage(g) {
     .setTitle(`📜 ${config.guild.name} — Guild Roster`)
     .setDescription([
       mains.length
-        ? `**${mains.length} members** · 🛡️ ${byRole('tank').length} tanks${plus(off('tank'))} · 💚 ${byRole('healer').length} healers${plus(off('healer'))} · ⚔️ ${dps} dps${plus(off('melee', 'ranged'))}\n${classes.map(([k, n]) => `${view.classEmoji(k)} ${n}`).join('  ')}`
+        ? [`**${mains.length} members**`, `🛡️ ${byRole('tank').length} tanks · 💚 ${byRole('healer').length} healers · ⚔️ ${dps} dps`,
+          offLine(), classes.map(([k, n]) => `${view.classEmoji(k)} ${n}`).join('  ')].filter(Boolean).join('\n')
         : '*Nobody is on the roster yet — be the first!*',
-      'Press **Add a character** to get on it, and **Add an alt** for your other characters (they show under your main). **Edit character** changes spec, off-spec, professions, levels, name or which one is your main.'
+      '-# ➕ add yourself · 👥 add alts · ✏️ change spec, professions, levels · 🔁 off-spec'
         .replace('<#professions>', settings.get(g).professions_channel_id ? `<#${settings.get(g).professions_channel_id}>` : '#professions'),
-      bossSkinners.length ? `🔪 **Can skin raid bosses** (${config.skillGear.raidSkin}+ Skinning): ${bossSkinners.map((c) => `${view.plain(c.name, 24)} (${totalSkill(c, 'Skinning')})`).join(', ')}` : null,
+      bossSkinners.length ? `🔪 **Can skin raid bosses** (${config.skillGear.raidSkin}+)\n-# ${bossSkinners.map((c) => `${view.plain(c.name, 24)} (${totalSkill(c, 'Skinning')})`).join(' · ')}` : null,
       thanks || null,
     ].filter(Boolean).join('\n\n'))
     .setFooter({ text: `Updates by itself · ${view.TAG}` });

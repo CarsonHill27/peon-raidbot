@@ -10,7 +10,7 @@
 // ordered. Nothing else ever pings anyone.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, ChannelType, StringSelectMenuBuilder } = require('discord.js');
 const config = require('./config');
-const { db, settings, now } = require('./db');
+const { db, settings, chars, now } = require('./db');
 const prof = require('./professions');
 const view = require('./view');
 
@@ -163,23 +163,31 @@ function boardMessage(g) {
     const cdName = desk(p).cooldown?.name;
     const person = (c) => {
       const cd = !cdName ? '' : c.cooldown_until && c.cooldown_until > t ? ` (${cdName.toLowerCase()} <t:${c.cooldown_until}:R>)` : c.cooldown_until ? ` (${cdName.toLowerCase()} ready)` : '';
-      return `${c.available ? '🟢' : '⚪'} ${who(c)}${cd}`;
+      return `${c.available ? '🟢' : '⚪'} ${c.name ? view.plain(c.name, 24) : `<@${c.user_id}>`}${cd}`;
     };
-    withPeople.push(`${emojiOf(p)} **${p}** — ${people.map(person).join(' · ')}`);
+    // Phone-friendly: the profession on its own line, its people in small text underneath (names, no mention pills).
+    withPeople.push(`${emojiOf(p)} **${p}**\n-# ${people.map(person).join(' · ')}`);
   }
   const open = orders.open(g);
+  // A person by their main's name (shorter than a mention pill on phones), or a mention if they have no character.
+  const nameOf = (u) => (chars.main(g, u)?.name ? view.plain(chars.main(g, u).name, 24) : `<@${u}>`);
   const line = (o) => {
     const ref = linkOf(o) ? `[#${o.id}](${linkOf(o)})` : `\`#${o.id}\``;
-    return `${emojiOf(o.profession)} ${ref} **${view.plain(o.item, 45)}**${o.qty > 1 ? ` ×${o.qty}` : ''} · <@${o.requester_id}>${needBy(o) ? ` · by ${needBy(o)}` : ''}${o.crafter_id && o.status === 'accepted' ? ` · <@${o.crafter_id}> on it` : ''}`;
+    const details = [`for ${nameOf(o.requester_id)}`, needBy(o) ? `by ${needBy(o)}` : null, o.crafter_id && o.status === 'accepted' ? `${nameOf(o.crafter_id)} on it` : null].filter(Boolean);
+    return `${emojiOf(o.profession)} **${view.plain(o.item, 45)}**${o.qty > 1 ? ` ×${o.qty}` : ''} · ${ref}\n-# ${details.join(' · ')}`;
   };
   const waiting = open.filter((o) => o.status !== 'ready');
   const ready = open.filter((o) => o.status === 'ready');
-  const how = `Press **Order**, pick the profession and what you need.${s.orders_forum_id ? ` Or make your own post in <#${s.orders_forum_id}>: title = what you need (like "Major Mana Potion x5"), tag the profession.` : ''}\nOnly crafters who are taking orders get pinged — once per order.${s.wishlist_post_id ? `\n🧺 Need mats for leveling instead? Add them to the [guild bank wishlist](https://discord.com/channels/${g}/${s.wishlist_post_id}).` : ''}`;
+  const how = [
+    `🛒 Press **Order**${s.orders_forum_id ? ', or make a post here: title = what you need, tag the profession' : ''}.`,
+    s.wishlist_post_id ? `🧺 Need mats instead? [Guild bank wishlist](https://discord.com/channels/${g}/${s.wishlist_post_id})` : null,
+    '-# Only crafters taking orders get pinged, once per order.',
+  ].filter(Boolean).join('\n');
   const embed = new EmbedBuilder().setColor(0x9b59b6)
     .setTitle('🛠️ Crafting orders')
     .setDescription(view.cut([
       how,
-      `**Crafters** · 🟢 taking orders · ⚪ on break\n${withPeople.length ? withPeople.join('\n') : '*Nobody has registered a crafting profession yet — add yours in #professions.*'}`,
+      `**Crafters**\n-# 🟢 taking orders · ⚪ on break\n${withPeople.length ? withPeople.join('\n') : '*Nobody has registered a crafting profession yet — add yours in #professions.*'}`,
       nobody.length ? `-# Nobody has yet: ${nobody.join(', ')}` : null,
     ].filter(Boolean).join('\n\n'), 4000))
     .addFields(
