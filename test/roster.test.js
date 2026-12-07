@@ -62,14 +62,23 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   // levels: character level + profession skill, all optional
   const al = chars.main(G, 'logan').id;
   i = await run('button', 'logan', { customId: `rs:ed:lv:${al}` });
-  assert.deepStrictEqual(i.modal.components.map((r) => r.components[0].label), ['Character level (1–60, optional)', 'Herbalism skill (1–300, optional)', 'Alchemy skill (1–300, optional)']);
+  assert.deepStrictEqual(i.modal.components.map((r) => r.components[0].label), ['Character level (1–60, optional)', 'Herbalism skill (1–300, optional)', 'Alchemy skill (1–300, optional)', 'Cooking skill (1–300, optional)', 'Fishing skill (1–300, optional)'], 'Cooking and Fishing are always offered');
   assert.strictEqual(i.modal.components[0].components[0].value, '42');
-  assert.ok((await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', sk0: '301', sk1: '' } })).text().includes('isn\'t a Herbalism skill'));
-  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', sk0: '300', sk1: '265' } });
+  assert.ok((await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', 'sk:Herbalism': '301', 'sk:Alchemy': '' } })).text().includes('isn\'t a Herbalism skill'));
+  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', 'sk:Herbalism': '300', 'sk:Alchemy': '265' } });
   assert.ok(chars.get(al).level === 47 && chars.get(al).prof_skill === 'Herbalism:300,Alchemy:265');
-  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '', sk0: '300', sk1: '' } });
+  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '', 'sk:Herbalism': '300', 'sk:Alchemy': '' } });
   assert.ok(chars.get(al).level === null && chars.get(al).prof_skill === 'Herbalism:300', 'blank clears');
-  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', sk0: '300', sk1: '265' } });
+  await run('modal', 'logan', { customId: `rs:lv:${al}`, fields: { level: '47', 'sk:Herbalism': '300', 'sk:Alchemy': '265' } });
+  // a Cooking/Fishing skill typed in the Levels form adds that profession
+  const cs = chars.main(G, 'carson');
+  i = await run('button', 'carson', { customId: `rs:ed:lv:${cs.id}` });
+  assert.deepStrictEqual(i.modal.components.map((r) => r.components[0].custom_id), ['level', 'sk:Cooking', 'sk:Fishing']);
+  await run('modal', 'carson', { customId: `rs:lv:${cs.id}`, fields: { level: '', 'sk:Cooking': '', 'sk:Fishing': '225' } });
+  assert.ok(chars.get(cs.id).professions === 'Fishing' && chars.get(cs.id).prof_skill === 'Fishing:225' && chars.get(cs.id).prof_set === 1, JSON.stringify(chars.get(cs.id)));
+  await run('modal', 'carson', { customId: `rs:lv:${cs.id}`, fields: { level: '', 'sk:Cooking': '', 'sk:Fishing': '' } });
+  assert.ok(chars.get(cs.id).professions === 'Fishing' && chars.get(cs.id).prof_skill === '', 'blank clears the skill but keeps the profession');
+  await run('modal', 'carson', { customId: `rs:lv:${cs.id}`, fields: { level: '', 'sk:Cooking': '', 'sk:Fishing': '225' } });
   await settle();
   assert.strictEqual(ch.sent.length, 1, 'edits the same message, never posts a new one');
   const e = board().embeds[0];
@@ -95,7 +104,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   await run('select', 'carson', { customId: `rs:setup:${chars.byName(G, 'carson', 'Frostychills').id}`, values: ['Tailoring', 'Enchanting'] });
   await settle();
   const heal = board().embeds[0].fields.find((f) => f.name.includes('Heal')).value;
-  assert.ok(heal.includes('**Carsonchills** · Restoration Shaman\n-# <@carson>\n-# └ ') && heal.includes('**Frostychills** · Frost Mage · 22 · Tailoring · Enchanting'), heal);
+  assert.ok(heal.includes('**Carsonchills** · Restoration Shaman\n-# <@carson> · Fishing 225\n-# └ ') && heal.includes('**Frostychills** · Frost Mage · 22 · Tailoring · Enchanting'), heal);
   assert.ok(!board().embeds[0].fields.find((f) => f.name.includes('Ranged')).value.includes('Frostychills'), 'alts aren\'t counted as members');
 
   // same name again = update the spec
@@ -152,7 +161,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok(gearMenu.options.some((o) => o.value === 'mhelm') && gearMenu.min_values === 0);
   i = await run('select', 'logan', { customId: `rs:ed:gear:${lr}`, values: ['pips', 'gskin', 'gskin2', 'mhelm'] });
   assert.ok(i.out[0].content.includes('Mining (+5 gear), Skinning (+20 gear)'), i.out[0].content);
-  await run('modal', 'logan', { customId: `rs:lv:${lr}`, fields: { level: '60', sk0: '280', sk1: '300' } });
+  await run('modal', 'logan', { customId: `rs:lv:${lr}`, fields: { level: '60', 'sk:Mining': '280', 'sk:Skinning': '300' } });
   assert.ok(chars.get(lr).prof_skill === 'Mining:280,Skinning:300');
   assert.ok((await run('select', 'carson', { customId: `rs:ed:gear:${lr}`, values: [] })).text().includes('isn\'t one of your characters'));
   i = await run('select', 'logan', { customId: `rs:ed:off:${ids.Logrog}:off`, values: ['Subtlety|melee'] });

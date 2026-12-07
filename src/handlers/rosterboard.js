@@ -243,13 +243,22 @@ async function editButton(i) {
       if (value) t.setValue(String(value));
       return new ActionRowBuilder().addComponents(t);
     };
-    const profs = board.profsOf(c).slice(0, 4); // a form holds 5 boxes: level + up to 4 professions
     return i.showModal(new ModalBuilder().setCustomId(`rs:lv:${c.id}`).setTitle(view.cut(`${c.name} — levels`, 45)).addComponents(
       input('level', `Character level (1–${MAX_LEVEL}, optional)`, c.level, 2),
-      ...profs.map((p, n) => input(`sk${n}`, view.cut(`${p} skill (1–${MAX_SKILL}, optional)`, 45), skills[p], 3)),
+      ...levelProfs(c).map((p) => input(`sk:${p}`, view.cut(`${p} skill (1–${MAX_SKILL}, optional)`, 45), skills[p], 3)),
     ));
   }
   return undefined;
+}
+
+// The professions in the Levels form (it holds 5 boxes: character level + 4): their primaries, then Cooking and Fishing
+// always (typing a skill there adds the profession), then First Aid if they have it and there's room.
+const ALWAYS = ['Cooking', 'Fishing'];
+function levelProfs(c) {
+  const mine = board.profsOf(c);
+  const primaries = mine.filter((p) => config.professions[p]?.primary);
+  const rest = mine.filter((p) => !config.professions[p]?.primary && !ALWAYS.includes(p));
+  return [...primaries, ...ALWAYS, ...rest].slice(0, 4);
 }
 
 async function levelsModal(i) {
@@ -259,14 +268,18 @@ async function levelsModal(i) {
   const level = levelFrom(field('level'), MAX_LEVEL);
   if (level === false) return say(i, `"${field('level').trim()}" isn't a level — use 1 to ${MAX_LEVEL}, or leave it blank.`);
   const skills = {};
-  const profs = board.profsOf(c).slice(0, 4);
-  for (const [n, p] of profs.entries()) {
-    const v = levelFrom(field(`sk${n}`), MAX_SKILL);
-    if (v === false) return say(i, `"${field(`sk${n}`).trim()}" isn't a ${p} skill — use 1 to ${MAX_SKILL}, or leave it blank.`);
+  const inForm = levelProfs(c);
+  for (const p of inForm) {
+    const v = levelFrom(field(`sk:${p}`), MAX_SKILL);
+    if (v === false) return say(i, `"${field(`sk:${p}`).trim()}" isn't a ${p} skill — use 1 to ${MAX_SKILL}, or leave it blank.`);
     if (v) skills[p] = v;
   }
-  for (const [p, v] of Object.entries(board.skillsOf(c))) if (!profs.includes(p) && board.profsOf(c).includes(p)) skills[p] = v; // ones not in the form
-  chars.setLevels(i.guildId, i.user.id, c.id, { level, skills });
+  for (const [p, v] of Object.entries(board.skillsOf(c))) if (!inForm.includes(p)) skills[p] = v; // ones not in the form
+  // A Cooking/Fishing skill they typed adds that profession if they didn't have it ticked.
+  const mine = board.profsOf(c);
+  const added = ALWAYS.filter((p) => skills[p] && !mine.includes(p));
+  if (added.length) prof.setOn(c.id, [...mine, ...added]);
+  chars.setLevels(i.guildId, i.user.id, c.id, { level, skills: Object.fromEntries(Object.entries(skills).filter(([p]) => mine.includes(p) || added.includes(p))) });
   return respond(i, panel(chars.get(c.id)));
 }
 
