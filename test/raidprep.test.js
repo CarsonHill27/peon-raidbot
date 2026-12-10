@@ -49,8 +49,16 @@ const G = 'G1';
     assert.ok(!bud.flask.length && !bud.raidFlask, `${key}: no flask on budget`);
     for (const cat of ['elixirs', 'food', 'potions', 'extras']) assert.ok(cons.budget[key][cat]?.length, `${key} budget ${cat}`);
     const all = JSON.stringify(cons.budget[key]);
-    for (const pricey of ['Flask', 'Brilliant', 'Major Mana Potion', 'Greater Arcane', 'Juju', 'R.O.I.D.S', 'Sapper']) assert.ok(!all.includes(pricey), `${key} budget has ${pricey}`);
+    for (const pricey of ['Flask', 'Brilliant', 'Major Mana Potion', 'Greater Arcane', 'Major Spellblasting', 'Major Frenzy', 'Elemental Sharpening']) assert.ok(!all.includes(pricey), `${key} budget has ${pricey}`);
   }
+  // grindable-but-free stays on budget; raid must-haves get added for that raid
+  assert.ok(JSON.stringify(cons.budget.warrior_dps).includes('Juju Power') && JSON.stringify(cons.budget.rogue).includes('Ground Scorpok') && JSON.stringify(cons.budget.warlock).includes('Elixir of Shadow Power'));
+  assert.ok(cons.listFor('mage', 'budget', 'onyxia').potions.some((x) => x.startsWith('Greater Fire Protection Potion')) && !cons.listFor('mage', 'budget', 'barrow').potions.some((x) => x.includes('Fire Protection')));
+  assert.ok(cons.shoppingList([{ class: 'Mage', spec: 'Fire', role: 'ranged', name: 'A' }], 'budget', 'onyxia').some((x) => x.name === 'Greater Fire Protection Potion' && x.desk === 'Alchemy'));
+  const ony = prep.consumesMessage(G, 'mage', { kind: 'onyxia' });
+  assert.ok(JSON.stringify(ony.embeds).includes('Greater Fire Protection Potion') && JSON.stringify(ony.components).includes('cs:tier:full:mage:onyxia'));
+  const onyFull = await run('button', 'yumi', { customId: 'cs:tier:full:mage:onyxia' });
+  assert.ok(JSON.stringify(onyFull.out[0].embeds).includes('Greater Fire Protection Potion') && JSON.stringify(onyFull.out[0].embeds).includes('Flask of Supreme Power'));
   const bh = prep.consumesMessage(G, 'priest_heal').embeds[0].toJSON();
   assert.ok(bh.title.includes('💰 Budget') && bh.description.includes('**No flask**') && bh.fields[0].value.includes('Skip it tonight'));
   assert.ok(bh.fields.find((f) => f.name === '🗡️ Weapon').value.includes('[Lesser Mana Oil]'));

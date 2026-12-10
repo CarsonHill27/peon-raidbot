@@ -116,64 +116,76 @@ const builds = {
 // recipe our crafters can learn, or free (healthstones, runes, poisons, mana gems). From Dec 9–10 AH prices (US):
 // flasks run 35–60g each and are ~80% of a night's bill, Brilliant oils weren't even listed, Major Mana ~2.3g — while
 // raid food is pennies, Elixir of the Mongoose ~90s, stones ~8s, Wizard Oil ~75s, Lesser Mana Oil ~19s.
-// No flask on budget nights — the 🏆 full list (above) has them for progression bosses.
+// No flask on budget nights (they need Black Lotus) — the 🏆 full list (above) has them for progression bosses.
+// Grindable-but-free stays in: Juju (Winterspring), the Blasted Lands buffs (repeatable quests), Winterfall Firewater,
+// runes, sappers for our engineers. What's cut is the stuff that's pricey for what it gives.
 const FREE = ['Major Healthstone (ask a warlock)'];
 const B_HEALER = {
   elixirs: ['Greater Mageblood Elixir (the one worth paying for)'],
   food: ['Nightfin Soup'],
   weapon: ['Lesser Mana Oil'],
   potions: ['Superior Mana Potion', 'Major Healing Potion (emergencies)'],
-  extras: ['Dark Rune or Demonic Rune (drops — save them up)', ...FREE],
+  extras: ['Dark Rune or Demonic Rune (drops — save them up)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE],
 };
-const B_CASTER = {
-  elixirs: ['Arcane Elixir (trainer recipe)'],
-  food: ['Baked Salmon'],
+const B_CASTER = (school = []) => ({
+  elixirs: ['Arcane Elixir (trainer recipe)', ...school],
+  food: ['Baked Salmon', 'Dragonbreath Chili (stacks with food, scales with spell power)'],
   weapon: ['Wizard Oil'],
   potions: ['Superior Mana Potion'],
-  extras: ['Dark Rune or Demonic Rune (drops — save them up)', ...FREE],
-};
-const B_TANK = (weapon) => ({
-  elixirs: ['Elixir of Superior Defense (vendor recipe)', 'Elixir of Greater Fortitude (vendor recipe)'],
-  food: ['Savory Turtle Stew'],
+  extras: ['Dark Rune or Demonic Rune (drops — save them up)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE],
+});
+const B_TANK = (weapon, threat = ['Juju Power (threat — Winterspring)']) => ({
+  elixirs: ['Elixir of Superior Defense (vendor recipe)', 'Elixir of Greater Fortitude (vendor recipe)', ...threat],
+  food: ['Savory Turtle Stew', 'Dragonbreath Chili (threat)'],
   weapon,
   potions: ['Greater Stoneshield Potion', 'Major Healing Potion'],
-  extras: ['Rumsey Rum Black Label (vendor)', ...FREE],
+  extras: ['Lung Juice Cocktail (Blasted Lands)', 'Rumsey Rum Black Label (vendor)', ...FREE],
 });
-const B_MELEE = (weapon, potions = ['Major Healing Potion']) => ({
-  elixirs: ['Elixir of the Mongoose (cheap on the AH)', 'Winterfall Firewater (drops — or the AH)'],
-  food: ['Poached Sunscale Salmon (+40 AP, vendor recipe)'],
+// str: Strength users (Juju Power + R.O.I.D.S.); otherwise Agility users (Ground Scorpok Assay).
+const B_MELEE = (weapon, potions = ['Major Healing Potion'], { str = true, firewater = true } = {}) => ({
+  elixirs: ['Elixir of the Mongoose (cheap on the AH)', ...(str ? ['Juju Power (Winterspring)'] : []), ...(firewater ? ['Winterfall Firewater (drops — or the AH)'] : [])],
+  food: ['Poached Sunscale Salmon (+40 AP, vendor recipe)', 'Dragonbreath Chili (stacks with food)'],
   weapon,
   potions,
-  extras: ['Rumsey Rum Black Label (vendor)', ...FREE],
+  extras: [str ? 'R.O.I.D.S. (Blasted Lands)' : 'Ground Scorpok Assay (Blasted Lands)', 'Rumsey Rum Black Label (vendor)', 'Goblin Sapper Charge (engineers)', ...FREE],
 });
 const budget = {
   warrior_dps: B_MELEE(['Dense Sharpening Stone', 'Dense Weightstone (maces)'], ['Great Rage Potion (vendor recipe)', 'Major Healing Potion']),
   warrior_tank: { ...B_TANK(['Dense Sharpening Stone']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
-  rogue: B_MELEE(['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)'], ['Thistle Tea', 'Major Healing Potion']),
-  hunter: { ...B_MELEE([], ['Superior Mana Potion', 'Major Healing Potion']), elixirs: ['Elixir of the Mongoose (cheap on the AH)'] },
-  mage: { ...B_CASTER, extras: ['Mana gems (conjure your own)', ...FREE] },
-  warlock: { ...B_CASTER, weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'] },
-  priest_shadow: B_CASTER,
+  rogue: B_MELEE(['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)'], ['Thistle Tea', 'Major Healing Potion'], { str: false }),
+  hunter: B_MELEE([], ['Superior Mana Potion', 'Major Healing Potion'], { str: false, firewater: false }),
+  mage: { ...B_CASTER(['Elixir of Greater Firepower (fire)', 'Elixir of Frost Power (frost)']), extras: ['Mana gems (conjure your own)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE] },
+  warlock: { ...B_CASTER(['Elixir of Shadow Power']), weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'] },
+  priest_shadow: B_CASTER(['Elixir of Shadow Power']),
   priest_heal: B_HEALER,
-  druid_balance: B_CASTER,
+  druid_balance: B_CASTER(['Elixir of Nature Power']),
   druid_cat: B_MELEE(['Dense Weightstone (stones work on Feral attacks)']),
   druid_bear: { ...B_TANK(['Dense Weightstone (stones work on Feral attacks)']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
   druid_resto: B_HEALER,
   paladin_holy: B_HEALER,
-  paladin_prot: { ...B_TANK(['Wizard Oil (spell power drives Prot threat)']), elixirs: ['Arcane Elixir (threat)', 'Elixir of Superior Defense (vendor recipe)'], food: ['Baked Salmon'], potions: ['Greater Stoneshield Potion', 'Superior Mana Potion'] },
+  paladin_prot: { ...B_TANK(['Wizard Oil (spell power drives Prot threat)'], []), elixirs: ['Arcane Elixir (threat)', 'Elixir of Superior Defense (vendor recipe)'], food: ['Baked Salmon', 'Dragonbreath Chili (threat)'], potions: ['Greater Stoneshield Potion', 'Superior Mana Potion'] },
   paladin_ret: B_MELEE(['Dense Sharpening Stone'], ['Superior Mana Potion', 'Major Healing Potion']),
-  shaman_ele: B_CASTER,
+  shaman_ele: B_CASTER(['Elixir of Nature Power']),
   shaman_enh: B_MELEE(['Dense Sharpening Stone (stacks with Windfury)'], ['Superior Mana Potion', 'Major Healing Potion']),
   shaman_resto: B_HEALER,
 };
+// Raid-specific must-haves, added to everyone's list for that raid (shopping list + My consumes from a raid post).
+const forRaid = {
+  onyxia: { potions: ['Greater Fire Protection Potion (Onyxia — cheap, ~1g)'] },
+};
 const tiers = { budget: '💰 Budget', full: '🏆 Full' };
 // One build's list for a tier. Budget nights: no flask.
-const listFor = (key, tier = 'budget') => {
+const listFor = (key, tier = 'budget', kind = null) => {
   const b = builds[key];
   if (!b) return null;
-  return tier === 'full' ? b : { ...b, flask: [], raidFlask: null, ...budget[key] };
+  const base = tier === 'full' ? b : { ...b, flask: [], raidFlask: null, ...budget[key] };
+  const extra = forRaid[kind];
+  if (!extra) return base;
+  const out = { ...base };
+  for (const [cat, items] of Object.entries(extra)) out[cat] = [...new Set([...(out[cat] || []), ...items])];
+  return out;
 };
-const budgetRule = 'Cheap stuff, or recipes our crafters can learn from a trainer or vendor. **No flask** — save those for progression bosses (they\'re ~80% of the bill). Free: healthstones, runes, poisons, mana gems.';
+const budgetRule = 'Cheap stuff, recipes our crafters can learn from a trainer or vendor, and free stuff you farm (Juju, Blasted Lands buffs, firewater, runes). **No flask** — save those for progression bosses (they\'re ~80% of the bill).';
 
 // Which list fits a character.
 function buildFor(cls, spec, role) {
@@ -227,10 +239,10 @@ function sourceOf(name, cat) {
 
 // Adds up everyone's list: one line per item with how many people use it and a rough total for the night.
 // Only the main flask counts (the others in a list are alternatives). `people`: [{ class, spec, role, name }].
-function shoppingList(people, tier = 'budget') {
+function shoppingList(people, tier = 'budget', kind = null) {
   const items = new Map();
   for (const p of people) {
-    const b = listFor(buildFor(p.class, p.spec, p.role), tier);
+    const b = listFor(buildFor(p.class, p.spec, p.role), tier, kind);
     if (!b) continue;
     for (const [cat] of categories) {
       for (const raw of cat === 'flask' ? (b.flask || []).slice(0, 1) : b[cat] || []) {
@@ -245,4 +257,4 @@ function shoppingList(people, tier = 'budget') {
     .sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));
 }
 
-module.exports = { builds, budget, tiers, listFor, budgetRule, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };
+module.exports = { builds, budget, forRaid, tiers, listFor, budgetRule, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };

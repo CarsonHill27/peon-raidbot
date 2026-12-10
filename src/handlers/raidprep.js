@@ -46,8 +46,8 @@ function linked(text) {
 const list = (items) => items.map((x) => `• ${linked(x)}`).join('\n');
 
 // tier: 'budget' (the default — cheap and easy to make) or 'full' (everything, flasks and all, for progression).
-function consumesMessage(g, key, { who = null, pick = true, tier = 'budget' } = {}) {
-  const b = cons.listFor(key, tier);
+function consumesMessage(g, key, { who = null, pick = true, tier = 'budget', kind = null } = {}) {
+  const b = cons.listFor(key, tier, kind);
   const s = settings.get(g);
   const order = s.orders_board_id ? `\n⚗️ Need some made? Press **Order** on the [crafting board](https://discord.com/channels/${g}/${s.orders_board_id}).` : '';
   const head = tier === 'full'
@@ -70,7 +70,7 @@ function consumesMessage(g, key, { who = null, pick = true, tier = 'budget' } = 
   const components = pick ? [
     new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`cs:pick:${tier}`).setPlaceholder('See another class / spec')
       .addOptions(Object.entries(cons.builds).map(([k, x]) => ({ label: x.label, value: k, emoji: config.classes[x.cls]?.emoji, default: k === key })))),
-    new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`cs:tier:${other}:${key}`)
+    new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`cs:tier:${other}:${key}${kind ? `:${kind}` : ''}`)
       .setLabel(other === 'full' ? 'Show the full list (flasks & all)' : 'Back to the budget list').setEmoji(other === 'full' ? '🏆' : '💰').setStyle(ButtonStyle.Secondary)),
   ] : [];
   return { embeds: [e], components };
@@ -99,7 +99,7 @@ async function consumesButton(i) {
     const first = Object.keys(cons.builds)[0];
     return i.reply({ ...consumesMessage(i.guildId, first), content: 'You don\'t have a character on the roster yet — pick your class and spec below.', ...EPHEMERAL });
   }
-  return i.reply({ ...consumesMessage(i.guildId, key, { who: c }), ...EPHEMERAL });
+  return i.reply({ ...consumesMessage(i.guildId, key, { who: c, kind: raid?.kind }), ...EPHEMERAL });
 }
 
 function pickSelect(i) {
@@ -110,9 +110,9 @@ function pickSelect(i) {
 }
 // 🏆 / 💰 switch on someone's list.
 function tierButton(i) {
-  const [, , tier, key] = i.customId.split(':');
+  const [, , tier, key, kind] = i.customId.split(':');
   if (!cons.builds[key]) return say(i, 'That list is gone — press 🧪 My consumes again.');
-  return i.update({ ...consumesMessage(i.guildId, key, { tier: tier === 'full' ? 'full' : 'budget' }), content: '' });
+  return i.update({ ...consumesMessage(i.guildId, key, { tier: tier === 'full' ? 'full' : 'budget', kind: cons.forRaid[kind] ? kind : null }), content: '' });
 }
 
 async function raidGuideCommand(i) {
@@ -138,7 +138,7 @@ const whenText = (raid) => (raid.flexible ? (raid.flex_day ? `${require('../time
 function shopping(raid, tier = 'budget') {
   const going = signups.forRaid(raid.id).filter(roster.isIn);
   const people = going.filter((s) => s.char_id && s.class);
-  return { going, people, list: cons.shoppingList(people, tier) };
+  return { going, people, list: cons.shoppingList(people, tier, raid.kind) };
 }
 // tier: 'budget' (default) or 'full'. Buttons: sh:<action>:<tier>:<raidId>.
 function shoppingMessage(raid, { buttons = true, tier = 'budget' } = {}) {
