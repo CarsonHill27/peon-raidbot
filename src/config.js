@@ -25,7 +25,7 @@ module.exports = {
   // Raid presets. comp = slot caps per role; extra signups go to the bench automatically.
   // attune = an attunement key from the list further down (people without it get flagged).
   raids: {
-    barrow: { name: 'Barrow Deeps', size: 10, comp: { tank: 2, healer: 3, dps: 5 }, bosses: 8 },
+    barrow: { name: 'Barrow Deeps', size: 10, comp: { tank: 2, healer: 2, dps: 6 }, bosses: 8 },
     hyjal: { name: 'Hyjal Summit', size: 20, comp: { tank: 3, healer: 5, dps: 12 }, bosses: 13 },
     onyxia: { name: "Onyxia's Lair", size: 40, comp: { tank: 4, healer: 10, dps: 26 }, bosses: 1, attune: 'onyxia' },
   },
@@ -33,7 +33,7 @@ module.exports = {
   // Sizes offered for "Custom event" in /raid create (world bosses, PvP nights, RP events…).
   customComps: {
     5: { tank: 1, healer: 1, dps: 3 },
-    10: { tank: 2, healer: 3, dps: 5 },
+    10: { tank: 2, healer: 2, dps: 6 },
     20: { tank: 3, healer: 5, dps: 12 },
     40: { tank: 4, healer: 10, dps: 26 },
   },

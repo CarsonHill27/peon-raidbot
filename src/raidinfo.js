@@ -7,7 +7,7 @@ module.exports = {
   barrow: {
     name: 'Barrow Deeps',
     blurb: 'The ancient night elf prison beneath Mount Hyjal where Illidan was held for 10,000 years.',
-    size: 10, level: 60, comp: '2 tanks · 2–3 healers · 5–6 dps',
+    size: 10, level: 60, comp: '2 tanks · 2 healers · 6 dps',
     entrances: [
       'Mount Hyjal — east-central hills `/way 70.0 62.0`',
       'Winterspring — Ruins of Kel\'Theril, just south of Lake Kel\'Theril `/way 51.0 47.0` (the Watchers camp is here)',
