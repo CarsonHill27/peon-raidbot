@@ -67,6 +67,7 @@ async function nameModal(i) {
   await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
   await log(i.client, i.guildId, `📜 <@${i.user.id}> ${existed ? 'updated' : 'added'} ${c.name} (${spec} ${cls}) on the roster`);
   if (level) chars.setLevels(i.guildId, i.user.id, c.id, { level, skills: board.skillsOf(chars.get(c.id)) });
+  if (level >= 60) await require('../level60').grant(i.guild, i.user.id);
   const fresh = chars.get(c.id);
   const lead = `${config.classes[cls].emoji} ${existed ? 'Updated' : 'Added'} **${c.name}** — ${spec} ${cls}${fresh.is_main ? ', your main' : ', an alt'}.`;
   if (!fresh.prof_set) return respond(i, setupPrompt(fresh, lead)); // professions are part of setup
@@ -261,6 +262,14 @@ function levelProfs(c) {
   return [...primaries, ...ALWAYS, ...rest].slice(0, 4);
 }
 
+// Hitting 60: give the Level 60 role and say so once.
+async function ding(i) {
+  const l60 = require('../level60');
+  if ((await l60.grant(i.guild, i.user.id)) === 'added') {
+    await i.followUp({ content: `🎉 Ding! You've got the **${l60.roleName()}** role — new raid posts will ping you.`, ...EPHEMERAL }).catch(() => {});
+  }
+}
+
 async function levelsModal(i) {
   const c = ownChar(i, i.customId.split(':')[2]);
   if (!c) return say(i, 'That isn\'t one of your characters (or it was removed).');
@@ -280,7 +289,8 @@ async function levelsModal(i) {
   const added = ALWAYS.filter((p) => skills[p] && !mine.includes(p));
   if (added.length) prof.setOn(c.id, [...mine, ...added]);
   chars.setLevels(i.guildId, i.user.id, c.id, { level, skills: Object.fromEntries(Object.entries(skills).filter(([p]) => mine.includes(p) || added.includes(p))) });
-  return respond(i, panel(chars.get(c.id)));
+  await respond(i, panel(chars.get(c.id)));
+  return ding(i);
 }
 
 async function renameModal(i) {

@@ -66,6 +66,38 @@ const G = 'G1';
   i = await run('command', 'yumi', { command: 'raidguide', opts: { raid: 'hyjal' } });
   assert.strictEqual(i.out[0].embeds[0].title, '📖 Hyjal Summit');
 
+  // ---- the Level 60 role ----
+  const l60 = require('../src/level60');
+  chars.upsert(G, 'carson', { name: 'Carsonchills', cls: 'Shaman', spec: 'Restoration', role: 'healer' });
+  chars.upsert(G, 'lowbie', { name: 'Lowbie', cls: 'Mage', spec: 'Frost', role: 'ranged' });
+  chars.setLevels(G, 'carson', chars.main(G, 'carson').id, { level: 60, skills: {} });
+  w.client.guilds = { cache: new Map([[G, w.guild]]) };
+  await l60.start(w.client);
+  const role = l60.roleIn(w.guild);
+  assert.ok(role && role.name === 'Level 60', 'created on startup');
+  const has = (u) => w.interaction('button', u, { customId: 'x' }).member.roles.cache.has(role.id);
+  assert.ok(has('carson') && !has('lowbie'), 'everyone already at 60 gets it');
+  // reaching 60 through the roster's Levels form gives it, with a ding
+  const lowId = chars.main(G, 'lowbie').id;
+  i = await run('modal', 'lowbie', { customId: `rs:lv:${lowId}`, fields: { level: '59' } });
+  assert.ok(!has('lowbie'));
+  i = await run('modal', 'lowbie', { customId: `rs:lv:${lowId}`, fields: { level: '60' } });
+  assert.ok(has('lowbie') && i.out.at(-1).content.includes('Ding! You\'ve got the **Level 60** role'), JSON.stringify(i.out.at(-1)));
+  i = await run('modal', 'lowbie', { customId: `rs:lv:${lowId}`, fields: { level: '60' } });
+  assert.ok(!JSON.stringify(i.out).includes('Ding'), 'only dings once');
+  await run('modal', 'lowbie', { customId: `rs:lv:${lowId}`, fields: { level: '' } });
+  assert.ok(has('lowbie'), 'never taken away — admins can hand it out by hand too');
+  // raid posts ping it by default; dungeon runs don't; an explicit role wins
+  await run('command', 'boss', { command: 'raid', sub: 'create', admin: true, opts: { raid: 'hyjal', when: 'saturday whenever' } });
+  const hj2 = raids.upcoming(G).find((x) => x.kind === 'hyjal');
+  assert.strictEqual(hj2.mention_role_id, role.id);
+  const post = w.channel(hj2.channel_id).sent.find((m) => m.id === hj2.message_id).payload;
+  assert.ok(post.content === `<@&${role.id}> — new signup is up!` && post.allowedMentions.roles[0] === role.id, JSON.stringify(post.content));
+  await run('command', 'boss', { command: 'lfg', opts: { dungeon: 'Stratholme', when: 'whenever' } });
+  assert.ok(!raids.upcoming(G).find((x) => x.title === 'Stratholme').mention_role_id);
+  await run('command', 'boss', { command: 'raid', sub: 'create', admin: true, opts: { raid: 'onyxia', when: 'friday whenever', mention: 'R_OTHER' } });
+  assert.strictEqual(raids.upcoming(G).find((x) => x.kind === 'onyxia').mention_role_id, 'R_OTHER');
+
   console.log('✅ raid guides and consumable lists work');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

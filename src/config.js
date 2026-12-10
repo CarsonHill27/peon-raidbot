@@ -291,6 +291,8 @@ module.exports = {
 
   // Discord role given to everyone with a character (created by /setup roles).
   raiderRoleName: 'Raider',
+  // Given automatically to anyone with a level-60 character on the roster; new raid posts ping it.
+  level60RoleName: 'Level 60',
 
   // How many days of history count toward the attendance percentage.
   attendanceWindowDays: 90,

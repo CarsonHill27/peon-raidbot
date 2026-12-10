@@ -43,7 +43,7 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
     .addStringOption((o) => o.setName('title').setDescription('Custom title').setMaxLength(80))
     .addStringOption((o) => o.setName('notes').setDescription('Notes (requirements, consumables, loot rules…)').setMaxLength(500))
     .addIntegerOption((o) => o.setName('repeat').setDescription('Re-post automatically after it ends').addChoices(...repeatChoices))
-    .addRoleOption((o) => o.setName('mention').setDescription('Role to ping when the signup goes up'))
+    .addRoleOption((o) => o.setName('mention').setDescription('Role to ping when the signup goes up (raids ping Level 60 by default)'))
     .addIntegerOption((o) => o.setName('deadline').setDescription('Close signups this many hours before start').setMinValue(0).setMaxValue(168))
     .addIntegerOption((o) => o.setName('soft_reserves').setDescription('Soft reserves per player (0 = off)').setMinValue(0).setMaxValue(5))
     .addBooleanOption((o) => o.setName('thread').setDescription('Open a discussion thread under the post'))

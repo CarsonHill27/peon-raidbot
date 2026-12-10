@@ -198,7 +198,7 @@ async function setupCommand(i) {
 
   if (sub === 'roles') {
     await i.deferReply(EPHEMERAL);
-    const names = [config.raiderRoleName, ...Object.values(config.roles).map((r) => r.name), ...Object.keys(config.classes)];
+    const names = [config.raiderRoleName, config.level60RoleName, ...Object.values(config.roles).map((r) => r.name), ...Object.keys(config.classes)].filter(Boolean);
     const made = [];
     try {
       for (const name of names) {

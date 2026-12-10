@@ -48,6 +48,7 @@ function makeWorld() {
       cache: new Collection(),
       create: async ({ name }) => { const r = { id: nextId(), name, toString() { return `<@&${this.id}>`; } }; guild.roles.cache.set(r.id, r); return r; },
     },
+    members: { fetch: async (id) => user(id).member },
     scheduledEvents: {
       create: async (data) => { const e = { id: nextId(), ...data }; guild.events.push(e); return e; },
       edit: async (id, data) => Object.assign(guild.events.find((e) => e.id === id), data),
@@ -138,8 +139,8 @@ function makeWorld() {
           guild,
           roles: {
             cache: roles,
-            add: async (list) => list.forEach((r) => roles.set(r.id, r)),
-            remove: async (list) => list.forEach((r) => roles.delete(r.id)),
+            add: async (list) => [].concat(list).forEach((r) => roles.set(r.id, r)),
+            remove: async (list) => [].concat(list).forEach((r) => roles.delete(r.id)),
           },
         },
         perms: new PermissionsBitField(admin ? [PermissionFlagsBits.Administrator] : []),

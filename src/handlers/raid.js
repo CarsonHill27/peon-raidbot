@@ -48,7 +48,8 @@ async function create(i) {
       repeat_days: when.flexible ? 0 : i.options.getInteger('repeat') || 0, // no time yet → nothing to repeat or close early
       deadline_min: when.flexible ? 0 : (i.options.getInteger('deadline') || 0) * 60,
       sr_count: i.options.getInteger('soft_reserves') || 0,
-      mention_role_id: i.options.getRole('mention')?.id || null,
+      // Raids are level-60 content: ping the Level 60 role unless another role was picked.
+      mention_role_id: i.options.getRole('mention')?.id || (config.raids[kind] ? require('../level60').roleIn(i.guild)?.id : null) || null,
       want_thread: i.options.getBoolean('thread') ? 1 : 0,
       duration_min: Math.round((i.options.getNumber('hours') || config.defaultDurationMinutes / 60) * 60),
       voice_channel_id: i.options.getChannel('voice')?.id || null,

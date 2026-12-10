@@ -89,6 +89,7 @@ function start(client) {
   // Commission desk: keep the board current and post it if it's missing.
   require('./commissions').start(client);
   require('./rosterboard').start(client);
+  require('./level60').start(client).catch((e) => console.warn('Level 60 role setup failed:', e.message));
   // Calendars get a full refresh on startup in case anything changed while the bot was off.
   for (const s of settings.withCalendar()) updateCalendar(client, s.guild_id);
 }
