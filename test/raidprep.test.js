@@ -98,6 +98,64 @@ const G = 'G1';
   await run('command', 'boss', { command: 'raid', sub: 'create', admin: true, opts: { raid: 'onyxia', when: 'friday whenever', mention: 'R_OTHER' } });
   assert.strictEqual(raids.upcoming(G).find((x) => x.kind === 'onyxia').mention_role_id, 'R_OTHER');
 
+  // ---- the officer shopping list ----
+  const co = require('../src/commissions');
+  const prof = require('../src/professions');
+  co.start(w.client);
+  await run('command', 'boss', { command: 'setup', sub: 'commissions', admin: true, opts: { channel: 'commissions' } });
+  prof.claims.put(G, 'kevin', '', ['Alchemy']);
+  co.crafter.set(G, 'kevin', 'Alchemy', { available: 1 });
+  chars.upsert(G, 'tanky', { name: 'Tanky', cls: 'Warrior', spec: 'Protection', role: 'tank' });
+  chars.upsert(G, 'magey', { name: 'Magey', cls: 'Mage', spec: 'Fire', role: 'ranged' });
+  for (const u of ['yumi', 'tanky', 'magey']) await run('button', u, { customId: `su:${r.id}:confirmed` });
+  // the math: grouped, counted, sourced
+  const list = cons.shoppingList([{ class: 'Mage', spec: 'Fire', role: 'ranged' }, { class: 'Mage', spec: 'Frost', role: 'ranged', name: 'B' }]);
+  const mana = list.find((x) => x.name === 'Major Mana Potion');
+  assert.ok(mana && mana.people === 2 && mana.qty === 2 * cons.perNight.potions && mana.desk === 'Alchemy', JSON.stringify(mana));
+  assert.ok(list.every((x) => cons.categories.some(([c]) => c === x.cat)));
+  assert.ok(list.filter((x) => x.cat === 'flask').length >= 1);
+  // the card has the button; only officers can open it
+  const card = w.channel(r.channel_id).sent.find((m) => m.id === raids.get(r.id).message_id).payload;
+  assert.ok(JSON.stringify(card.components).includes(`"sh:${r.id}"`));
+  i = await run('button', 'magey', { customId: `sh:${r.id}` });
+  assert.ok(i.text().includes('for officers'), i.text());
+  i = await run('button', 'boss', { customId: `sh:${r.id}`, admin: true });
+  check(i.out[0], 'shopping list');
+  const sl = i.out[0].embeds[0].toJSON?.() || i.out[0].embeds[0];
+  assert.ok(sl.title.includes('Shopping list') && sl.description.includes('**3** on the roster'), sl.description);
+  assert.ok(sl.fields.some((f) => f.name === '🍖 Food') && sl.fields.some((f) => f.name === '💊 Potions'), sl.fields.map((f) => f.name).join('|'));
+  // post it in the channel (no buttons on the public copy)
+  i = await run('button', 'boss', { customId: `sh:post:${r.id}`, admin: true });
+  const pub = w.channel(i.channelId).sent.at(-1).payload;
+  assert.ok((pub.embeds[0].toJSON?.() || pub.embeds[0]).title.includes('Shopping list') && !pub.components.length);
+  // put it all on the order board: one order per item, no per-order ping, one ping for Kevin
+  const before = co.orders.open(G).length;
+  i = await run('button', 'boss', { customId: `sh:order:${r.id}`, admin: true });
+  const made = co.orders.open(G).filter((o) => (o.notes || '').startsWith(`🧾 Raid #${r.id}`));
+  assert.ok(made.length > 3 && co.orders.open(G).length === before + made.length, String(made.length));
+  assert.ok(made.every((o) => config.commissions[o.profession]));
+  const sent = w.channel('commissions').sent.map((m) => m.payload);
+  assert.strictEqual(sent.filter((p) => (p.content || '').includes('new order')).length, 0, 'no ping per order');
+  const heads = sent.filter((p) => (p.content || '').includes('Raid orders for'));
+  assert.ok(heads.length === 1 && heads[0].content.includes('<@kevin>') && heads[0].allowedMentions.users.includes('kevin'), JSON.stringify(heads));
+  assert.ok(i.out.at(-1).content.includes(`**${made.length} orders**`), JSON.stringify(i.out.at(-1)));
+  i = await run('button', 'boss', { customId: `sh:order:${r.id}`, admin: true });
+  assert.ok(i.text().includes('already on the board') && co.orders.open(G).length === before + made.length, 'no doubles');
+
+  // worst case: one of every class/spec signed up — still fits in one message, nothing cut off
+  let n = 0;
+  for (const [cls, c] of Object.entries(config.classes)) for (const [spec, roles] of Object.entries(c.specs)) {
+    const u = `p${n++}`;
+    chars.upsert(G, u, { name: `P${n}`, cls, spec, role: roles[0] });
+    await run('button', u, { customId: `su:${r.id}:confirmed` });
+  }
+  const big = prep.shoppingMessage(raids.get(r.id));
+  check(big, 'shopping list, every spec');
+  const bigE = big.embeds[0].toJSON?.() || big.embeds[0];
+  assert.ok(!JSON.stringify(bigE).includes('more'), 'nothing cut off');
+  const items = cons.shoppingList(require('../src/db').signups.forRaid(r.id).filter((x) => x.class && require('../src/roster').isIn(x))).length;
+  assert.strictEqual(bigE.fields.reduce((k, f) => k + f.value.split('\n').length, 0), items, `all ${items} items shown`);
+
   console.log('✅ raid guides and consumable lists work');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

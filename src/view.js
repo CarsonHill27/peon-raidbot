@@ -161,6 +161,8 @@ function build(raid, all, line, limit) {
   // Raids get a guide and a "what consumables do I bring" button (both answer privately).
   const prep = require('./raidinfo')[raid.kind]
     ? [btn(`rg:${raid.id}`, 'Raid guide', ButtonStyle.Secondary).setEmoji('📖'), btn(`cs:${raid.id}`, 'My consumes', ButtonStyle.Secondary).setEmoji('🧪')] : [];
+  // Officers: everyone's consumables added up (only on the signup layout — the in-progress row is full).
+  const shop = prep.length ? [btn(`sh:${raid.id}`, 'Shopping list', ButtonStyle.Secondary).setEmoji('🧾')] : [];
 
   // In progress: one row. Finished closes it out; late joiners can still hop in if there's room; Quests stays handy.
   if (started) {
@@ -187,7 +189,7 @@ function build(raid, all, line, limit) {
         btn(`su:${raid.id}:absent`, 'Absent', ButtonStyle.Danger),
       ),
       new ActionRowBuilder().addComponents(...row2),
-      ...(prep.length ? [new ActionRowBuilder().addComponents(...prep)] : []),
+      ...(prep.length ? [new ActionRowBuilder().addComponents(...prep, ...shop)] : []),
     ],
   };
 }

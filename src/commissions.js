@@ -276,10 +276,11 @@ let client = null;
 
 // Saves an order and posts it: a new forum post if there's an orders forum, otherwise a card in the commissions channel.
 // fields: guild_id, requester_id, profession, item, qty, need_by_ts, need_by_text, mats, notes, channel_id (fallback).
-async function createOrder(fields) {
+async function createOrder({ quiet = false, ...fields }) {
   const g = fields.guild_id;
   const s = settings.get(g);
-  const ping = available(g, fields.profession).map((c) => c.user_id).filter((u) => u !== fields.requester_id);
+  // quiet: no ping on this order (the raid shopping list sends one ping per desk instead).
+  const ping = quiet ? [] : available(g, fields.profession).map((c) => c.user_id).filter((u) => u !== fields.requester_id);
   const target = s.orders_forum_id || s.commissions_channel_id || fields.channel_id;
   const id = orders.create({ ...fields, channel_id: target });
   const content = ping.length ? `${ping.map((u) => `<@${u}>`).join(' ')} — new order!` : undefined;

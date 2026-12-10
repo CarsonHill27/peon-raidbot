@@ -131,4 +131,53 @@ const rules = [
   'One Well Fed food, but **Dragonbreath Chili** stacks with it. Weapon oils/stones stack with imbues (poisons, Windfury, Spellstone).',
 ];
 
-module.exports = { builds, buildFor, link, rules };
+// ---------- the raid shopping list ----------
+// Rough amounts per person for one raid night (~3 hours) — the shopping list multiplies by these. Tweak freely.
+const perNight = { flask: 2, elixirs: 3, food: 2, weapon: 4, potions: 3, extras: 1 };
+const categories = [['flask', '🧪 Flasks'], ['elixirs', '⚗️ Elixirs'], ['food', '🍖 Food'], ['weapon', '🗡️ Weapon'], ['potions', '💊 Potions'], ['extras', '➕ Extras']];
+
+// Where an item comes from: an order desk (so it can go on the order board), or a short note for things nobody crafts.
+function sourceOf(name, cat) {
+  const config = require('./config');
+  const lower = name.toLowerCase();
+  const onMenu = Object.entries(config.commissions).find(([, d]) => Object.values(d.menu || {}).flat().some((x) => x.toLowerCase() === lower));
+  if (onMenu) return { desk: onMenu[0] };
+  const rules = [
+    [/wizard oil|mana oil/i, { desk: 'Enchanting' }],
+    [/poison/i, { note: 'rogues make their own' }],
+    [/juju/i, { note: 'Winterspring quest' }],
+    [/scorpok|r\.o\.i\.d\.s|lung juice|cerebral cortex/i, { note: 'Blasted Lands quest' }],
+    [/rune/i, { note: 'drops' }],
+    [/healthstone|spellstone|firestone/i, { note: 'warlocks make it' }],
+    [/mana gem/i, { note: 'mages make it' }],
+    [/rumsey/i, { note: 'vendor' }],
+    [/sharpening stone|weightstone/i, { desk: 'Blacksmithing' }],
+    [/sapper|grenade|dynamite/i, { desk: 'Engineering' }],
+    [/oil|elixir|flask|potion|gift of arthas|mageblood/i, { desk: 'Alchemy' }],
+  ];
+  const hit = rules.find(([re]) => re.test(name));
+  if (hit) return hit[1];
+  return cat === 'food' || /chili|tea|steak|stew|soup|salmon|dumpling/i.test(name) ? { desk: 'Cooking' } : { note: '' };
+}
+
+// Adds up everyone's list: one line per item with how many people use it and a rough total for the night.
+// Only the main flask counts (the others in a list are alternatives). `people`: [{ class, spec, role, name }].
+function shoppingList(people) {
+  const items = new Map();
+  for (const p of people) {
+    const b = builds[buildFor(p.class, p.spec, p.role)];
+    if (!b) continue;
+    for (const [cat] of categories) {
+      for (const raw of cat === 'flask' ? (b.flask || []).slice(0, 1) : b[cat] || []) {
+        const m = raw.match(/^(.*?)(?:\s*\((.*)\))?$/);
+        const key = `${cat}|${m[1].toLowerCase()}`;
+        if (!items.has(key)) items.set(key, { cat, name: m[1], note: m[2] || null, who: new Set(), ...sourceOf(m[1], cat) });
+        items.get(key).who.add(p.name);
+      }
+    }
+  }
+  return [...items.values()].map((x) => ({ ...x, people: x.who.size, qty: Math.min(200, x.who.size * perNight[x.cat]) }))
+    .sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));
+}
+
+module.exports = { builds, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };

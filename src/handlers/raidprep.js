@@ -1,13 +1,14 @@
 // Raid prep: the raid guide (entrances, bosses, door, rep, tips) and per-class consumable lists with Wowhead links.
 // From the "Raid guide" / "My consumes" buttons on raid posts, and /raidguide and /consumes.
-const { ActionRowBuilder, StringSelectMenuBuilder, EmbedBuilder } = require('discord.js');
+const { ActionRowBuilder, StringSelectMenuBuilder, EmbedBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const config = require('../config');
 const { chars, raids, signups, settings } = require('../db');
 const info = require('../raidinfo');
 const cons = require('../consumes');
 const view = require('../view');
 const { resetWeek } = require('../time');
-const { EPHEMERAL, say } = require('../services');
+const { EPHEMERAL, say, isOfficer, log } = require('../services');
+const roster = require('../roster');
 
 // ---------- the guide ----------
 function guideMessage(kind) {
@@ -114,7 +115,97 @@ async function consumesCommand(i) {
   return i.reply({ ...consumesMessage(i.guildId, key, { who: c, pick: !share }), ...(share ? {} : EPHEMERAL) });
 }
 
-const button = (i) => (i.customId.startsWith('rg:') ? guideButton(i) : consumesButton(i));
+// ---------- the raid shopping list (officers) ----------
+// Everything the people on a raid's roster will want, added up and split by type, with who makes each thing.
+const whenText = (raid) => (raid.flexible ? (raid.flex_day ? `${require('../time').dayName(raid.flex_day)}, time TBD` : 'no time yet') : `<t:${raid.start_ts}:F>`);
+function shopping(raid) {
+  const going = signups.forRaid(raid.id).filter(roster.isIn);
+  const people = going.filter((s) => s.char_id && s.class);
+  return { going, people, list: cons.shoppingList(people) };
+}
+function shoppingMessage(raid, { buttons = true } = {}) {
+  const s = settings.get(raid.guild_id);
+  const { going, people, list } = shopping(raid);
+  const legend = [...new Set(list.filter((x) => x.desk).map((x) => x.desk))].map((d) => `${config.commissions[d]?.emoji || '🔨'} ${d}`).join(' · ');
+  const e = new EmbedBuilder().setColor(0xf39c12).setTitle(`🧾 Shopping list — ${raid.title}`)
+    .setDescription([
+      `${whenText(raid)} · **${people.length}** on the roster${going.length > people.length ? ` (${going.length - people.length} without a character, not counted)` : ''}`,
+      `-# Rough amounts for one raid night per person who uses it: flasks ×${cons.perNight.flask}, elixirs ×${cons.perNight.elixirs}, food ×${cons.perNight.food}, weapon ×${cons.perNight.weapon}, potions ×${cons.perNight.potions}. Everyone's list is in 🧪 My consumes.`,
+      legend ? `-# Made by: ${legend} · 📜 = not crafted · the number after each item = people using it` : null,
+    ].filter(Boolean).join('\n'));
+  for (const [cat, label] of cons.categories) {
+    // One short line per item (phone-friendly, and a full 10-man list stays under Discord's size limits). Links live
+    // in everyone's own 🧪 My consumes list.
+    const lines = list.filter((x) => x.cat === cat).map((x) => {
+      const src = x.desk ? config.commissions[x.desk]?.emoji || '🔨' : '📜';
+      const where = x.desk ? '' : sourceNote(x) || x.note || '';
+      return `${src} **${x.qty}×** ${x.name} · ${x.people}${where ? ` — ${where}` : ''}`;
+    });
+    // A long category spills into a second field instead of being cut off.
+    let chunk = [];
+    let first = true;
+    const flush = () => { if (chunk.length) e.addFields({ name: first ? label : '\u200b', value: chunk.join('\n') }); chunk = []; first = false; };
+    for (const l of lines) { if ([...chunk, l].join('\n').length > 1000) flush(); chunk.push(l); }
+    flush();
+  }
+  if (!list.length) e.addFields({ name: 'Nothing yet', value: 'Nobody with a character is on the roster for this one yet.' });
+  e.setFooter({ text: `Raid #${raid.id} · ${view.TAG}` });
+  const canOrder = Boolean(s.orders_forum_id || s.commissions_channel_id) && list.some((x) => x.desk);
+  const components = buttons ? [new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId(`sh:post:${raid.id}`).setLabel('Post in channel').setStyle(ButtonStyle.Secondary).setEmoji('📣'),
+    new ButtonBuilder().setCustomId(`sh:order:${raid.id}`).setLabel('Put on the order board').setStyle(ButtonStyle.Primary).setEmoji('🛒').setDisabled(!canOrder),
+  )] : [];
+  return { embeds: [e], components, allowedMentions: { parse: [] } };
+}
+// The "where it comes from" note for things no desk makes (quest, drop, class-made).
+const sourceNote = (x) => cons.sourceOf(x.name, x.cat).note || '';
+
+async function shopButton(i) {
+  const parts = i.customId.split(':');
+  const action = parts.length === 3 ? parts[1] : 'show';
+  const raid = raids.get(Number(parts.at(-1)));
+  if (!raid) return say(i, 'That raid is gone.');
+  if (!isOfficer(i, raid)) return say(i, 'The shopping list is for officers and the raid leader. Your own list is under 🧪 **My consumes**.');
+  if (action === 'show') return i.reply({ ...shoppingMessage(raid), ...EPHEMERAL });
+  if (action === 'post') {
+    await i.channel.send(shoppingMessage(raid, { buttons: false }));
+    return i.update({ content: '📣 Posted it in the channel.', embeds: [], components: [] });
+  }
+  if (action === 'order') return orderAll(i, raid);
+  return undefined;
+}
+
+// Puts every craftable item on the order board in one go: one order per item, no ping per order, then one ping per
+// desk's crafters (only those taking orders). Pressing it twice for the same raid does nothing the second time.
+async function orderAll(i, raid) {
+  const co = require('../commissions');
+  const tag = `🧾 Raid #${raid.id}`;
+  if (co.orders.open(i.guildId).some((o) => (o.notes || '').startsWith(tag))) return say(i, `The orders for **${raid.title}** are already on the board. Cancel those first if you want to redo them.`);
+  const todo = shopping(raid).list.filter((x) => x.desk && config.commissions[x.desk]);
+  if (!todo.length) return say(i, 'Nothing on this list can be ordered from a crafting desk.');
+  await i.deferUpdate();
+  const made = {};
+  let failed = 0;
+  for (const x of todo) {
+    const r = await co.createOrder({
+      guild_id: i.guildId, requester_id: i.user.id, channel_id: i.channelId, profession: x.desk, item: x.name, qty: x.qty,
+      need_by_ts: raid.flexible ? null : raid.start_ts, notes: `${tag} ${raid.title} — for ${x.people} ${x.people === 1 ? 'person' : 'people'}`, quiet: true,
+    });
+    if (r.id) made[x.desk] = (made[x.desk] || 0) + 1; else failed += 1;
+  }
+  // One heads-up for the crafters, in the order board's own post (or the commissions channel).
+  const s = settings.get(i.guildId);
+  const pings = [...new Set(Object.keys(made).flatMap((d) => co.available(i.guildId, d).map((c) => c.user_id)))].filter((u) => u !== i.user.id);
+  const summary = Object.entries(made).map(([d, n]) => `${config.commissions[d].emoji} ${d} ${n}`).join(' · ');
+  try {
+    const where = await i.client.channels.fetch(s.orders_board_id || s.commissions_channel_id);
+    await where.send({ content: `🧾 **Raid orders for ${raid.title}** (${whenText(raid)}): ${summary}${pings.length ? `\n${pings.map((u) => `<@${u}>`).join(' ')}` : ''}`, allowedMentions: { users: pings } });
+  } catch { /* the orders are up either way */ }
+  await log(i.client, i.guildId, `🧾 <@${i.user.id}> put ${Object.values(made).reduce((a, b) => a + b, 0)} raid orders on the board for #${raid.id} ${raid.title}`);
+  return i.editReply({ content: `🛒 Put **${Object.values(made).reduce((a, b) => a + b, 0)} orders** on the board for **${raid.title}** — ${summary}.${failed ? ` (${failed} couldn't be posted.)` : ''} Crafters taking orders got one ping.`, embeds: [], components: [] });
+}
+
+const button = (i) => (i.customId.startsWith('rg:') ? guideButton(i) : i.customId.startsWith('sh:') ? shopButton(i) : consumesButton(i));
 const select = (i) => (i.customId === 'cs:pick' ? pickSelect(i) : undefined);
 
-module.exports = { button, select, raidGuideCommand, consumesCommand, guideMessage, consumesMessage };
+module.exports = { button, select, raidGuideCommand, consumesCommand, guideMessage, consumesMessage, shoppingMessage };
