@@ -1,5 +1,5 @@
 // Raid consumables per class and spec for WoW: Forever, with Wowhead links. Shown by the "My consumes" button on raid
-// posts and /consumes. Built from Wowhead's Forever consumables guide and swingtimer.com's Forever sims (Dec 2026) —
+// posts and /consumes. Two tiers: 💰 budget (the default, further down) and 🏆 full (these `builds`). Built from Wowhead's Forever consumables guide and swingtimer.com's Forever sims (Dec 2026) —
 // edit freely as the guild learns what works.
 //
 // raidFlask: the new Natural Flasks (+30 Stamina plus a bonus) that only work in Hyjal Summit, Barrow Deeps and
@@ -111,6 +111,70 @@ const builds = {
   shaman_resto: { label: 'Shaman — Restoration', cls: 'Shaman', ...HEALER },
 };
 
+// ---------- 💰 the budget lists (the default) ----------
+// "Good enough" consumables a small guild can actually keep up with: cheap on the auction house, or a trainer/vendor
+// recipe our crafters can learn, or free (healthstones, runes, poisons, mana gems). From Dec 9–10 AH prices (US):
+// flasks run 35–60g each and are ~80% of a night's bill, Brilliant oils weren't even listed, Major Mana ~2.3g — while
+// raid food is pennies, Elixir of the Mongoose ~90s, stones ~8s, Wizard Oil ~75s, Lesser Mana Oil ~19s.
+// No flask on budget nights — the 🏆 full list (above) has them for progression bosses.
+const FREE = ['Major Healthstone (ask a warlock)'];
+const B_HEALER = {
+  elixirs: ['Greater Mageblood Elixir (the one worth paying for)'],
+  food: ['Nightfin Soup'],
+  weapon: ['Lesser Mana Oil'],
+  potions: ['Superior Mana Potion', 'Major Healing Potion (emergencies)'],
+  extras: ['Dark Rune or Demonic Rune (drops — save them up)', ...FREE],
+};
+const B_CASTER = {
+  elixirs: ['Arcane Elixir (trainer recipe)'],
+  food: ['Baked Salmon'],
+  weapon: ['Wizard Oil'],
+  potions: ['Superior Mana Potion'],
+  extras: ['Dark Rune or Demonic Rune (drops — save them up)', ...FREE],
+};
+const B_TANK = (weapon) => ({
+  elixirs: ['Elixir of Superior Defense (vendor recipe)', 'Elixir of Greater Fortitude (vendor recipe)'],
+  food: ['Savory Turtle Stew'],
+  weapon,
+  potions: ['Greater Stoneshield Potion', 'Major Healing Potion'],
+  extras: ['Rumsey Rum Black Label (vendor)', ...FREE],
+});
+const B_MELEE = (weapon, potions = ['Major Healing Potion']) => ({
+  elixirs: ['Elixir of the Mongoose (cheap on the AH)', 'Winterfall Firewater (drops — or the AH)'],
+  food: ['Poached Sunscale Salmon (+40 AP, vendor recipe)'],
+  weapon,
+  potions,
+  extras: ['Rumsey Rum Black Label (vendor)', ...FREE],
+});
+const budget = {
+  warrior_dps: B_MELEE(['Dense Sharpening Stone', 'Dense Weightstone (maces)'], ['Great Rage Potion (vendor recipe)', 'Major Healing Potion']),
+  warrior_tank: { ...B_TANK(['Dense Sharpening Stone']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
+  rogue: B_MELEE(['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)'], ['Thistle Tea', 'Major Healing Potion']),
+  hunter: { ...B_MELEE([], ['Superior Mana Potion', 'Major Healing Potion']), elixirs: ['Elixir of the Mongoose (cheap on the AH)'] },
+  mage: { ...B_CASTER, extras: ['Mana gems (conjure your own)', ...FREE] },
+  warlock: { ...B_CASTER, weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'] },
+  priest_shadow: B_CASTER,
+  priest_heal: B_HEALER,
+  druid_balance: B_CASTER,
+  druid_cat: B_MELEE(['Dense Weightstone (stones work on Feral attacks)']),
+  druid_bear: { ...B_TANK(['Dense Weightstone (stones work on Feral attacks)']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
+  druid_resto: B_HEALER,
+  paladin_holy: B_HEALER,
+  paladin_prot: { ...B_TANK(['Wizard Oil (spell power drives Prot threat)']), elixirs: ['Arcane Elixir (threat)', 'Elixir of Superior Defense (vendor recipe)'], food: ['Baked Salmon'], potions: ['Greater Stoneshield Potion', 'Superior Mana Potion'] },
+  paladin_ret: B_MELEE(['Dense Sharpening Stone'], ['Superior Mana Potion', 'Major Healing Potion']),
+  shaman_ele: B_CASTER,
+  shaman_enh: B_MELEE(['Dense Sharpening Stone (stacks with Windfury)'], ['Superior Mana Potion', 'Major Healing Potion']),
+  shaman_resto: B_HEALER,
+};
+const tiers = { budget: '💰 Budget', full: '🏆 Full' };
+// One build's list for a tier. Budget nights: no flask.
+const listFor = (key, tier = 'budget') => {
+  const b = builds[key];
+  if (!b) return null;
+  return tier === 'full' ? b : { ...b, flask: [], raidFlask: null, ...budget[key] };
+};
+const budgetRule = 'Cheap stuff, or recipes our crafters can learn from a trainer or vendor. **No flask** — save those for progression bosses (they\'re ~80% of the bill). Free: healthstones, runes, poisons, mana gems.';
+
 // Which list fits a character.
 function buildFor(cls, spec, role) {
   const pick = {
@@ -148,6 +212,7 @@ function sourceOf(name, cat) {
     [/juju/i, { note: 'Winterspring quest' }],
     [/scorpok|r\.o\.i\.d\.s|lung juice|cerebral cortex/i, { note: 'Blasted Lands quest' }],
     [/rune/i, { note: 'drops' }],
+    [/firewater/i, { note: 'Winterfall furbolgs drop it (Winterspring/Felwood), or the AH' }],
     [/healthstone|spellstone|firestone/i, { note: 'warlocks make it' }],
     [/mana gem/i, { note: 'mages make it' }],
     [/rumsey/i, { note: 'vendor' }],
@@ -162,10 +227,10 @@ function sourceOf(name, cat) {
 
 // Adds up everyone's list: one line per item with how many people use it and a rough total for the night.
 // Only the main flask counts (the others in a list are alternatives). `people`: [{ class, spec, role, name }].
-function shoppingList(people) {
+function shoppingList(people, tier = 'budget') {
   const items = new Map();
   for (const p of people) {
-    const b = builds[buildFor(p.class, p.spec, p.role)];
+    const b = listFor(buildFor(p.class, p.spec, p.role), tier);
     if (!b) continue;
     for (const [cat] of categories) {
       for (const raw of cat === 'flask' ? (b.flask || []).slice(0, 1) : b[cat] || []) {
@@ -180,4 +245,4 @@ function shoppingList(people) {
     .sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));
 }
 
-module.exports = { builds, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };
+module.exports = { builds, budget, tiers, listFor, budgetRule, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };

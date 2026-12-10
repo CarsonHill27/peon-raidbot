@@ -133,7 +133,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(deskMenu.options.find((o) => o.value === 'Enchanting').description.includes('1 taking orders'));
   i = await run('select', 'wind', { customId: 'co:desk', values: ['Enchanting'] });
   assert.strictEqual(i.out[0].via, 'update');
-  assert.deepStrictEqual(i.out[0].components.map((r) => r.components[0].placeholder), ['Weapon', 'Armor']);
+  assert.deepStrictEqual(i.out[0].components.map((r) => r.components[0].placeholder), ['Weapon', 'Armor', 'Oils']);
   i = await run('select', 'wind', { customId: 'co:item:Enchanting:1', values: ['0'] });
   assert.strictEqual(i.modal.title, 'Order: Enchant Chest - Greater Stats');
   i = await run('modal', 'wind', { customId: i.modal.custom_id, fields: { qty: '1', need: '', mats: 'have the shards', notes: '' } });

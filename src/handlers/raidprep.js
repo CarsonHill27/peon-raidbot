@@ -45,25 +45,34 @@ function linked(text) {
 }
 const list = (items) => items.map((x) => `• ${linked(x)}`).join('\n');
 
-function consumesMessage(g, key, { who = null, pick = true } = {}) {
-  const b = cons.builds[key];
+// tier: 'budget' (the default — cheap and easy to make) or 'full' (everything, flasks and all, for progression).
+function consumesMessage(g, key, { who = null, pick = true, tier = 'budget' } = {}) {
+  const b = cons.listFor(key, tier);
   const s = settings.get(g);
   const order = s.orders_board_id ? `\n⚗️ Need some made? Press **Order** on the [crafting board](https://discord.com/channels/${g}/${s.orders_board_id}).` : '';
-  const e = new EmbedBuilder().setColor(0x2ecc71).setTitle(`🧪 ${b.label} — raid consumables`)
-    .setDescription(`${who ? `For **${view.plain(who.name, 24)}** · ${who.spec} ${who.class}\n` : ''}-# ${cons.rules.join('\n-# ')}${order}`);
+  const head = tier === 'full'
+    ? '🏆 **Full list** — everything, flasks included. For progression bosses.'
+    : `💰 **Budget list** — ${cons.budgetRule}`;
+  const e = new EmbedBuilder().setColor(tier === 'full' ? 0x9b59b6 : 0x2ecc71).setTitle(`🧪 ${b.label} — ${cons.tiers[tier]} consumables`)
+    .setDescription(`${who ? `For **${view.plain(who.name, 24)}** · ${who.spec} ${who.class}\n` : ''}${head}\n-# ${cons.rules.join('\n-# ')}${order}`);
   const field = (name, items, extra) => {
     if (!items?.length && !extra) return;
     e.addFields({ name, value: view.cut([items?.length ? list(items) : null, extra].filter(Boolean).join('\n'), 1024), inline: true });
   };
-  field('🧪 Flask', b.flask, b.raidFlask ? `-# In Hyjal & Barrow: ${linked(b.raidFlask)}` : null);
+  field('🧪 Flask', b.flask, b.raidFlask ? `-# In Hyjal & Barrow: ${linked(b.raidFlask)}` : tier === 'full' ? null : '-# Skip it tonight — flasks are on the 🏆 full list.');
   field('⚗️ Elixirs', b.elixirs);
   field('🍖 Food', b.food);
   field('🗡️ Weapon', b.weapon);
   field('💊 Potions', b.potions);
   field('➕ Extras', b.extras);
   e.setFooter({ text: `Links open Wowhead (Forever) · from Wowhead's guide + swingtimer sims, Dec 2026 · ${view.TAG}` });
-  const components = pick ? [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('cs:pick').setPlaceholder('See another class / spec')
-    .addOptions(Object.entries(cons.builds).map(([k, x]) => ({ label: x.label, value: k, emoji: config.classes[x.cls]?.emoji, default: k === key }))))] : [];
+  const other = tier === 'full' ? 'budget' : 'full';
+  const components = pick ? [
+    new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(`cs:pick:${tier}`).setPlaceholder('See another class / spec')
+      .addOptions(Object.entries(cons.builds).map(([k, x]) => ({ label: x.label, value: k, emoji: config.classes[x.cls]?.emoji, default: k === key })))),
+    new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`cs:tier:${other}:${key}`)
+      .setLabel(other === 'full' ? 'Show the full list (flasks & all)' : 'Back to the budget list').setEmoji(other === 'full' ? '🏆' : '💰').setStyle(ButtonStyle.Secondary)),
+  ] : [];
   return { embeds: [e], components };
 }
 
@@ -96,7 +105,14 @@ async function consumesButton(i) {
 function pickSelect(i) {
   const key = i.values[0];
   if (!cons.builds[key]) return say(i, 'Pick one from the list.');
-  return i.update({ ...consumesMessage(i.guildId, key), content: '' });
+  const tier = i.customId.split(':')[2] === 'full' ? 'full' : 'budget';
+  return i.update({ ...consumesMessage(i.guildId, key, { tier }), content: '' });
+}
+// 🏆 / 💰 switch on someone's list.
+function tierButton(i) {
+  const [, , tier, key] = i.customId.split(':');
+  if (!cons.builds[key]) return say(i, 'That list is gone — press 🧪 My consumes again.');
+  return i.update({ ...consumesMessage(i.guildId, key, { tier: tier === 'full' ? 'full' : 'budget' }), content: '' });
 }
 
 async function raidGuideCommand(i) {
@@ -112,24 +128,27 @@ async function consumesCommand(i) {
   const c = asked ? null : chars.main(i.guildId, i.user.id);
   const key = asked || keyFor(c);
   if (!key) return say(i, 'Pick a class and spec with the `build` option — or add your main on the roster so I can pick it for you.');
-  return i.reply({ ...consumesMessage(i.guildId, key, { who: c, pick: !share }), ...(share ? {} : EPHEMERAL) });
+  const tier = i.options.getBoolean('full') ? 'full' : 'budget';
+  return i.reply({ ...consumesMessage(i.guildId, key, { who: c, pick: !share, tier }), ...(share ? {} : EPHEMERAL) });
 }
 
 // ---------- the raid shopping list (officers) ----------
 // Everything the people on a raid's roster will want, added up and split by type, with who makes each thing.
 const whenText = (raid) => (raid.flexible ? (raid.flex_day ? `${require('../time').dayName(raid.flex_day)}, time TBD` : 'no time yet') : `<t:${raid.start_ts}:F>`);
-function shopping(raid) {
+function shopping(raid, tier = 'budget') {
   const going = signups.forRaid(raid.id).filter(roster.isIn);
   const people = going.filter((s) => s.char_id && s.class);
-  return { going, people, list: cons.shoppingList(people) };
+  return { going, people, list: cons.shoppingList(people, tier) };
 }
-function shoppingMessage(raid, { buttons = true } = {}) {
+// tier: 'budget' (default) or 'full'. Buttons: sh:<action>:<tier>:<raidId>.
+function shoppingMessage(raid, { buttons = true, tier = 'budget' } = {}) {
   const s = settings.get(raid.guild_id);
-  const { going, people, list } = shopping(raid);
+  const { going, people, list } = shopping(raid, tier);
   const legend = [...new Set(list.filter((x) => x.desk).map((x) => x.desk))].map((d) => `${config.commissions[d]?.emoji || '🔨'} ${d}`).join(' · ');
-  const e = new EmbedBuilder().setColor(0xf39c12).setTitle(`🧾 Shopping list — ${raid.title}`)
+  const e = new EmbedBuilder().setColor(tier === 'full' ? 0x9b59b6 : 0xf39c12).setTitle(`🧾 ${cons.tiers[tier]} shopping list — ${raid.title}`)
     .setDescription([
       `${whenText(raid)} · **${people.length}** on the roster${going.length > people.length ? ` (${going.length - people.length} without a character, not counted)` : ''}`,
+      tier === 'full' ? '🏆 **Full** — flasks and the pricey stuff, for progression nights.' : '💰 **Budget** — cheap stuff and easy recipes, no flasks. Switch to 🏆 Full for progression nights.',
       `-# Rough amounts for one raid night per person who uses it: flasks ×${cons.perNight.flask}, elixirs ×${cons.perNight.elixirs}, food ×${cons.perNight.food}, weapon ×${cons.perNight.weapon}, potions ×${cons.perNight.potions}. Everyone's list is in 🧪 My consumes.`,
       legend ? `-# Made by: ${legend} · 📜 = not crafted · the number after each item = people using it` : null,
     ].filter(Boolean).join('\n'));
@@ -151,9 +170,11 @@ function shoppingMessage(raid, { buttons = true } = {}) {
   if (!list.length) e.addFields({ name: 'Nothing yet', value: 'Nobody with a character is on the roster for this one yet.' });
   e.setFooter({ text: `Raid #${raid.id} · ${view.TAG}` });
   const canOrder = Boolean(s.orders_forum_id || s.commissions_channel_id) && list.some((x) => x.desk);
+  const other = tier === 'full' ? 'budget' : 'full';
   const components = buttons ? [new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId(`sh:post:${raid.id}`).setLabel('Post in channel').setStyle(ButtonStyle.Secondary).setEmoji('📣'),
-    new ButtonBuilder().setCustomId(`sh:order:${raid.id}`).setLabel('Put on the order board').setStyle(ButtonStyle.Primary).setEmoji('🛒').setDisabled(!canOrder),
+    new ButtonBuilder().setCustomId(`sh:post:${tier}:${raid.id}`).setLabel('Post in channel').setStyle(ButtonStyle.Secondary).setEmoji('📣'),
+    new ButtonBuilder().setCustomId(`sh:order:${tier}:${raid.id}`).setLabel('Put on the order board').setStyle(ButtonStyle.Primary).setEmoji('🛒').setDisabled(!canOrder),
+    new ButtonBuilder().setCustomId(`sh:show:${other}:${raid.id}`).setLabel(other === 'full' ? 'Full list' : 'Budget list').setStyle(ButtonStyle.Secondary).setEmoji(other === 'full' ? '🏆' : '💰'),
   )] : [];
   return { embeds: [e], components, allowedMentions: { parse: [] } };
 }
@@ -161,27 +182,29 @@ function shoppingMessage(raid, { buttons = true } = {}) {
 const sourceNote = (x) => cons.sourceOf(x.name, x.cat).note || '';
 
 async function shopButton(i) {
+  // sh:<raidId> (from the raid card) or sh:<action>:<tier>:<raidId> (from the list itself)
   const parts = i.customId.split(':');
-  const action = parts.length === 3 ? parts[1] : 'show';
+  const action = parts.length >= 3 ? parts[1] : 'show';
+  const tier = parts.length === 4 && parts[2] === 'full' ? 'full' : 'budget';
   const raid = raids.get(Number(parts.at(-1)));
   if (!raid) return say(i, 'That raid is gone.');
   if (!isOfficer(i, raid)) return say(i, 'The shopping list is for officers and the raid leader. Your own list is under 🧪 **My consumes**.');
-  if (action === 'show') return i.reply({ ...shoppingMessage(raid), ...EPHEMERAL });
+  if (action === 'show') return parts.length === 4 ? i.update(shoppingMessage(raid, { tier })) : i.reply({ ...shoppingMessage(raid, { tier }), ...EPHEMERAL });
   if (action === 'post') {
-    await i.channel.send(shoppingMessage(raid, { buttons: false }));
+    await i.channel.send(shoppingMessage(raid, { buttons: false, tier }));
     return i.update({ content: '📣 Posted it in the channel.', embeds: [], components: [] });
   }
-  if (action === 'order') return orderAll(i, raid);
+  if (action === 'order') return orderAll(i, raid, tier);
   return undefined;
 }
 
 // Puts every craftable item on the order board in one go: one order per item, no ping per order, then one ping per
 // desk's crafters (only those taking orders). Pressing it twice for the same raid does nothing the second time.
-async function orderAll(i, raid) {
+async function orderAll(i, raid, tier = 'budget') {
   const co = require('../commissions');
   const tag = `🧾 Raid #${raid.id}`;
   if (co.orders.open(i.guildId).some((o) => (o.notes || '').startsWith(tag))) return say(i, `The orders for **${raid.title}** are already on the board. Cancel those first if you want to redo them.`);
-  const todo = shopping(raid).list.filter((x) => x.desk && config.commissions[x.desk]);
+  const todo = shopping(raid, tier).list.filter((x) => x.desk && config.commissions[x.desk]);
   if (!todo.length) return say(i, 'Nothing on this list can be ordered from a crafting desk.');
   await i.deferUpdate();
   const made = {};
@@ -205,7 +228,7 @@ async function orderAll(i, raid) {
   return i.editReply({ content: `🛒 Put **${Object.values(made).reduce((a, b) => a + b, 0)} orders** on the board for **${raid.title}** — ${summary}.${failed ? ` (${failed} couldn't be posted.)` : ''} Crafters taking orders got one ping.`, embeds: [], components: [] });
 }
 
-const button = (i) => (i.customId.startsWith('rg:') ? guideButton(i) : i.customId.startsWith('sh:') ? shopButton(i) : consumesButton(i));
-const select = (i) => (i.customId === 'cs:pick' ? pickSelect(i) : undefined);
+const button = (i) => (i.customId.startsWith('rg:') ? guideButton(i) : i.customId.startsWith('sh:') ? shopButton(i) : i.customId.startsWith('cs:tier:') ? tierButton(i) : consumesButton(i));
+const select = (i) => (i.customId.startsWith('cs:pick') ? pickSelect(i) : undefined);
 
 module.exports = { button, select, raidGuideCommand, consumesCommand, guideMessage, consumesMessage, shoppingMessage };

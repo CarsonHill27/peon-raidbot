@@ -39,9 +39,21 @@ const G = 'G1';
   }
   assert.strictEqual(cons.buildFor('Druid', 'Feral', 'tank'), 'druid_bear');
   assert.strictEqual(cons.buildFor('Shaman', 'Enhancement', 'melee'), 'shaman_enh');
-  const lock = prep.consumesMessage(G, 'warlock').embeds[0].toJSON();
+  const lock = prep.consumesMessage(G, 'warlock', { tier: 'full' }).embeds[0].toJSON();
   assert.ok(lock.fields.find((f) => f.name === '🗡️ Weapon').value.includes('[Major Spellstone](https://www.wowhead.com/forever/search?q=Major%20Spellstone) or [Major Firestone]'), 'each "or" item gets its own link');
-  assert.ok(prep.consumesMessage(G, 'priest_heal').embeds[0].toJSON().fields[0].value.includes('-# In Hyjal & Barrow: [Natural Flask of Aggression]'));
+  assert.ok(prep.consumesMessage(G, 'priest_heal', { tier: 'full' }).embeds[0].toJSON().fields[0].value.includes('-# In Hyjal & Barrow: [Natural Flask of Aggression]'));
+  // 💰 budget is the default: no flasks, every build has a full budget list, nothing pricey sneaks in
+  for (const key of Object.keys(cons.builds)) {
+    for (const tier of ['budget', 'full']) check(prep.consumesMessage(G, key, { tier }), `consumes ${key} ${tier}`);
+    const bud = cons.listFor(key);
+    assert.ok(!bud.flask.length && !bud.raidFlask, `${key}: no flask on budget`);
+    for (const cat of ['elixirs', 'food', 'potions', 'extras']) assert.ok(cons.budget[key][cat]?.length, `${key} budget ${cat}`);
+    const all = JSON.stringify(cons.budget[key]);
+    for (const pricey of ['Flask', 'Brilliant', 'Major Mana Potion', 'Greater Arcane', 'Juju', 'R.O.I.D.S', 'Sapper']) assert.ok(!all.includes(pricey), `${key} budget has ${pricey}`);
+  }
+  const bh = prep.consumesMessage(G, 'priest_heal').embeds[0].toJSON();
+  assert.ok(bh.title.includes('💰 Budget') && bh.description.includes('**No flask**') && bh.fields[0].value.includes('Skip it tonight'));
+  assert.ok(bh.fields.find((f) => f.name === '🗡️ Weapon').value.includes('[Lesser Mana Oil]'));
 
   // buttons on a raid post
   chars.upsert(G, 'yumi', { name: 'YumiZumi', cls: 'Shaman', spec: 'Restoration', role: 'healer' });
@@ -52,13 +64,24 @@ const G = 'G1';
   i = await run('button', 'yumi', { customId: `cs:${r.id}` });
   assert.ok(i.out[0].embeds[0].title.startsWith('🧪 Shaman — Restoration') && i.out[0].embeds[0].description.includes('For **YumiZumi**'), 'their own class/spec');
   i = await run('select', 'yumi', { customId: 'cs:pick', values: ['warrior_tank'] });
-  assert.ok(i.out[0].embeds[0].title.startsWith('🧪 Warrior — Protection'));
+  assert.ok(i.out[0].embeds[0].title.startsWith('🧪 Warrior — Protection') && i.out[0].embeds[0].title.includes('Budget'));
+  // the 🏆 / 💰 switch, and the class menu remembers which one you're on
+  const sw = i.out[0].components[1].components[0];
+  assert.strictEqual(sw.custom_id || sw.customId || sw.data?.custom_id, 'cs:tier:full:warrior_tank');
+  i = await run('button', 'yumi', { customId: 'cs:tier:full:warrior_tank' });
+  assert.ok(i.out[0].via === 'update' && i.out[0].embeds[0].title.includes('🏆 Full') && JSON.stringify(i.out[0].embeds).includes('Flask of the Titans'));
+  i = await run('select', 'yumi', { customId: 'cs:pick:full', values: ['mage'] });
+  assert.ok(i.out[0].embeds[0].title.includes('🏆 Full') && JSON.stringify(i.out[0].embeds).includes('Flask of Supreme Power'));
+  i = await run('button', 'yumi', { customId: 'cs:tier:budget:mage' });
+  assert.ok(i.out[0].embeds[0].title.includes('💰 Budget') && JSON.stringify(i.out[0].embeds).includes('Arcane Elixir'));
   i = await run('button', 'nochar', { customId: `cs:${r.id}` });
   assert.ok(i.out[0].content.includes('pick your class and spec'));
 
   // commands
   i = await run('command', 'yumi', { command: 'consumes', opts: {} });
   assert.ok(i.out[0].embeds[0].title.startsWith('🧪 Shaman — Restoration'));
+  i = await run('command', 'yumi', { command: 'consumes', opts: { build: 'mage', full: true } });
+  assert.ok(i.out[0].embeds[0].title.includes('🏆 Full'));
   i = await run('command', 'yumi', { command: 'consumes', opts: { build: 'mage', share: true } });
   assert.ok(i.out[0].embeds[0].title.startsWith('🧪 Mage') && !i.out[0].components?.length, 'shared posts have no menu');
   i = await run('command', 'nochar', { command: 'consumes', opts: {} });
@@ -109,11 +132,13 @@ const G = 'G1';
   chars.upsert(G, 'magey', { name: 'Magey', cls: 'Mage', spec: 'Fire', role: 'ranged' });
   for (const u of ['yumi', 'tanky', 'magey']) await run('button', u, { customId: `su:${r.id}:confirmed` });
   // the math: grouped, counted, sourced
-  const list = cons.shoppingList([{ class: 'Mage', spec: 'Fire', role: 'ranged' }, { class: 'Mage', spec: 'Frost', role: 'ranged', name: 'B' }]);
+  const list = cons.shoppingList([{ class: 'Mage', spec: 'Fire', role: 'ranged' }, { class: 'Mage', spec: 'Frost', role: 'ranged', name: 'B' }], 'full');
   const mana = list.find((x) => x.name === 'Major Mana Potion');
   assert.ok(mana && mana.people === 2 && mana.qty === 2 * cons.perNight.potions && mana.desk === 'Alchemy', JSON.stringify(mana));
   assert.ok(list.every((x) => cons.categories.some(([c]) => c === x.cat)));
   assert.ok(list.filter((x) => x.cat === 'flask').length >= 1);
+  const cheap = cons.shoppingList([{ class: 'Mage', spec: 'Fire', role: 'ranged', name: 'A' }]);
+  assert.ok(!cheap.some((x) => x.cat === 'flask') && cheap.find((x) => x.name === 'Superior Mana Potion').desk === 'Alchemy' && cheap.find((x) => x.name === 'Wizard Oil').desk === 'Enchanting');
   // the card has the button; only officers can open it
   const card = w.channel(r.channel_id).sent.find((m) => m.id === raids.get(r.id).message_id).payload;
   assert.ok(JSON.stringify(card.components).includes(`"sh:${r.id}"`));
@@ -122,24 +147,31 @@ const G = 'G1';
   i = await run('button', 'boss', { customId: `sh:${r.id}`, admin: true });
   check(i.out[0], 'shopping list');
   const sl = i.out[0].embeds[0].toJSON?.() || i.out[0].embeds[0];
-  assert.ok(sl.title.includes('Shopping list') && sl.description.includes('**3** on the roster'), sl.description);
+  assert.ok(sl.title.includes('💰 Budget shopping list') && sl.description.includes('**3** on the roster'), sl.description);
+  assert.ok(!sl.fields.some((f) => f.name === '🧪 Flasks'), 'no flasks on budget');
+  const shopBtns = i.out[0].components[0].components.map((b) => b.custom_id || b.customId || b.data?.custom_id);
+  assert.deepStrictEqual(shopBtns, [`sh:post:budget:${r.id}`, `sh:order:budget:${r.id}`, `sh:show:full:${r.id}`]);
+  i = await run('button', 'boss', { customId: `sh:show:full:${r.id}`, admin: true });
+  const fl = i.out[0].embeds[0].toJSON?.() || i.out[0].embeds[0];
+  assert.ok(i.out[0].via === 'update' && fl.title.includes('🏆 Full') && fl.fields.some((f) => f.name === '🧪 Flasks'));
   assert.ok(sl.fields.some((f) => f.name === '🍖 Food') && sl.fields.some((f) => f.name === '💊 Potions'), sl.fields.map((f) => f.name).join('|'));
   // post it in the channel (no buttons on the public copy)
-  i = await run('button', 'boss', { customId: `sh:post:${r.id}`, admin: true });
+  i = await run('button', 'boss', { customId: `sh:post:budget:${r.id}`, admin: true });
   const pub = w.channel(i.channelId).sent.at(-1).payload;
-  assert.ok((pub.embeds[0].toJSON?.() || pub.embeds[0]).title.includes('Shopping list') && !pub.components.length);
+  assert.ok((pub.embeds[0].toJSON?.() || pub.embeds[0]).title.includes('Budget shopping list') && !pub.components.length);
   // put it all on the order board: one order per item, no per-order ping, one ping for Kevin
   const before = co.orders.open(G).length;
-  i = await run('button', 'boss', { customId: `sh:order:${r.id}`, admin: true });
+  i = await run('button', 'boss', { customId: `sh:order:budget:${r.id}`, admin: true });
   const made = co.orders.open(G).filter((o) => (o.notes || '').startsWith(`🧾 Raid #${r.id}`));
   assert.ok(made.length > 3 && co.orders.open(G).length === before + made.length, String(made.length));
   assert.ok(made.every((o) => config.commissions[o.profession]));
+  assert.ok(!made.some((o) => /Flask|Brilliant/.test(o.item)), 'budget orders only');
   const sent = w.channel('commissions').sent.map((m) => m.payload);
   assert.strictEqual(sent.filter((p) => (p.content || '').includes('new order')).length, 0, 'no ping per order');
   const heads = sent.filter((p) => (p.content || '').includes('Raid orders for'));
   assert.ok(heads.length === 1 && heads[0].content.includes('<@kevin>') && heads[0].allowedMentions.users.includes('kevin'), JSON.stringify(heads));
   assert.ok(i.out.at(-1).content.includes(`**${made.length} orders**`), JSON.stringify(i.out.at(-1)));
-  i = await run('button', 'boss', { customId: `sh:order:${r.id}`, admin: true });
+  i = await run('button', 'boss', { customId: `sh:order:budget:${r.id}`, admin: true });
   assert.ok(i.text().includes('already on the board') && co.orders.open(G).length === before + made.length, 'no doubles');
 
   // worst case: one of every class/spec signed up — still fits in one message, nothing cut off
@@ -149,8 +181,8 @@ const G = 'G1';
     chars.upsert(G, u, { name: `P${n}`, cls, spec, role: roles[0] });
     await run('button', u, { customId: `su:${r.id}:confirmed` });
   }
+  for (const tier of ['budget', 'full']) check(prep.shoppingMessage(raids.get(r.id), { tier }), `shopping list ${tier}, every spec`);
   const big = prep.shoppingMessage(raids.get(r.id));
-  check(big, 'shopping list, every spec');
   const bigE = big.embeds[0].toJSON?.() || big.embeds[0];
   assert.ok(!JSON.stringify(bigE).includes('more'), 'nothing cut off');
   const items = cons.shoppingList(require('../src/db').signups.forRaid(r.id).filter((x) => x.class && require('../src/roster').isIn(x))).length;

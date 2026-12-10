@@ -223,7 +223,8 @@ const raidGuideCmd = new SlashCommandBuilder().setName('raidguide').setDescripti
 const consumesCmd = new SlashCommandBuilder().setName('consumes').setDescription('Raid consumables for your class and spec, with Wowhead links')
   .addStringOption((o) => o.setName('build').setDescription('Class and spec (default: your main)')
     .addChoices(...Object.entries(require('./consumes').builds).map(([k, b]) => ({ name: b.label, value: k }))))
-  .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: just you)'));
+  .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: just you)'))
+  .addBooleanOption((o) => o.setName('full').setDescription('The full list with flasks, for progression (default: the budget list)'));
 
 const help = new SlashCommandBuilder().setName('help').setDescription('What this bot can do');
 
