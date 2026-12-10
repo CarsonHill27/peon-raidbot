@@ -416,7 +416,11 @@ function start(c) {
   client = c;
   require('./wishlist').start(c);
   prof.onChange((g) => touchBoard(g)); // a new crafter registering shows up on the board
-  for (const s of settings.withCommissions()) updateBoard(s.guild_id);
+  for (const s of settings.withCommissions()) {
+    updateBoard(s.guild_id);
+    // A desk added to the config (like Fishing) gets its forum tag without re-running /setup.
+    if (s.orders_forum_id) c.channels.fetch(s.orders_forum_id).then((f) => setupForum(f)).catch((e) => console.warn('Forum tag check failed:', e.message));
+  }
 }
 
 // Once a minute: tell crafters (privately) when a cooldown is ready again, and refresh the board's timer.

@@ -283,6 +283,24 @@ module.exports = {
         'Tender Wolf Steak': '+12 Stamina and Spirit (Well Fed)',
       },
     },
+    Fishing: {
+      emoji: '🎣',
+      crafter: 'angler',
+      blurb: 'High-end fish for cooks and alchemists. Say how many and what it\'s for.',
+      menu: { Fish: ['Stonescale Eel', 'Raw Nightfin Snapper', 'Large Raw Mightfish', 'Raw Greater Sagefish', 'Oily Blackmouth', 'Firefin Snapper',
+        'Raw Spotted Yellowtail', 'Darkclaw Lobster', 'Raw Whitescale Salmon'] },
+      info: {
+        'Stonescale Eel': 'Makes Stonescale Oil — alchemy (Elixir of Superior Defense)',
+        'Raw Nightfin Snapper': 'Cooks into Nightfin Soup — healer mana food',
+        'Large Raw Mightfish': 'Cooks into Mightfish Steak',
+        'Raw Greater Sagefish': 'Cooks into Sagefish Delight (health and mana regen)',
+        'Oily Blackmouth': 'Makes Blackmouth Oil — alchemy (Swiftness and Rage potions)',
+        'Firefin Snapper': 'Makes Fire Oil — alchemy (Firepower elixirs, Fire Protection)',
+        'Raw Spotted Yellowtail': 'Cooks into Spotted Yellowtail — everyday level-60 food',
+        'Darkclaw Lobster': 'Cooks into Lobster Stew',
+        'Raw Whitescale Salmon': 'High-level fish for cooking',
+      },
+    },
   },
 
   // Extras that bigger guilds use. Switched off here (hidden from the slash-command menu) because <peon> is a small group of

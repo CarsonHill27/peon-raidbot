@@ -116,11 +116,11 @@ const now = () => Math.floor(Date.now() / 1000);
   i = await run('command', 'boss', { command: 'setup', sub: 'commissions', admin: true, opts: { forum: 'orders', archive: 'archive' } });
   assert.ok(i.text().includes('New orders become posts in <#orders>') && i.text().includes('delivered order gets a short record in <#archive>'), i.text());
   const tagNames = forum.availableTags.map((t) => t.name);
-  assert.deepStrictEqual(tagNames, ['Alchemy', 'Enchanting', 'Blacksmithing', 'Engineering', 'Leatherworking', 'Tailoring', 'Cooking', 'Open', 'Being made', 'Ready', 'Delivered', 'Cancelled', 'Wishlist']);
+  assert.deepStrictEqual(tagNames, ['Alchemy', 'Enchanting', 'Blacksmithing', 'Engineering', 'Leatherworking', 'Tailoring', 'Cooking', 'Fishing', 'Open', 'Being made', 'Ready', 'Delivered', 'Cancelled', 'Wishlist']);
   assert.ok(forum.availableTags.filter((t) => t.moderated).length === 6, 'only the bot sets status tags');
   assert.ok(forum.topic.includes('make a post'));
   await run('command', 'boss', { command: 'setup', sub: 'commissions', admin: true, opts: { forum: 'orders' } });
-  assert.strictEqual(forum.availableTags.length, 13, 'running setup again adds nothing twice');
+  assert.strictEqual(forum.availableTags.length, 14, 'running setup again adds nothing twice');
   const tag = (n) => forum.availableTags.find((t) => t.name === n).id;
   const boardPost = forum.posts[0];
   assert.ok(boardPost.name.startsWith('📌') && boardPost.pinned && settings.get(G).orders_board_id === boardPost.id);
@@ -129,7 +129,7 @@ const now = () => Math.floor(Date.now() / 1000);
   // order from the board → its own forum post
   i = await run('button', 'wind', { customId: 'co:order:any' });
   const deskMenu = i.out[0].components[0].components[0];
-  assert.strictEqual(deskMenu.options.length, 7);
+  assert.strictEqual(deskMenu.options.length, 8);
   assert.ok(deskMenu.options.find((o) => o.value === 'Enchanting').description.includes('1 taking orders'));
   i = await run('select', 'wind', { customId: 'co:desk', values: ['Enchanting'] });
   assert.strictEqual(i.out[0].via, 'update');
@@ -196,6 +196,13 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.deepStrictEqual(co.parseTitle('Mana pots (10)'), { item: 'Mana pots', qty: 10 });
   assert.deepStrictEqual(co.parseTitle('Enchant 2H Weapon - Major Agility'), { item: 'Enchant 2H Weapon - Major Agility', qty: 1 });
   assert.deepStrictEqual(co.parseTitle('Thorium Grenade × 20'), { item: 'Thorium Grenade', qty: 20 });
+
+  // fish orders: the Fishing desk works like any other
+  i = await run('button', 'wind', { customId: 'co:order:Fishing' });
+  assert.ok(i.out[0].content.includes('🎣 **Fishing**') && i.out[0].content.includes('no angler is taking orders'));
+  assert.ok(i.out[0].components[0].components[0].options.find((o) => o.label === 'Stonescale Eel').description.includes('Stonescale Oil'));
+  await run('modal', 'wind', { customId: 'co:new:Fishing:0:0', fields: { qty: '20', need: '', mats: '', notes: 'for Superior Defense' } });
+  assert.ok(forum.posts.at(-1).name === '🎣 Stonescale Eel ×20' && forum.posts.at(-1).appliedTags.includes(tag('Fishing')));
 
   // /craft for any desk lands in the forum too
   i = await run('command', 'wind', { command: 'craft', opts: { item: 'Dense Weightstone', profession: 'Blacksmithing', note: null } });
