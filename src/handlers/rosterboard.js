@@ -1,12 +1,12 @@
 // Buttons on the roster: add a character (class → spec → name → professions), and edit your own (spec, off-spec,
-// professions, levels, name, main, remove). The professions step is also shown after a first raid signup and /char add.
-const { ActionRowBuilder, StringSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ButtonBuilder, ButtonStyle } = require('discord.js');
+// professions, levels, name, main, remove). Officers can edit anyone's characters from the same Edit character button. The professions step is also shown after a first raid signup and /char add.
+const { ActionRowBuilder, StringSelectMenuBuilder, UserSelectMenuBuilder, ModalBuilder, TextInputBuilder, TextInputStyle, ButtonBuilder, ButtonStyle } = require('discord.js');
 const config = require('../config');
 const { chars } = require('../db');
 const board = require('../rosterboard');
 const view = require('../view');
 const prof = require('../professions');
-const { EPHEMERAL, say, log, syncDiscordRoles } = require('../services');
+const { EPHEMERAL, say, log, syncDiscordRoles, isOfficer } = require('../services');
 const { resolveRole, tidyName, badName } = require('./char');
 
 const row = (menu) => new ActionRowBuilder().addComponents(menu);
@@ -133,9 +133,9 @@ const specOptions = (c, pick) => Object.entries(config.classes[c.class]?.specs |
   rolesFor.map((r) => ({ label: `${spec} — ${config.roles[r].name}`, value: `${spec}|${r}`, emoji: config.roles[r].emoji, default: pick(spec, r) })));
 const PRIMARY_MAX = 2;
 
-function panel(c, mode = 'edit') {
+function panel(c, mode = 'edit', viewer = c.user_id) {
   const offLabel = c.offspec ? `${c.offspec} (${config.roles[c.offspec_role]?.name || c.offspec_role})` : 'none';
-  const head = `${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** — ${c.spec} ${c.class}${c.is_main ? ' · ⭐ main' : ''}`;
+  const head = `${viewer !== c.user_id ? `🛡️ Editing <@${c.user_id}>'s character\n` : ''}${view.classEmoji(c.class)} **${view.plain(c.name, 24)}** — ${c.spec} ${c.class}${c.is_main ? ' · ⭐ main' : ''}`;
   const offMenu = new StringSelectMenuBuilder().setCustomId(`rs:ed:off:${c.id}:${mode}`).setPlaceholder('🔁 Off-spec')
     .addOptions([{ label: 'No off-spec', value: 'none', default: !c.offspec },
       ...specOptions(c, (spec, r) => spec === c.offspec && r === c.offspec_role).filter((o) => o.value !== `${c.spec}|${c.role}`)]);
@@ -165,26 +165,46 @@ function gearRow(c) {
     .addOptions(list.map((x) => ({ label: x.name, value: x.id, description: `+${x.bonus} ${x.profession}${x.note ? ` · ${x.note}` : ''}`.slice(0, 100), default: mine.includes(x.id) }))))];
 }
 
-// Your own character from a button/menu id (never someone else's).
+// The character from a button/menu id: your own, or anyone's if you're an officer.
 const ownChar = (i, id) => {
   const c = chars.get(Number(id));
-  return c && c.guild_id === i.guildId && c.user_id === i.user.id ? c : null;
+  return c && c.guild_id === i.guildId && (c.user_id === i.user.id || isOfficer(i)) ? c : null;
 };
+const panelFor = (i, c, mode) => panel(c, mode, i.user.id);
+// Discord roles follow the owner's main — fetch them if an officer is the one editing.
+async function syncOwner(i, userId) {
+  const member = userId === i.user.id ? i.member : await i.guild?.members?.fetch?.(userId).catch(() => null);
+  if (member) await syncDiscordRoles(member, chars.main(i.guildId, userId));
+}
 
 // Edit character / Off-spec buttons: straight to the panel with one character, else pick which one first.
+const charMenu = (list, mode, placeholder = 'Which character?') => new StringSelectMenuBuilder().setCustomId(`rs:pick:${mode}`).setPlaceholder(placeholder)
+  .addOptions(list.slice(0, 25).map((c) => ({ label: c.name, value: String(c.id), description: `${c.spec} ${c.class}${c.level ? ` · ${c.level}` : ''}${c.is_main ? ' · main' : ''}`, emoji: config.classes[c.class]?.emoji })));
 function startEdit(i, mode) {
   const list = chars.list(i.guildId, i.user.id);
-  if (!list.length) return say(i, 'You\'re not on the roster yet — press **Add a character** first.');
-  if (list.length === 1) return i.reply({ ...panel(list[0], mode), ...EPHEMERAL });
-  const menu = new StringSelectMenuBuilder().setCustomId(`rs:pick:${mode}`).setPlaceholder('Which character?')
-    .addOptions(list.slice(0, 25).map((c) => ({ label: c.name, value: String(c.id), description: `${c.spec} ${c.class}${c.is_main ? ' · main' : ''}`, emoji: config.classes[c.class]?.emoji })));
-  return i.reply({ content: mode === 'off' ? '🔁 Off-spec for which character?' : '✏️ Edit which character?', components: [row(menu)], ...EPHEMERAL });
+  const officer = isOfficer(i);
+  if (!list.length && !officer) return say(i, 'You\'re not on the roster yet — press **Add a character** first.');
+  if (list.length === 1 && !officer) return i.reply({ ...panelFor(i, list[0], mode), ...EPHEMERAL });
+  const rows = list.length ? [row(charMenu(list, mode, 'Your characters'))] : [];
+  if (officer) rows.push(row(new UserSelectMenuBuilder().setCustomId(`rs:who:${mode}`).setPlaceholder('🛡️ Officers: edit someone else\'s')));
+  return i.reply({ content: mode === 'off' ? '🔁 Off-spec for which character?' : '✏️ Edit which character?', components: rows, ...EPHEMERAL });
+}
+
+// Officers picked a person: straight to their character, or pick which one.
+function whoSelect(i) {
+  if (!isOfficer(i)) return say(i, 'Only officers can edit other people\'s characters.');
+  const mode = i.customId.split(':')[2] === 'off' ? 'off' : 'edit';
+  const u = i.values[0];
+  const list = chars.list(i.guildId, u);
+  if (!list.length) return say(i, `<@${u}> isn't on the roster yet — they need to press **Add a character** first.`);
+  if (list.length === 1) return i.update(panelFor(i, list[0], mode));
+  return i.update({ content: `✏️ Which of <@${u}>'s characters?`, components: [row(charMenu(list, mode))] });
 }
 
 function pickSelect(i) {
   const c = ownChar(i, i.values[0]);
   if (!c) return say(i, 'That isn\'t one of your characters.');
-  return i.update(panel(c, i.customId.split(':')[2] === 'off' ? 'off' : 'edit'));
+  return i.update(panelFor(i, c, i.customId.split(':')[2] === 'off' ? 'off' : 'edit'));
 }
 
 async function editSelect(i) {
@@ -195,22 +215,22 @@ async function editSelect(i) {
     const [spec, wanted] = i.values[0].split('|');
     const r = resolveRole(c.class, spec, wanted);
     if (r.error) return say(i, r.error);
-    chars.upsert(i.guildId, i.user.id, { name: c.name, cls: c.class, spec, role: r.role });
-    if (c.offspec === spec && c.offspec_role === r.role) chars.setOffspec(i.guildId, i.user.id, c.id, null); // can't be both
-    if (c.is_main) await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
+    chars.upsert(i.guildId, c.user_id, { name: c.name, cls: c.class, spec, role: r.role });
+    if (c.offspec === spec && c.offspec_role === r.role) chars.setOffspec(i.guildId, c.user_id, c.id, null); // can't be both
+    if (c.is_main) await syncOwner(i, c.user_id);
   } else if (what === 'off') {
     const [spec, role] = i.values[0] === 'none' ? [null, null] : i.values[0].split('|');
     if (spec && spec === c.spec && role === c.role) return say(i, 'That\'s already the main spec — pick a different one.');
-    chars.setOffspec(i.guildId, i.user.id, c.id, spec, role);
+    chars.setOffspec(i.guildId, c.user_id, c.id, spec, role);
   } else if (what === 'gear') {
     const ok = new Set(gearFor(c).map((x) => x.id));
-    chars.setGear(i.guildId, i.user.id, c.id, i.values.filter((v) => ok.has(v)));
+    chars.setGear(i.guildId, c.user_id, c.id, i.values.filter((v) => ok.has(v)));
   } else if (what === 'prof') {
     const r = readProfPick(i.values);
     if (r.error) return say(i, r.error);
     prof.setOn(c.id, r.picked);
   } else return undefined;
-  return i.update(panel(chars.get(c.id), mode === 'off' ? 'off' : 'edit'));
+  return i.update(panelFor(i, chars.get(c.id), mode === 'off' ? 'off' : 'edit'));
 }
 
 async function editButton(i) {
@@ -223,9 +243,9 @@ async function editButton(i) {
     )));
   }
   if (what === 'main') {
-    chars.setMain(i.guildId, i.user.id, c.id);
-    await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
-    return i.update(panel(chars.get(c.id)));
+    chars.setMain(i.guildId, c.user_id, c.id);
+    await syncOwner(i, c.user_id);
+    return i.update(panelFor(i, chars.get(c.id)));
   }
   if (what === 'rm') { // removing asks once more — it's gone for good
     return i.update({
@@ -236,7 +256,7 @@ async function editButton(i) {
       )],
     });
   }
-  if (what === 'back') return i.update(panel(c));
+  if (what === 'back') return i.update(panelFor(i, c));
   if (what === 'lv') {
     const skills = board.skillsOf(c);
     const input = (id, label, value, max) => {
@@ -263,10 +283,11 @@ function levelProfs(c) {
 }
 
 // Hitting 60: give the Level 60 role and say so once.
-async function ding(i) {
+async function ding(i, userId = i.user.id) {
   const l60 = require('../level60');
-  if ((await l60.grant(i.guild, i.user.id)) === 'added') {
-    await i.followUp({ content: `🎉 Ding! You've got the **${l60.roleName()}** role — new raid posts will ping you.`, ...EPHEMERAL }).catch(() => {});
+  if ((await l60.grant(i.guild, userId)) === 'added') {
+    const content = userId === i.user.id ? `🎉 Ding! You've got the **${l60.roleName()}** role — new raid posts will ping you.` : `🎉 Gave <@${userId}> the **${l60.roleName()}** role.`;
+    await i.followUp({ content, ...EPHEMERAL }).catch(() => {});
   }
 }
 
@@ -288,9 +309,9 @@ async function levelsModal(i) {
   const mine = board.profsOf(c);
   const added = ALWAYS.filter((p) => skills[p] && !mine.includes(p));
   if (added.length) prof.setOn(c.id, [...mine, ...added]);
-  chars.setLevels(i.guildId, i.user.id, c.id, { level, skills: Object.fromEntries(Object.entries(skills).filter(([p]) => mine.includes(p) || added.includes(p))) });
-  await respond(i, panel(chars.get(c.id)));
-  return ding(i);
+  chars.setLevels(i.guildId, c.user_id, c.id, { level, skills: Object.fromEntries(Object.entries(skills).filter(([p]) => mine.includes(p) || added.includes(p))) });
+  await respond(i, panelFor(i, chars.get(c.id)));
+  return ding(i, c.user_id);
 }
 
 async function renameModal(i) {
@@ -298,18 +319,18 @@ async function renameModal(i) {
   if (!c) return say(i, 'That isn\'t one of your characters (or it was removed).');
   const name = tidyName(i.fields.getTextInputValue('name'));
   if (badName(name)) return say(i, `${badName(name)} Try **Rename** again.`);
-  if (!chars.rename(i.guildId, i.user.id, c.id, name)) return say(i, `You already have a character called **${name}**.`);
+  if (!chars.rename(i.guildId, c.user_id, c.id, name)) return say(i, `${c.user_id === i.user.id ? 'You already have' : `<@${c.user_id}> already has`} a character called **${name}**.`);
   await log(i.client, i.guildId, `📜 <@${i.user.id}> renamed ${c.name} → ${name}`);
-  return i.isFromMessage?.() ? i.update(panel(chars.get(c.id))) : say(i, `Renamed to **${name}**.`);
+  return i.isFromMessage?.() ? i.update(panelFor(i, chars.get(c.id))) : say(i, `Renamed to **${name}**.`);
 }
 
 async function removeConfirm(i) {
   const c = ownChar(i, i.customId.split(':')[2]);
   if (!c) return say(i, 'That isn\'t one of your characters (or it\'s already gone).');
-  chars.remove(i.guildId, i.user.id, c.id);
+  chars.remove(i.guildId, c.user_id, c.id);
   prof.touch(i.guildId);
-  await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
-  await log(i.client, i.guildId, `📜 <@${i.user.id}> removed ${c.name} from the roster`);
+  await syncOwner(i, c.user_id);
+  await log(i.client, i.guildId, `📜 <@${i.user.id}> removed ${c.name}${c.user_id === i.user.id ? '' : ` (<@${c.user_id}>'s)`} from the roster`);
   return i.update({ content: `🗑️ Removed **${c.name}**.`, components: [] });
 }
 
@@ -329,6 +350,7 @@ function select(i) {
   if (action === 'cls') return classSelect(i);
   if (action === 'spec') return specSelect(i);
   if (action === 'pick') return pickSelect(i);
+  if (action === 'who') return whoSelect(i);
   if (action === 'ed') return editSelect(i);
   if (action === 'setup') return setupSelect(i);
   return undefined;

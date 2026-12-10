@@ -55,7 +55,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   // picking professions in setup: too many primaries refused; "None yet" alongside real ones is ignored
   const rogue = chars.byName(G, 'logan', 'Logrog');
   assert.ok((await run('select', 'logan', { customId: `rs:setup:${rogue.id}`, values: ['Mining', 'Skinning', 'Herbalism'] })).text().includes('only have 2 primary'));
-  assert.ok((await run('select', 'carson', { customId: `rs:setup:${rogue.id}`, values: ['Mining'] })).text().includes('isn\'t one of your characters'));
+  assert.ok((await run('select', 'randy', { customId: `rs:setup:${rogue.id}`, values: ['Mining'] })).text().includes('isn\'t one of your characters'));
   i = await run('select', 'logan', { customId: `rs:setup:${rogue.id}`, values: ['__none__', 'Mining', 'Skinning'] });
   assert.ok(i.out[0].content.includes('all set — Mining, Skinning'));
   prof.setOn(chars.main(G, 'logan').id, ['Herbalism', 'Alchemy']);
@@ -119,7 +119,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.strictEqual(picker.custom_id, 'rs:pick:edit');
   const ids = Object.fromEntries(chars.list(G, 'logan').map((c) => [c.name, c.id]));
   const aluzu = ids.Aluzu;
-  assert.ok((await run('select', 'carson', { customId: 'rs:pick:edit', values: [String(aluzu)] })).text().includes('isn\'t one of your characters'));
+  assert.ok((await run('select', 'randy', { customId: 'rs:pick:edit', values: [String(aluzu)] })).text().includes('isn\'t one of your characters'));
   i = await run('select', 'logan', { customId: 'rs:pick:edit', values: [String(aluzu)] });
   let p = i.out[0];
   assert.ok(p.content.includes('**Aluzu** — Discipline Priest · ⭐ main') && p.content.includes('Level: **47** · Off-spec: **none**') && p.content.includes('Professions: **Herbalism 300, Alchemy 265**'), p.content);
@@ -134,7 +134,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   // off-spec: Holy healer
   i = await ed('off', ['Holy|healer'], 'logan', ':edit');
   assert.ok(i.out[0].content.includes('Off-spec: **Holy (Healer)**'), i.out[0].content);
-  assert.ok((await ed('off', ['Holy|healer'], 'carson', ':edit')).text().includes('isn\'t one of your characters'));
+  assert.ok((await ed('off', ['Holy|healer'], 'randy', ':edit')).text().includes('isn\'t one of your characters'));
   // professions: too many primaries is refused; secondaries are fine
   assert.ok((await ed('prof', ['Alchemy', 'Herbalism', 'Mining'])).text().includes('only have 2 primary'));
   i = await ed('prof', ['Alchemy', 'Herbalism', 'Cooking', 'First Aid']);
@@ -163,7 +163,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok(i.out[0].content.includes('Mining (+5 gear), Skinning (+20 gear)'), i.out[0].content);
   await run('modal', 'logan', { customId: `rs:lv:${lr}`, fields: { level: '60', 'sk:Mining': '280', 'sk:Skinning': '300' } });
   assert.ok(chars.get(lr).prof_skill === 'Mining:280,Skinning:300');
-  assert.ok((await run('select', 'carson', { customId: `rs:ed:gear:${lr}`, values: [] })).text().includes('isn\'t one of your characters'));
+  assert.ok((await run('select', 'randy', { customId: `rs:ed:gear:${lr}`, values: [] })).text().includes('isn\'t one of your characters'));
   i = await run('select', 'logan', { customId: `rs:ed:off:${ids.Logrog}:off`, values: ['Subtlety|melee'] });
   assert.ok(i.out[0].content.includes('Off-spec: **Subtlety (Melee)**') && i.out[0].components.length === 1, 'stays on the small off-spec panel');
   // make main, then remove (asks first)
@@ -174,7 +174,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok(i.out[0].content.includes('Remove **Aluzu The Great**') && chars.list(G, 'logan').length === 2, 'nothing removed until confirmed');
   i = await run('button', 'logan', { customId: `rs:ed:back:${aluzu}` });
   assert.ok(i.out[0].content.includes('Off-spec: **Holy (Healer)**'), 'Keep it goes back to the panel');
-  assert.ok((await run('button', 'carson', { customId: `rs:rmok:${aluzu}` })).text().includes('isn\'t one of your characters'));
+  assert.ok((await run('button', 'randy', { customId: `rs:rmok:${aluzu}` })).text().includes('isn\'t one of your characters'));
   chars.setOffspec(G, 'carson', chars.main(G, 'carson').id, 'Elemental', 'ranged'); // a healer who can also dps
   await settle();
   const fe = board().embeds[0];
@@ -191,6 +191,25 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   assert.ok(i.out[0].content.includes('Removed **Aluzu The Great**') && chars.list(G, 'logan').length === 1);
   await settle();
   assert.ok(!board().embeds[0].description.includes('Aluzu') && board().embeds[0].fields.find((f) => f.name.includes('Melee')).value.includes('**Logrog**'));
+
+  // ---- officers can edit anyone's characters ----
+  i = await run('button', 'randy', { customId: 'rs:edit' });
+  assert.ok(i.text().includes('not on the roster yet'), 'regular members only get their own');
+  i = await run('button', 'carson', { customId: 'rs:edit' });
+  const whoMenu = i.out[0].components.at(-1).components[0];
+  assert.strictEqual(whoMenu.custom_id, 'rs:who:edit', 'officers get an "edit someone else\'s" picker');
+  assert.ok((await run('select', 'randy', { customId: 'rs:who:edit', values: ['logan'] })).text().includes('Only officers'));
+  i = await run('select', 'carson', { customId: 'rs:who:edit', values: ['logan'] });
+  const lone = chars.list(G, 'logan');
+  const target = lone[0];
+  assert.ok(i.out[0].content.includes(`🛡️ Editing <@logan>'s character`) || i.out[0].content.includes('Which of <@logan>'), i.out[0].content);
+  i = await run('modal', 'carson', { customId: `rs:lv:${target.id}`, fields: { level: '60' } });
+  assert.strictEqual(chars.get(target.id).level, 60);
+  assert.ok(i.out[0].content.includes('Level: **60**') && i.out[0].content.includes("Editing <@logan>'s character"), 'panel refreshed for the officer');
+  assert.ok(w.interaction('button', 'logan', { customId: 'x' }).member.roles.cache.some((r) => r.name === 'Level 60'), 'the owner got the role, not the officer');
+  await run('modal', 'carson', { customId: `rs:nm:${target.id}`, fields: { name: 'Logrog The Bold' } });
+  assert.strictEqual(chars.get(target.id).name, 'Logrog The Bold');
+  assert.strictEqual(chars.get(target.id).user_id, 'logan', 'still theirs');
 
   // ---- a deleted roster message comes back; a full guild still fits ----
   ch.sent.length = 0;
