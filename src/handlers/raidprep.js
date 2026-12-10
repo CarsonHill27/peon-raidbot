@@ -174,10 +174,37 @@ function shoppingMessage(raid, { buttons = true, tier = 'budget' } = {}) {
   const components = buttons ? [new ActionRowBuilder().addComponents(
     new ButtonBuilder().setCustomId(`sh:post:${tier}:${raid.id}`).setLabel('Post in channel').setStyle(ButtonStyle.Secondary).setEmoji('📣'),
     new ButtonBuilder().setCustomId(`sh:order:${tier}:${raid.id}`).setLabel('Put on the order board').setStyle(ButtonStyle.Primary).setEmoji('🛒').setDisabled(!canOrder),
+    new ButtonBuilder().setCustomId(`sh:mats:${tier}:${raid.id}`).setLabel('Mats to gather').setStyle(ButtonStyle.Secondary).setEmoji('🧺'),
     new ButtonBuilder().setCustomId(`sh:show:${other}:${raid.id}`).setLabel(other === 'full' ? 'Full list' : 'Budget list').setStyle(ButtonStyle.Secondary).setEmoji(other === 'full' ? '🏆' : '💰'),
   )] : [];
   return { embeds: [e], components, allowedMentions: { parse: [] } };
 }
+// ---------- 🧺 what to gather for a raid ----------
+// Every material the craftable items on the list need, added up and grouped by who gathers it (fish, herbs, ore…),
+// with where to find each. Things nobody crafts (Juju, runes…) aren't here — they're 📜 on the shopping list.
+function gatherMessage(raid, tier = 'budget') {
+  const mats = require('../mats');
+  const { list } = shopping(raid, tier);
+  const craft = list.filter((x) => x.desk || /First Aid/.test(sourceNote(x)));
+  const { groups, missing } = mats.gatherList(craft.map((x) => ({ name: x.name, qty: x.qty })));
+  const e = new EmbedBuilder().setColor(0x16a085).setTitle(`🧺 Mats to gather — ${raid.title}`)
+    .setDescription([
+      `For the ${cons.tiers[tier]} shopping list (${whenText(raid)}). Everything the crafted items need, added up.`,
+      '-# Zones are where it\'s common, not the only spots. Stonescale Oil / Fire Oil are counted as the fish they\'re made from.',
+    ].join('\n'));
+  for (const [label, rows] of groups) {
+    let chunk = [];
+    let first = true;
+    const flush = () => { if (chunk.length) e.addFields({ name: first ? label : '​', value: chunk.join('\n') }); chunk = []; first = false; };
+    for (const l of rows) { if ([...chunk, l].join('\n').length > 1000) flush(); chunk.push(l); }
+    flush();
+  }
+  if (missing.length) e.addFields({ name: '❓ No recipe on file yet', value: view.cut(missing.join(', '), 1000) });
+  if (!groups.length) e.addFields({ name: 'Nothing to gather', value: 'Nothing on this list is crafted.' });
+  e.setFooter({ text: `Forever recipes from wowf.io · ${view.TAG}` });
+  return { embeds: [e], allowedMentions: { parse: [] } };
+}
+
 // The "where it comes from" note for things no desk makes (quest, drop, class-made).
 const sourceNote = (x) => cons.sourceOf(x.name, x.cat).note || '';
 
@@ -195,6 +222,7 @@ async function shopButton(i) {
     return i.update({ content: '📣 Posted it in the channel.', embeds: [], components: [] });
   }
   if (action === 'order') return orderAll(i, raid, tier);
+  if (action === 'mats') return i.reply({ ...gatherMessage(raid, tier), ...EPHEMERAL });
   return undefined;
 }
 
@@ -222,7 +250,8 @@ async function orderAll(i, raid, tier = 'budget') {
   const summary = Object.entries(made).map(([d, n]) => `${config.commissions[d].emoji} ${d} ${n}`).join(' · ');
   try {
     const where = await i.client.channels.fetch(s.orders_board_id || s.commissions_channel_id);
-    await where.send({ content: `🧾 **Raid orders for ${raid.title}** (${whenText(raid)}): ${summary}${pings.length ? `\n${pings.map((u) => `<@${u}>`).join(' ')}` : ''}`, allowedMentions: { users: pings } });
+    await where.send({ content: `🧾 **Raid orders for ${raid.title}** (${whenText(raid)}): ${summary}${pings.length ? `\n${pings.map((u) => `<@${u}>`).join(' ')}` : ''}\n-# Each order has its mats in a second post. Everything to gather is below 👇`, allowedMentions: { users: pings } });
+    await where.send(gatherMessage(raid, tier));
   } catch { /* the orders are up either way */ }
   await log(i.client, i.guildId, `🧾 <@${i.user.id}> put ${Object.values(made).reduce((a, b) => a + b, 0)} raid orders on the board for #${raid.id} ${raid.title}`);
   return i.editReply({ content: `🛒 Put **${Object.values(made).reduce((a, b) => a + b, 0)} orders** on the board for **${raid.title}** — ${summary}.${failed ? ` (${failed} couldn't be posted.)` : ''} Crafters taking orders got one ping.`, embeds: [], components: [] });
@@ -231,4 +260,4 @@ async function orderAll(i, raid, tier = 'budget') {
 const button = (i) => (i.customId.startsWith('rg:') ? guideButton(i) : i.customId.startsWith('sh:') ? shopButton(i) : i.customId.startsWith('cs:tier:') ? tierButton(i) : consumesButton(i));
 const select = (i) => (i.customId.startsWith('cs:pick') ? pickSelect(i) : undefined);
 
-module.exports = { button, select, raidGuideCommand, consumesCommand, guideMessage, consumesMessage, shoppingMessage };
+module.exports = { button, select, raidGuideCommand, consumesCommand, guideMessage, consumesMessage, shoppingMessage, gatherMessage };

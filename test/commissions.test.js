@@ -168,7 +168,11 @@ const now = () => Math.floor(Date.now() / 1000);
   await co.onThreadCreate(own, true);
   const ownOrder = co.orders.inChannel(own.id)[0];
   assert.ok(ownOrder && ownOrder.item === 'Major Mana Potion' && ownOrder.qty === 5 && ownOrder.requester_id === 'wind' && ownOrder.from_post === 1);
-  const ownCard = own.sent.at(-1);
+  const ownCard = own.sent.at(-2);
+  // …and the second post: what it takes and where to get it
+  const ownMats = own.sent.at(-1).payload;
+  assert.ok(ownMats.content.startsWith('🧺 **Mats for 5× Major Mana Potion**') && ownMats.content.includes('🌿 **15** Dreamfoil') && ownMats.content.includes('🌿 **10** Icecap — Winterspring') && ownMats.content.includes('🛒 **5** Crystal Vial'), ownMats.content);
+  assert.deepStrictEqual(ownMats.allowedMentions, { parse: [] });
   assert.ok(['kevin', 'nilly'].every((u) => ownCard.payload.content.includes(`<@${u}>`)) && ownCard.payload.content.endsWith('— new order!'));
   assert.ok(ownCard.payload.embeds[0].description.includes('Restores 1350–2250 mana') && ownCard.payload.embeds[0].description.includes('details in the post above'));
   assert.deepStrictEqual(own.appliedTags, [tag('Alchemy'), tag('Open')]);
@@ -214,7 +218,7 @@ const now = () => Math.floor(Date.now() / 1000);
   plain.botCanManageThreads = false;
   i = await run('command', 'boss', { command: 'setup', sub: 'commissions', admin: true, opts: { forum: 'orders2' } });
   assert.ok(i.text().includes('couldn\'t add the profession and status tags') && i.text().includes('Manage Channels'));
-  await run('modal', 'wind', { customId: 'co:new:Alchemy:2:1', fields: { qty: '1', need: '', mats: '', notes: '' } });
+  await run('modal', 'wind', { customId: 'co:new:Alchemy:2:0', fields: { qty: '1', need: '', mats: '', notes: '' } });
   assert.ok(plain.posts.at(-1).name === '⚗️ Major Mana Potion' && plain.posts.at(-1).appliedTags.length === 0);
 
   // ---- every card and the board fit Discord's limits ----

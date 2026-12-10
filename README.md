@@ -70,6 +70,15 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Casual events.** `/event` posts something lighter than a raid — RP night, world PvP, "anyone doing Strat tonight?" No roles and no character needed: just Going, Maybe and Can't. It gets the same reminders, voice channel and Discord event as everything else, and anyone who's going can press Finished.
 
+**🧺 Mats.** Every order whose recipe we know gets a second post in its thread with the materials it takes for that amount and where each one comes from: 🎣 fish (with the zone, and the time window for Nightfin 6pm–midnight / Sunscale 6am–noon server time), 🌿 herbs by zone, ⛏️ ore, ✨ disenchant mats, 🥩 drops, 🛒 vendor stuff. Stonescale Oil and Fire Oil are counted as the fish they're made from. On a raid's 🧾 shopping list, **🧺 Mats to gather** adds it all up for the whole raid, grouped by who gathers it. That list also gets posted with the orders when you press 🛒. Recipes and sources live in `src/mats.js`, from Forever data (wowf.io, wow.gg, metaforge), warcraft.wiki.gg herb zones and Icy Veins' Forever fishing guide. Forever changes this caught:
+- Major Healing Potion is First Aid now (anyone can make it), so it's off the alchemy desk.
+- Elixir of Superior Defense is now **Elixir of Greater Defense**.
+- Greater Firepower is gone (that item is Elixir of Holy Power now; fire gets the small Elixir of Fire Power).
+- Nightfin Soup is +22 spell damage (caster food), so healers get Sage's Tea.
+- The raid flasks are **Flask of Natural Accuracy/Aggression/Precision/Swiftness**.
+
+Swiftstrike Steak and Elixir of Greater Strength have no published recipe yet. They show under "No recipe on file".
+
 **Crafting orders.** Every crafting profession has an order desk: Alchemy, Enchanting, Blacksmithing, Engineering, Leatherworking, Tailoring, Cooking — and **Fishing**, for ordering high-end fish (Stonescale Eel, Nightfin Snapper, Mightfish, Sagefish, Oily Blackmouth, Firefin Snapper…). A desk added to the config gets its forum tag automatically on the next restart. Each has a short menu of common orders with a one-line "what it does" (Major Mana Potion — restores 1350–2250 mana), plus "Something else" to type anything. `/setup commissions` takes up to three channels:
 
 - **forum** — the orders forum. Every order becomes its own post, tagged with its profession and its status (Open → Being made → Ready → Delivered). A pinned "📌 Order board — start here" post at the top has the buttons. People can also just make a post themselves — title = what they need ("Major Mana Potion x5", "5x Dense Weightstone"), tag the profession — and the bot replies under it with the order card. No tag? The bot asks which crafter it's for. Deleting a post cancels its order. The bot adds the tags itself; status tags are bot-only so they can't be faked.

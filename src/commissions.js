@@ -296,6 +296,7 @@ async function createOrder({ quiet = false, ...fields }) {
         message: { ...orderMessage(o), content, allowedMentions: { users: ping } },
       });
       orders.update(id, { channel_id: th.id, message_id: th.id });
+      await sendMats(th, o);
       await Promise.resolve(th.members?.add?.(fields.requester_id)).catch(() => {}); // they follow their own order
       url = th.url || linkOf(orders.get(id));
     } else {
@@ -313,6 +314,13 @@ async function createOrder({ quiet = false, ...fields }) {
 
 // Someone made their own post in the orders forum → it becomes an order. The bot answers under it with the order card.
 // `respond` lets a menu press turn its own message into the card (for posts made without a profession tag).
+// The second post under an order: what it takes to make and where each material comes from (when we know the recipe).
+async function sendMats(thread, o) {
+  const text = require('./mats').orderMatsText(o.item, o.qty || 1);
+  if (!text) return;
+  await Promise.resolve(thread.send({ content: view.cut(text, 2000), allowedMentions: { parse: [] } })).catch(() => {});
+}
+
 async function adoptPost(thread, profession, respond) {
   const g = thread.guildId;
   const { item, qty } = parseTitle(thread.name);
@@ -321,6 +329,7 @@ async function adoptPost(thread, profession, respond) {
   const payload = { ...orderMessage(orders.get(id)), content: ping.length ? `${ping.map((u) => `<@${u}>`).join(' ')} — new order!` : undefined, allowedMentions: { users: ping } };
   const msg = respond ? await respond(payload) : await thread.send(payload);
   orders.update(id, { message_id: msg.id });
+  await sendMats(thread, orders.get(id));
   await syncPost(orders.get(id));
   touchBoard(g);
   return id;
@@ -438,5 +447,5 @@ async function tick(c, t = now(), dm) {
 module.exports = {
   orders, crafter, craftersOf, isCrafter, available, desksOf, desks, emojiOf, crafterWord, infoFor, parseTitle,
   orderMessage, archiveMessage, boardMessage, deskPicker, tagId, updateBoard, touchBoard, start, tick, OPEN,
-  createOrder, adoptPost, onThreadCreate, onThreadDelete, archiveOrder, syncPost, setupForum, inForum,
+  createOrder, adoptPost, sendMats, onThreadCreate, onThreadDelete, archiveOrder, syncPost, setupForum, inForum,
 };

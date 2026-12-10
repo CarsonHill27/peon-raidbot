@@ -41,7 +41,7 @@ const G = 'G1';
   assert.strictEqual(cons.buildFor('Shaman', 'Enhancement', 'melee'), 'shaman_enh');
   const lock = prep.consumesMessage(G, 'warlock', { tier: 'full' }).embeds[0].toJSON();
   assert.ok(lock.fields.find((f) => f.name === '🗡️ Weapon').value.includes('[Major Spellstone](https://www.wowhead.com/forever/search?q=Major%20Spellstone) or [Major Firestone]'), 'each "or" item gets its own link');
-  assert.ok(prep.consumesMessage(G, 'priest_heal', { tier: 'full' }).embeds[0].toJSON().fields[0].value.includes('-# In Hyjal & Barrow: [Natural Flask of Aggression]'));
+  assert.ok(prep.consumesMessage(G, 'priest_heal', { tier: 'full' }).embeds[0].toJSON().fields[0].value.includes('-# In Hyjal & Barrow: [Flask of Natural Aggression]'));
   // 💰 budget is the default: no flasks, every build has a full budget list, nothing pricey sneaks in
   for (const key of Object.keys(cons.builds)) {
     for (const tier of ['budget', 'full']) check(prep.consumesMessage(G, key, { tier }), `consumes ${key} ${tier}`);
@@ -158,7 +158,15 @@ const G = 'G1';
   assert.ok(sl.title.includes('💰 Budget shopping list') && sl.description.includes('**3** on the roster'), sl.description);
   assert.ok(!sl.fields.some((f) => f.name === '🧪 Flasks'), 'no flasks on budget');
   const shopBtns = i.out[0].components[0].components.map((b) => b.custom_id || b.customId || b.data?.custom_id);
-  assert.deepStrictEqual(shopBtns, [`sh:post:budget:${r.id}`, `sh:order:budget:${r.id}`, `sh:show:full:${r.id}`]);
+  assert.deepStrictEqual(shopBtns, [`sh:post:budget:${r.id}`, `sh:order:budget:${r.id}`, `sh:mats:budget:${r.id}`, `sh:show:full:${r.id}`]);
+  // 🧺 mats to gather: grouped by gatherer, with where
+  i = await run('button', 'boss', { customId: `sh:mats:budget:${r.id}`, admin: true });
+  check(i.out[0], 'gather list');
+  const gl = i.out[0].embeds[0].toJSON?.() || i.out[0].embeds[0];
+  assert.ok(gl.title.startsWith('🧺 Mats to gather') && gl.fields.some((f) => f.name === '🌿 Herbalism') && gl.fields.some((f) => f.name === '🛒 Vendor'), gl.fields.map((f) => f.name).join('|'));
+  assert.ok(gl.fields.find((f) => f.name === '🎣 Fishing').value.includes('Stonescale Eel — Azshara, Tanaris and Feralas coasts'), 'the tank\'s Greater Defense needs eels');
+  i = await run('button', 'magey', { customId: `sh:mats:budget:${r.id}` });
+  assert.ok(i.text().includes('for officers'));
   i = await run('button', 'boss', { customId: `sh:show:full:${r.id}`, admin: true });
   const fl = i.out[0].embeds[0].toJSON?.() || i.out[0].embeds[0];
   assert.ok(i.out[0].via === 'update' && fl.title.includes('🏆 Full') && fl.fields.some((f) => f.name === '🧪 Flasks'));
@@ -177,6 +185,7 @@ const G = 'G1';
   const sent = w.channel('commissions').sent.map((m) => m.payload);
   assert.strictEqual(sent.filter((p) => (p.content || '').includes('new order')).length, 0, 'no ping per order');
   const heads = sent.filter((p) => (p.content || '').includes('Raid orders for'));
+  assert.ok(sent.some((p) => p.embeds?.[0] && (p.embeds[0].toJSON?.() || p.embeds[0]).title?.startsWith('🧺 Mats to gather')), 'gather list posted with the orders');
   assert.ok(heads.length === 1 && heads[0].content.includes('<@kevin>') && heads[0].allowedMentions.users.includes('kevin'), JSON.stringify(heads));
   assert.ok(i.out.at(-1).content.includes(`**${made.length} orders**`), JSON.stringify(i.out.at(-1)));
   i = await run('button', 'boss', { customId: `sh:order:budget:${r.id}`, admin: true });
@@ -189,7 +198,17 @@ const G = 'G1';
     chars.upsert(G, u, { name: `P${n}`, cls, spec, role: roles[0] });
     await run('button', u, { customId: `su:${r.id}:confirmed` });
   }
-  for (const tier of ['budget', 'full']) check(prep.shoppingMessage(raids.get(r.id), { tier }), `shopping list ${tier}, every spec`);
+  for (const tier of ['budget', 'full']) {
+    check(prep.shoppingMessage(raids.get(r.id), { tier }), `shopping list ${tier}, every spec`);
+    check(prep.gatherMessage(raids.get(r.id), tier), `gather list ${tier}, every spec`);
+  }
+  // every craftable item on any list has a recipe on file
+  const mats = require('../src/mats');
+  const allItems = new Set();
+  for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) for (const [cat] of cons.categories) for (const x of cons.listFor(key, tier, 'onyxia')[cat] || []) allItems.add(x.replace(/\s*\(.*\)$/, ''));
+  const noRecipe = [...allItems].filter((n) => cons.sourceOf(n).desk && !mats.recipeFor(n));
+  assert.deepStrictEqual(noRecipe.sort(), ['Elixir of Greater Strength', 'Swiftstrike Steak'], 'only these two have no published Forever recipe yet');
+  for (const [, [, ms]] of Object.entries(mats.recipes)) for (const [m] of ms) assert.ok(mats.sources[m] || mats.recipes[m], `${m} has a source`);
   const big = prep.shoppingMessage(raids.get(r.id));
   const bigE = big.embeds[0].toJSON?.() || big.embeds[0];
   assert.ok(!JSON.stringify(bigE).includes('more'), 'nothing cut off');

@@ -9,9 +9,9 @@ const link = (name) => `https://www.wowhead.com/forever/search?q=${encodeURIComp
 const HEALER = {
   role: 'healer',
   flask: ['Flask of Distilled Wisdom'],
-  raidFlask: 'Natural Flask of Aggression or Natural Flask of Swiftness',
+  raidFlask: 'Flask of Natural Aggression or Flask of Natural Swiftness',
   elixirs: ['Greater Mageblood Elixir', 'Greater Cleric\'s Elixir'],
-  food: ['Sage\'s Tea', 'Nightfin Soup'],
+  food: ['Sage\'s Tea'],
   weapon: ['Brilliant Mana Oil'],
   potions: ['Major Mana Potion'],
   extras: ['Demonic Rune', 'Dark Rune', 'Cerebral Cortex Compound'],
@@ -19,7 +19,7 @@ const HEALER = {
 const CASTER = (school) => ({
   role: 'caster',
   flask: ['Flask of Supreme Power'],
-  raidFlask: 'Natural Flask of Accuracy (if you\'re short on hit — Supreme Power is still the bigger number)',
+  raidFlask: 'Flask of Natural Accuracy (if you\'re short on hit — Supreme Power is still the bigger number)',
   elixirs: ['Greater Arcane Elixir', ...school],
   food: ['Lobster Stew', 'Baked Salmon'],
   weapon: ['Brilliant Wizard Oil'],
@@ -39,7 +39,7 @@ const TANK = (weapon) => ({
 const builds = {
   warrior_dps: {
     label: 'Warrior — Arms / Fury', cls: 'Warrior', role: 'melee',
-    flask: ['Flask of the Titans'], raidFlask: 'Natural Flask of Precision',
+    flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision',
     elixirs: ['Elixir of the Mongoose', 'Juju Power', 'Juju Might'],
     food: ['Smoked Desert Dumplings', 'Dragonbreath Chili'],
     weapon: ['Dense Sharpening Stone', 'Dense Weightstone (maces)'],
@@ -49,7 +49,7 @@ const builds = {
   warrior_tank: { label: 'Warrior — Protection', cls: 'Warrior', ...TANK(['Dense Sharpening Stone']), potions: ['Greater Stoneshield Potion', 'Mighty Rage Potion', 'Major Healing Potion'] },
   rogue: {
     label: 'Rogue', cls: 'Rogue', role: 'melee',
-    flask: ['Flask of the Titans'], raidFlask: 'Natural Flask of Precision',
+    flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision',
     elixirs: ['Elixir of the Mongoose', 'Elixir of Greater Strength', 'Juju Might'],
     food: ['Swiftstrike Steak', 'Dragonbreath Chili'],
     weapon: ['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)', 'Dense Sharpening Stone (stacks with poisons)'],
@@ -58,21 +58,21 @@ const builds = {
   },
   hunter: {
     label: 'Hunter', cls: 'Hunter', role: 'ranged',
-    flask: ['Flask of the Titans'], raidFlask: 'Natural Flask of Aggression',
+    flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Aggression',
     elixirs: ['Elixir of the Mongoose', 'Juju Might'],
     food: ['Swiftstrike Steak', 'Dragonbreath Chili'],
     weapon: [],
     potions: ['Major Frenzy Potion', 'Major Mana Potion'],
     extras: ['Ground Scorpok Assay', 'Demonic Rune', 'Goblin Sapper Charge (engineers)'],
   },
-  mage: { label: 'Mage', cls: 'Mage', ...CASTER(['Elixir of Greater Firepower (fire)', 'Elixir of Frost Power (frost)', 'Greater Mageblood Elixir']), extras: ['Demonic Rune', 'Cerebral Cortex Compound', 'Mana gems (conjure your own)'] },
-  warlock: { label: 'Warlock', cls: 'Warlock', ...CASTER(['Elixir of Shadow Power', 'Elixir of Greater Firepower (fire builds)']), weapon: ['Brilliant Wizard Oil', 'Major Spellstone or Major Firestone'], food: ['Baked Salmon'], extras: ['Demonic Rune', 'Major Healthstone'] },
+  mage: { label: 'Mage', cls: 'Mage', ...CASTER(['Elixir of Fire Power (fire — small, +10)', 'Elixir of Frost Power (frost)', 'Greater Mageblood Elixir']), extras: ['Demonic Rune', 'Cerebral Cortex Compound', 'Mana gems (conjure your own)'] },
+  warlock: { label: 'Warlock', cls: 'Warlock', ...CASTER(['Elixir of Shadow Power', 'Elixir of Fire Power (fire builds — small, +10)']), weapon: ['Brilliant Wizard Oil', 'Major Spellstone or Major Firestone'], food: ['Baked Salmon'], extras: ['Demonic Rune', 'Major Healthstone'] },
   priest_shadow: { label: 'Priest — Shadow', cls: 'Priest', ...CASTER(['Elixir of Shadow Power']), food: ['Baked Salmon'] },
   priest_heal: { label: 'Priest — Holy / Discipline', cls: 'Priest', ...HEALER },
   druid_balance: { label: 'Druid — Balance', cls: 'Druid', ...CASTER(['Elixir of Nature Power']), food: ['Lobster Stew'] },
   druid_cat: {
     label: 'Druid — Feral (cat)', cls: 'Druid', role: 'melee',
-    flask: ['Flask of the Titans'], raidFlask: 'Natural Flask of Precision or Natural Flask of Aggression',
+    flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision or Flask of Natural Aggression',
     elixirs: ['Elixir of the Mongoose', 'Juju Power', 'Juju Might'],
     food: ['Swiftstrike Steak', 'Dragonbreath Chili'],
     weapon: ['Dense Weightstone (stones work on Feral attacks)'],
@@ -91,7 +91,7 @@ const builds = {
   },
   paladin_ret: {
     label: 'Paladin — Retribution', cls: 'Paladin', role: 'melee',
-    flask: ['Flask of Supreme Power'], raidFlask: 'Natural Flask of Precision',
+    flask: ['Flask of Supreme Power'], raidFlask: 'Flask of Natural Precision',
     elixirs: ['Elixir of the Mongoose', 'Elixir of Holy Power', 'Greater Arcane Elixir'],
     food: ['Lobster Stew', 'Dragonbreath Chili'],
     weapon: ['Shadow Oil'],
@@ -101,7 +101,7 @@ const builds = {
   shaman_ele: { label: 'Shaman — Elemental', cls: 'Shaman', ...CASTER(['Elixir of Nature Power']), food: ['Baked Salmon'] },
   shaman_enh: {
     label: 'Shaman — Enhancement', cls: 'Shaman', role: 'melee',
-    flask: ['Flask of Supreme Power'], raidFlask: 'Natural Flask of Precision',
+    flask: ['Flask of Supreme Power'], raidFlask: 'Flask of Natural Precision',
     elixirs: ['Elixir of the Mongoose', 'Elixir of Nature Power', 'Juju Power'],
     food: ['Baked Salmon', 'Dragonbreath Chili'],
     weapon: ['Frost Oil (main hand)'],
@@ -122,7 +122,7 @@ const builds = {
 const FREE = ['Major Healthstone (ask a warlock)'];
 const B_HEALER = {
   elixirs: ['Greater Mageblood Elixir (the one worth paying for)'],
-  food: ['Nightfin Soup'],
+  food: ['Sage\'s Tea'],
   weapon: ['Lesser Mana Oil'],
   potions: ['Superior Mana Potion', 'Major Healing Potion (emergencies)'],
   extras: ['Dark Rune or Demonic Rune (drops — save them up)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE],
@@ -135,7 +135,7 @@ const B_CASTER = (school = []) => ({
   extras: ['Dark Rune or Demonic Rune (drops — save them up)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE],
 });
 const B_TANK = (weapon, threat = ['Juju Power (threat — Winterspring)']) => ({
-  elixirs: ['Elixir of Superior Defense (vendor recipe)', 'Elixir of Greater Fortitude (vendor recipe)', ...threat],
+  elixirs: ['Elixir of Greater Defense (vendor recipe)', 'Elixir of Greater Fortitude (vendor recipe)', ...threat],
   food: ['Savory Turtle Stew', 'Dragonbreath Chili (threat)'],
   weapon,
   potions: ['Greater Stoneshield Potion', 'Major Healing Potion'],
@@ -154,7 +154,7 @@ const budget = {
   warrior_tank: { ...B_TANK(['Dense Sharpening Stone']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
   rogue: B_MELEE(['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)'], ['Thistle Tea', 'Major Healing Potion'], { str: false }),
   hunter: B_MELEE([], ['Superior Mana Potion', 'Major Healing Potion'], { str: false, firewater: false }),
-  mage: { ...B_CASTER(['Elixir of Greater Firepower (fire)', 'Elixir of Frost Power (frost)']), extras: ['Mana gems (conjure your own)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE] },
+  mage: { ...B_CASTER(['Elixir of Fire Power (fire)', 'Elixir of Frost Power (frost)']), extras: ['Mana gems (conjure your own)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE] },
   warlock: { ...B_CASTER(['Elixir of Shadow Power']), weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'] },
   priest_shadow: B_CASTER(['Elixir of Shadow Power']),
   priest_heal: B_HEALER,
@@ -163,7 +163,7 @@ const budget = {
   druid_bear: { ...B_TANK(['Dense Weightstone (stones work on Feral attacks)']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
   druid_resto: B_HEALER,
   paladin_holy: B_HEALER,
-  paladin_prot: { ...B_TANK(['Wizard Oil (spell power drives Prot threat)'], []), elixirs: ['Arcane Elixir (threat)', 'Elixir of Superior Defense (vendor recipe)'], food: ['Baked Salmon', 'Dragonbreath Chili (threat)'], potions: ['Greater Stoneshield Potion', 'Superior Mana Potion'] },
+  paladin_prot: { ...B_TANK(['Wizard Oil (spell power drives Prot threat)'], []), elixirs: ['Arcane Elixir (threat)', 'Elixir of Greater Defense (vendor recipe)'], food: ['Baked Salmon', 'Dragonbreath Chili (threat)'], potions: ['Greater Stoneshield Potion', 'Superior Mana Potion'] },
   paladin_ret: B_MELEE(['Dense Sharpening Stone'], ['Superior Mana Potion', 'Major Healing Potion']),
   shaman_ele: B_CASTER(['Elixir of Nature Power']),
   shaman_enh: B_MELEE(['Dense Sharpening Stone (stacks with Windfury)'], ['Superior Mana Potion', 'Major Healing Potion']),
@@ -216,6 +216,10 @@ const categories = [['flask', '🧪 Flasks'], ['elixirs', '⚗️ Elixirs'], ['f
 function sourceOf(name, cat) {
   const config = require('./config');
   const lower = name.toLowerCase();
+  // Our recipe file knows which profession really makes it (Forever moved a few, like Major Healing Potion → First Aid).
+  const r = require('./mats').recipeFor(name);
+  if (r?.profession === 'First Aid') return { note: 'First Aid — anyone can make it' };
+  if (r && config.commissions[r.profession]) return { desk: r.profession };
   const onMenu = Object.entries(config.commissions).find(([, d]) => Object.values(d.menu || {}).flat().some((x) => x.toLowerCase() === lower));
   if (onMenu) return { desk: onMenu[0] };
   const rules = [
