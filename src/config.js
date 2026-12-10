@@ -124,8 +124,8 @@ module.exports = {
           'Elixir of Shadow Power', 'Elixir of Fire Power', 'Elixir of Holy Power', 'Elixir of Frost Power', 'Elixir of Fortitude', 'Elixir of Greater Fortitude', 'Elixir of Greater Defense',
           'Mageblood Potion', 'Elixir of Greater Intellect', 'Greater Mageblood Elixir', 'Elixir of the Phalanx', 'Elixir of Nature Power',
           'Greater Cleric\'s Elixir', 'Gift of Arthas'],
-        Potions: ['Major Mana Potion', 'Superior Healing Potion', 'Superior Mana Potion',
-          'Greater Healing Potion', 'Greater Mana Potion', 'Major Rejuvenation Potion',
+        // Healing potions are First Aid in Forever (anyone can learn them), so they're not on this desk.
+        Potions: ['Major Mana Potion', 'Superior Mana Potion', 'Greater Mana Potion', 'Major Rejuvenation Potion',
           'Greater Fire Protection Potion', 'Greater Nature Protection Potion', 'Greater Shadow Protection Potion', 'Greater Frost Protection Potion',
           'Greater Arcane Protection Potion', 'Free Action Potion', 'Limited Invulnerability Potion', 'Restorative Potion', 'Swiftness Potion',
           'Mighty Rage Potion', 'Great Rage Potion', 'Greater Stoneshield Potion', 'Major Frenzy Potion', 'Major Spellblasting Potion'],

@@ -218,7 +218,7 @@ function sourceOf(name, cat) {
   const lower = name.toLowerCase();
   // Our recipe file knows which profession really makes it (Forever moved a few, like Major Healing Potion → First Aid).
   const r = require('./mats').recipeFor(name);
-  if (r?.profession === 'First Aid') return { note: 'First Aid — anyone can make it' };
+  if (r?.profession === 'First Aid' || /healing potion/i.test(name)) return { note: 'First Aid — anyone can make it' };
   if (r && config.commissions[r.profession]) return { desk: r.profession };
   const onMenu = Object.entries(config.commissions).find(([, d]) => Object.values(d.menu || {}).flat().some((x) => x.toLowerCase() === lower));
   if (onMenu) return { desk: onMenu[0] };

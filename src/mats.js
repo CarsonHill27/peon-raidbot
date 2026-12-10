@@ -35,7 +35,7 @@ const recipes = {
   'Major Spellblasting Potion': ['Alchemy', [['Dreamfoil', 2], ['Mountain Silversage', 1], ['Imbued Vial', 1]]],
   'Superior Frenzy Potion': ['Alchemy', [['Blindweed', 3], ['Firebloom', 2], ['Crystal Vial', 1]]],
   'Superior Spellblasting Potion': ['Alchemy', [['Wintersbite', 2], ['Khadgar\'s Whisker', 2], ['Leaded Vial', 1]]],
-  'Major Healing Potion': ['First Aid', [['Golden Sansam', 1], ['Soothing Spices', 3], ['Crystal Vial', 1]]],
+  'Major Healing Potion': ['First Aid', [['Golden Sansam', 1], ['Soothing Spices', 3], ['Crystal Vial', 1]], 1, 'First Aid 275 + Manual: Major Healing Potion'],
   // Alchemy — flasks
   'Flask of the Titans': ['Alchemy', [['Gromsblood', 30], ['Stonescale Oil', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
   'Flask of Supreme Power': ['Alchemy', [['Dreamfoil', 30], ['Mountain Silversage', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
@@ -177,7 +177,7 @@ function orderMatsText(item, qty) {
     ...byKind(m).map(([x, n]) => line(x, n)),
     r.note ? `⚠️ ${r.note}` : null,
     via.length ? `-# ${via.join(' and ')} counted as what it's made from (the crafter makes it on the way).` : null,
-    `-# ${r.profession === 'First Aid' ? 'First Aid — anyone can learn it' : r.profession} · Forever recipe data (wowf.io) · zones are where it's common, not the only spots`,
+    `-# ${r.profession === 'First Aid' ? 'First Aid — anyone can learn it (all healing potions moved there in Forever)' : r.profession} · Forever recipe data (wowf.io) · zones are where it's common, not the only spots`,
   ].filter(Boolean).join('\n');
 }
 
