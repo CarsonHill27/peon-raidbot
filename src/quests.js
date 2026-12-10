@@ -28,13 +28,13 @@ const instances = {
     quests: [],
   },
   barrow: {
-    name: 'Barrow Deeps', type: 'raid', where: 'Mount Hyjal — entrances from Mount Hyjal, Winterspring and Blackmaw Hold', link: `${TAVERN}raids/`,
-    note: 'No attunement or quests have been published for this raid yet (it opens December 9). Check the in-game Dungeon Journal, and add anything you find to `src/quests.js`.',
+    name: 'Barrow Deeps', type: 'raid', where: 'Mount Hyjal /way 70 62 · Winterspring (Kel\'Theril) /way 51 47 · Blackmaw Hold portal', link: 'https://www.warcrafttavern.com/forever/guides/barrow-deeps/',
+    note: 'No attunement. The last three bosses sit behind a door that needs the **Brooch of the Wardens**: the first five bosses each drop a fragment, and you need enough **Watchers** reputation (quartermaster Nelanna Keeneye, Winterspring) to forge it. Turn in Unsullied Owl Statuettes from the raid for 1,500 rep each. No quest chain published yet — add any you find to `src/quests.js`.',
     quests: [],
   },
   hyjal: {
-    name: 'Hyjal Summit', type: 'raid', where: 'Summit of Mount Hyjal, near Nordrassil', link: `${TAVERN}raids/`,
-    note: 'No attunement or quests have been published for this raid yet (it opens December 9). Check the in-game Dungeon Journal, and add anything you find to `src/quests.js`.',
+    name: 'Hyjal Summit', type: 'raid', where: 'Summit of Mount Hyjal, near Nordrassil — fly Everlook → Tainted Foothills → Summit of Eternity', link: 'https://www.warcrafttavern.com/forever/guides/raids/',
+    note: 'No attunement. Quests: **The Gods of the Summit** (+200 Cenarion Circle, +200 Guardians of Hyjal) and **The Wild King Must Die** (+200 Guardians of Hyjal). For the walk in through Darkwhisper Gorge, grab **Shroud of the Winter Wilds** from Evie Whirlbrew in Everlook (aggro-shrinking potions).',
     quests: [],
   },
 

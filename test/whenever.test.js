@@ -105,6 +105,46 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(note && note.content.includes('closed after two weeks'), JSON.stringify(w.dms));
   assert.ok(settings.get(G));
 
+  // ---- "sunday whenever": the day is set, the time isn't ----
+  const { dayName } = require('../src/time');
+  i = await cmd('carson', 'raid', 'create', { raid: 'barrow', when: 'sunday whenever' }, { admin: true });
+  assert.ok(i.text().includes('time TBD**'), i.text());
+  const bd = raids.upcoming(G).find((r) => r.kind === 'barrow');
+  assert.ok(bd.flexible === 1 && bd.flex_day && !bd.voice_channel_id && !bd.event_id);
+  const sunday = dayName(bd.flex_day);
+  assert.ok(sunday.startsWith('Sunday, '), sunday);
+  assert.strictEqual(bd.start_ts, bd.flex_day + 86399, 'closes at the end of that day if no time is set');
+  const bdCard = () => w.channel('raids').sent.find((m) => m.id === raids.get(bd.id).message_id).payload;
+  assert.ok(bdCard().embeds[0].description.includes(`**🕓 ${sunday} — time TBD**`), bdCard().embeds[0].description);
+  assert.ok(w.channel('lfg').sent.at(-1).payload.content.includes(`for **${sunday}** — time TBD`));
+  i = await cmd('carson', 'raid', 'list');
+  assert.ok(i.out[0].embeds[0].description.includes(`🕓 ${sunday} — time TBD`));
+  await run('button', 'logan', { customId: `su:${bd.id}:confirmed` });
+  i = await run('button', 'carson', { customId: `when:${bd.id}` });
+  assert.ok(i.modal.components[0].components[0].placeholder.includes('"8pm" (Sunday)'));
+  assert.ok((await run('modal', 'carson', { customId: `whenm:${bd.id}`, fields: { when: 'sunday tbd' } })).text().includes(`already set for ${sunday} with no time`));
+  // just "8pm" = that Sunday at 8pm
+  i = await run('modal', 'carson', { customId: `whenm:${bd.id}`, fields: { when: '8pm' } });
+  const set8 = raids.get(bd.id);
+  const { DateTime } = require('luxon');
+  const at = DateTime.fromSeconds(set8.start_ts, { zone: require('../src/config').timezone });
+  assert.ok(set8.flexible === 0 && !set8.flex_day && at.weekday === 7 && at.hour === 20, at.toISO());
+  assert.ok(set8.voice_channel_id && i.out[0].content.includes('📅 **The Barrow Deeps** is happening') || i.out[0].content.includes('is happening <t:'), i.out[0].content);
+  // and a "whenever" post can be narrowed to a day
+  i = await cmd('carson', 'raid', 'reschedule', { raid: bd.id, when: 'whenever' });
+  i = await cmd('carson', 'raid', 'reschedule', { raid: bd.id, when: 'friday tbd' });
+  assert.ok(raids.get(bd.id).flex_day && dayName(raids.get(bd.id).flex_day).startsWith('Friday') && i.out[0].content.includes('time TBD'), JSON.stringify(i.out));
+  // a day that's already over is refused
+  assert.ok(parseWhen('monday whenever', { whenever: true, nowMs: Date.parse('2026-12-08T23:59:59-05:00') }).day, 'next monday is fine');
+  // nobody set a time → it closes after that day, and the leader hears about it
+  w.dms.length = 0;
+  const realNow2 = Date.now;
+  Date.now = () => (raids.get(bd.id).start_ts + 120) * 1000;
+  await scheduler.tick(w.client);
+  Date.now = realNow2;
+  assert.strictEqual(raids.get(bd.id).status, 'done');
+  assert.ok(w.dms.some((x) => x.id === 'carson' && x.content.includes('closed without a time')), JSON.stringify(w.dms.map((x) => x.content)));
+
   console.log('✅ "whenever" interest checks work start to finish');
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });

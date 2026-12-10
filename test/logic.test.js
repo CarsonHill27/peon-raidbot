@@ -98,8 +98,9 @@ const len = e.title.length + e.description.length + (e.footer?.text.length || 0)
 assert.ok(len <= 6000, `embed too long: ${len}`);
 assert.ok(e.fields.every((f) => f.value.length <= 1024));
 assert.ok(e.description.includes('🔑'), 'attunement legend shows for Onyxia');
-assert.strictEqual(m.components.length, 2);
+assert.strictEqual(m.components.length, 3, 'raids get a third row: Raid guide + My consumes');
 assert.strictEqual(m.components[0].components.length, 5);
+assert.deepStrictEqual(m.components[2].components.map((b) => b.data.label), ['Raid guide', 'My consumes']);
 groupsEmbed(raids.get(big)).toJSON();
 raids.update(big, { status: 'done' });
 assert.strictEqual(raidMessage(raids.get(big)).components.length, 0);

@@ -215,10 +215,20 @@ const craftCmd = new SlashCommandBuilder().setName('craft').setDescription('Ask 
 const lockoutsCmd = new SlashCommandBuilder().setName('lockouts').setDescription('Who is already saved to which raid this week')
   .addUserOption((o) => o.setName('user').setDescription('Just this person'));
 
+const raidGuideCmd = new SlashCommandBuilder().setName('raidguide').setDescription('Everything we know about a raid: entrances, bosses, door, rep, tips')
+  .addStringOption((o) => o.setName('raid').setDescription('Which raid').setRequired(true)
+    .addChoices(...Object.entries(require('./raidinfo')).map(([k, r]) => ({ name: `${r.name} (${r.size})`, value: k }))))
+  .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: just you)'));
+
+const consumesCmd = new SlashCommandBuilder().setName('consumes').setDescription('Raid consumables for your class and spec, with Wowhead links')
+  .addStringOption((o) => o.setName('build').setDescription('Class and spec (default: your main)')
+    .addChoices(...Object.entries(require('./consumes').builds).map(([k, b]) => ({ name: b.label, value: k }))))
+  .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: just you)'));
+
 const help = new SlashCommandBuilder().setName('help').setDescription('What this bot can do');
 
 // DKP and attendance can be switched off in config.js (they are, for <peon>) — then they're left out of the menu.
-const all = [char, raid, eventCmd, lfg, craftCmd, lockoutsCmd, questsCmd, professionsCmd, rosterCmd, sr, loot, dkp, attendance, awayCmd, schedule, me, setup, help]
+const all = [char, raid, eventCmd, lfg, craftCmd, lockoutsCmd, raidGuideCmd, consumesCmd, questsCmd, professionsCmd, rosterCmd, sr, loot, dkp, attendance, awayCmd, schedule, me, setup, help]
   .filter((c) => (c !== dkp || config.features.dkp) && (c !== attendance || config.features.attendance))
   .map((c) => c.toJSON());
 if (!config.features.dkp) {

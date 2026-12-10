@@ -13,11 +13,18 @@ const cardColor = (raid) => (raid.status !== 'open' ? COLORS[raid.status] || COL
 const STATUS_TEXT = { open: '🟢 Signups open', locked: '🔒 Roster locked', cancelled: '❌ Cancelled', done: '✅ Finished' };
 const TAG = `${config.guild.name} · ${config.guild.faction} · ${config.guild.realmType}`;
 // The time line in lists and calendars: the real time, or "Whenever" for an interest check.
-const whenLine = (r) => (r.flexible ? `🕓 Whenever — gauging interest · open until <t:${r.start_ts}:D>` : `<t:${r.start_ts}:F> · <t:${r.start_ts}:R>`);
+const dayOf = (r) => require('./time').dayName(r.flex_day);
+const whenLine = (r) => (r.flexible && r.flex_day ? `🕓 ${dayOf(r)} — time TBD`
+  : r.flexible ? `🕓 Whenever — gauging interest · open until <t:${r.start_ts}:D>` : `<t:${r.start_ts}:F> · <t:${r.start_ts}:R>`);
 // The top of a signup card: when it is and who runs it.
 function whenBlock(raid, started, verb) {
   const live = raid.status === 'open' || raid.status === 'locked';
   const voice = raid.voice_channel_id && live ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : '';
+  if (raid.flexible && raid.flex_day) { // "sunday whenever": the day is set, the time isn't
+    return raid.status === 'done'
+      ? `**🕓 ${dayOf(raid)} — closed**\nNo time was set · ${verb.host} <@${raid.leader_id}>`
+      : `**🕓 ${dayOf(raid)} — time TBD**\nSign up if you're in; the ${verb.who} picks the time.\n-# ${verb.host} <@${raid.leader_id}>`;
+  }
   if (raid.flexible) {
     return raid.status === 'done'
       ? `**🕓 Interest check — closed**\nNo time was set · ${verb.host} <@${raid.leader_id}>`
@@ -151,11 +158,16 @@ function build(raid, all, line, limit) {
   const btn = (id, label, style) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
   const questBtn = quests.lookup(raid.title, raid.kind).length ? btn(`q:${raid.id}`, 'Quests', ButtonStyle.Secondary).setEmoji('📜') : null;
 
+  // Raids get a guide and a "what consumables do I bring" button (both answer privately).
+  const prep = require('./raidinfo')[raid.kind]
+    ? [btn(`rg:${raid.id}`, 'Raid guide', ButtonStyle.Secondary).setEmoji('📖'), btn(`cs:${raid.id}`, 'My consumes', ButtonStyle.Secondary).setEmoji('🧪')] : [];
+
   // In progress: one row. Finished closes it out; late joiners can still hop in if there's room; Quests stays handy.
   if (started) {
     const row = [btn(`fin:${raid.id}`, 'Finished', ButtonStyle.Success).setEmoji('🏁')];
     if (raid.status === 'open' && spotsLeft > 0) row.push(btn(`su:${raid.id}:confirmed`, 'Join in', ButtonStyle.Secondary));
     if (questBtn) row.push(questBtn);
+    row.push(...prep);
     return { embeds: [embed], components: [new ActionRowBuilder().addComponents(...row)] };
   }
 
@@ -175,6 +187,7 @@ function build(raid, all, line, limit) {
         btn(`su:${raid.id}:absent`, 'Absent', ButtonStyle.Danger),
       ),
       new ActionRowBuilder().addComponents(...row2),
+      ...(prep.length ? [new ActionRowBuilder().addComponents(...prep)] : []),
     ],
   };
 }

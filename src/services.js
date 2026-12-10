@@ -249,7 +249,7 @@ async function createRaid(client, row, { signLeader = false } = {}) {
     raids.update(id, { message_id: msg.id });
     if (raid.want_thread) {
       try {
-        const thread = await msg.startThread({ name: view.cut(`${raid.title} — ${raid.flexible ? 'whenever' : require('./time').fmt(raid.start_ts)}`, 100), autoArchiveDuration: 4320 });
+        const thread = await msg.startThread({ name: view.cut(`${raid.title} — ${raid.flexible ? (raid.flex_day ? `${require('./time').dayName(raid.flex_day)} (time TBD)` : 'whenever') : require('./time').fmt(raid.start_ts)}`, 100), autoArchiveDuration: 4320 });
         raids.update(id, { thread_id: thread.id });
       } catch (e) {
         console.warn(`Thread for raid #${id} skipped:`, e.message);
@@ -270,7 +270,9 @@ async function createRaid(client, row, { signLeader = false } = {}) {
       const chat = await client.channels.fetch(chatId);
       const filled = signups.forRaid(id).filter(roster.isIn).length;
       await chat.send({
-        content: raid.flexible
+        content: raid.flexible && raid.flex_day
+          ? `🕓 <@${raid.leader_id}> is planning **${raid.title}** for **${require('./time').dayName(raid.flex_day)}** — time TBD. Sign up if you're in!${raid.kind === 'casual' ? '' : ` · ${filled} of ${raid.size} so far`}`
+          : raid.flexible
           ? `🕓 <@${raid.leader_id}> is gauging interest in **${raid.title}** — no time yet. Sign up if you'd go!${raid.kind === 'casual' ? '' : ` · ${filled} of ${raid.size} so far`}`
           : `📣 <@${raid.leader_id}> is putting together **${raid.title}** — <t:${raid.start_ts}:F> (<t:${raid.start_ts}:R>) · ${filled} of ${raid.size} so far`,
         components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open the signup').setURL(view.raidLink(raid)))],

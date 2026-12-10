@@ -7,7 +7,7 @@
     "start": "node --disable-warning=ExperimentalWarning src/index.js",
     "deploy": "node src/deploy-commands.js",
     "invite": "node src/invite.js",
-    "test": "node --disable-warning=ExperimentalWarning test/logic.test.js && node --disable-warning=ExperimentalWarning test/smoke.test.js && node --disable-warning=ExperimentalWarning test/professions.test.js && node --disable-warning=ExperimentalWarning test/commissions.test.js && node --disable-warning=ExperimentalWarning test/wishlist.test.js && node --disable-warning=ExperimentalWarning test/whenever.test.js && node --disable-warning=ExperimentalWarning test/roster.test.js"
+    "test": "node --disable-warning=ExperimentalWarning test/logic.test.js && node --disable-warning=ExperimentalWarning test/smoke.test.js && node --disable-warning=ExperimentalWarning test/professions.test.js && node --disable-warning=ExperimentalWarning test/commissions.test.js && node --disable-warning=ExperimentalWarning test/wishlist.test.js && node --disable-warning=ExperimentalWarning test/whenever.test.js && node --disable-warning=ExperimentalWarning test/roster.test.js && node --disable-warning=ExperimentalWarning test/raidprep.test.js"
   },
   "engines": {
     "node": ">=22.13"

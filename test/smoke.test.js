@@ -23,7 +23,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 (async () => {
   // ---- every slash command and option in commands.js has a handler path we exercise below ----
-  assert.strictEqual(commands.length, 16);
+  assert.strictEqual(commands.length, 18);
   assert.ok(!commands.some((c) => c.name === 'dkp' || c.name === 'attendance'), 'DKP and attendance hidden for a small guild');
 
   // ---- setup ----
@@ -108,7 +108,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(raid.message_id && raid.thread_id && raid.event_id, 'post, thread and Discord event exist');
   assert.strictEqual(raid.duration_min, 150);
   assert.strictEqual(card(raid).content, '<@&R_RAIDER> — new signup is up!');
-  assert.strictEqual(card(raid).components.length, 2);
+  assert.strictEqual(card(raid).components.length, 3, 'signup row, extras row, raid prep row');
   assert.strictEqual(card(raid).components[1].components.length, 5, 'Character, Note, Soft Reserve, Quests, Remove me');
   assert.strictEqual(w.guild.events.length, 1);
   const B = raid.id;
@@ -375,12 +375,12 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(hEvent());
   db.prepare('UPDATE raids SET start_ts=? WHERE id=?').run(now() - 60, H);
   await scheduler.tick(w.client);
-  assert.strictEqual(card(raids.get(H)).components.length, 2, 'posted under 10 minutes ago: normal signup buttons stay a little longer');
+  assert.strictEqual(card(raids.get(H)).components.length, 3, 'posted under 10 minutes ago: normal signup buttons stay a little longer');
   db.prepare('UPDATE raids SET created_ts=? WHERE id=?').run(now() - 3600, H);
   await scheduler.tick(w.client);
   let hCard = card(raids.get(H));
   assert.strictEqual(hCard.components.length, 1);
-  assert.deepStrictEqual(hCard.components[0].components.map((b) => b.label), ['Finished', 'Join in', 'Quests']);
+  assert.deepStrictEqual(hCard.components[0].components.map((b) => b.label), ['Finished', 'Join in', 'Quests', 'Raid guide', 'My consumes']);
   assert.ok(hCard.embeds[0].description.includes('In progress'));
   await press('fresh2', `su:${H}:confirmed`); // late joiner still gets in
   assert.strictEqual(status(H, 'fresh2'), 'confirmed');

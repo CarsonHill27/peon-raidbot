@@ -218,6 +218,7 @@ addMissingColumns('characters', { level: 'INTEGER', prof_skill: "TEXT NOT NULL D
 addMissingColumns('characters', { prof_gear: "TEXT NOT NULL DEFAULT ''" }); // skill-boosting gear they have (ids from config.skillGear)
 db.exec("UPDATE characters SET prof_set=1 WHERE prof_set=0 AND professions <> ''");
 addMissingColumns('raids', { flexible: 'INTEGER NOT NULL DEFAULT 0' }); // 1 = "whenever": no time yet, gauging interest
+addMissingColumns('raids', { flex_day: 'INTEGER' }); // "sunday whenever": the day (start, unix seconds) is set, the time isn't
 addMissingColumns('guild_settings', {
   raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT', professions_channel_id: 'TEXT', professions_panel_id: 'TEXT', commissions_channel_id: 'TEXT', commissions_panel_id: 'TEXT',
   orders_forum_id: 'TEXT', orders_board_id: 'TEXT', archive_channel_id: 'TEXT', wishlist_post_id: 'TEXT', wishlist_msg_id: 'TEXT',
@@ -285,7 +286,7 @@ const chars = {
 
 // ---------- raids ----------
 const RAID_DEFAULTS = {
-  notes: null, repeat_days: 0, deadline_min: 0, sr_count: 0, mention_role_id: null, want_thread: 0, duration_min: 180, flexible: 0,
+  notes: null, repeat_days: 0, deadline_min: 0, sr_count: 0, mention_role_id: null, want_thread: 0, duration_min: 180, flexible: 0, flex_day: null,
 };
 // Anyone who wants to know when characters change (the roster board) registers here.
 const charListeners = [];
@@ -302,9 +303,9 @@ for (const k of ['upsert', 'setMain', 'remove', 'setOffspec', 'rename', 'setLeve
 const raids = {
   create: (r) =>
     db.prepare(`INSERT INTO raids (guild_id,channel_id,kind,title,start_ts,duration_min,size,cap_tank,cap_healer,cap_dps,leader_id,notes,
-                  repeat_days,deadline_min,sr_count,mention_role_id,want_thread,flexible,created_ts)
+                  repeat_days,deadline_min,sr_count,mention_role_id,want_thread,flexible,flex_day,created_ts)
                 VALUES (@guild_id,@channel_id,@kind,@title,@start_ts,@duration_min,@size,@cap_tank,@cap_healer,@cap_dps,@leader_id,@notes,
-                  @repeat_days,@deadline_min,@sr_count,@mention_role_id,@want_thread,@flexible,@created_ts)`)
+                  @repeat_days,@deadline_min,@sr_count,@mention_role_id,@want_thread,@flexible,@flex_day,@created_ts)`)
       .run({ ...RAID_DEFAULTS, ...r, created_ts: now() }).lastInsertRowid,
   get: (id) => db.prepare('SELECT * FROM raids WHERE id=?').get(id),
   byMessage: (messageId) => db.prepare('SELECT * FROM raids WHERE message_id=?').get(messageId),
@@ -315,12 +316,12 @@ const raids = {
   // Only the listed columns can be changed this way.
   update: (id, fields) => {
     const ok = ['message_id', 'thread_id', 'event_id', 'title', 'start_ts', 'duration_min', 'size', 'cap_tank', 'cap_healer', 'cap_dps',
-      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started', 'voice_channel_id', 'quests_msg_id', 'flexible'];
+      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started', 'voice_channel_id', 'quests_msg_id', 'flexible', 'flex_day'];
     const keys = Object.keys(fields).filter((k) => ok.includes(k));
     if (!keys.length) return;
     db.prepare(`UPDATE raids SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE id=@id`).run({ ...fields, id });
   },
-  upcoming: (g) => db.prepare(`SELECT * FROM raids WHERE guild_id=? AND status IN ${LIVE} ORDER BY flexible, start_ts`).all(g), // "whenever" posts last
+  upcoming: (g) => db.prepare(`SELECT * FROM raids WHERE guild_id=? AND status IN ${LIVE} ORDER BY (flexible AND flex_day IS NULL), start_ts`).all(g), // open-ended "whenever" posts last; "sunday whenever" sorts by its day
   recent: (g, limit = 25) => db.prepare("SELECT * FROM raids WHERE guild_id=? AND status != 'cancelled' ORDER BY start_ts DESC LIMIT ?").all(g, limit),
   live: () => db.prepare(`SELECT * FROM raids WHERE status IN ${LIVE} ORDER BY start_ts`).all(),
   // Other posts of the same raid in the same lockout week where this character already has a spot.

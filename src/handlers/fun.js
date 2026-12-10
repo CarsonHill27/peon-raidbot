@@ -18,7 +18,7 @@ async function eventCommand(i) {
     raid = await createRaid(i.client, {
       guild_id: i.guildId, channel_id: s.chat_channel_id || i.channelId, kind: 'casual', title: i.options.getString('title'),
       start_ts: when.ts, size: 0, cap_tank: 999, cap_healer: 999, cap_dps: 999, leader_id: i.user.id,
-      notes: i.options.getString('notes'), duration_min: Math.round((i.options.getNumber('hours') || 2) * 60), flexible: when.flexible ? 1 : 0,
+      notes: i.options.getString('notes'), duration_min: Math.round((i.options.getNumber('hours') || 2) * 60), flexible: when.flexible ? 1 : 0, flex_day: when.day || null,
     });
   } catch (e) {
     return i.editReply(`Couldn't post the event — I need Send Messages and Embed Links in ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'this channel'}. (${e.message})`);
@@ -26,7 +26,7 @@ async function eventCommand(i) {
   // The host is going, obviously.
   if (!signups.get(raid.id, i.user.id)) roster.signUp(raid, i.user.id, chars.main(i.guildId, i.user.id) || null, 'confirmed');
   await refreshRaid(i.client, raid.id);
-  if (raid.flexible) return i.editReply(`Posted **${raid.title}** as a 🕓 **whenever** interest check — you're down as going. Press **Set a time** on it once enough people are in. ${view.raidLink(raid)}`);
+  if (raid.flexible) return i.editReply(`Posted **${raid.title}** as ${raid.flex_day ? `🕓 **${require('../time').dayName(raid.flex_day)}, time TBD**` : 'a 🕓 **whenever** interest check'} — you're down as going. Press **Set a time** on it once enough people are in. ${view.raidLink(raid)}`);
   return i.editReply(`Posted **${raid.title}** for <t:${raid.start_ts}:F>${raid.voice_channel_id ? ` · voice: <#${raid.voice_channel_id}>` : ''}. You're down as going. ${view.raidLink(raid)}`);
 }
 
