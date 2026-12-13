@@ -171,7 +171,7 @@ const now = () => Math.floor(Date.now() / 1000);
   const ownCard = own.sent.at(-2);
   // …and the second post: what it takes and where to get it
   const ownMats = own.sent.at(-1).payload;
-  assert.ok(ownMats.content.startsWith('🧺 **Mats for 5× Major Mana Potion**') && ownMats.content.includes('🌿 **15** Dreamfoil') && ownMats.content.includes('🌿 **10** Icecap — Winterspring') && ownMats.content.includes('🛒 **5** Crystal Vial'), ownMats.content);
+  assert.ok(ownMats.content.startsWith('🧺 **Mats for 5× Major Mana Potion**') && ownMats.content.includes('🌿 **10** Dreamfoil') && ownMats.content.includes('🌿 **5** Icecap — Winterspring') && ownMats.content.includes('🛒 **5** Crystal Vial'), ownMats.content);
   assert.deepStrictEqual(ownMats.allowedMentions, { parse: [] });
   assert.ok(['kevin', 'nilly'].every((u) => ownCard.payload.content.includes(`<@${u}>`)) && ownCard.payload.content.endsWith('— new order!'));
   assert.ok(ownCard.payload.embeds[0].description.includes('Restores 1350–2250 mana') && ownCard.payload.embeds[0].description.includes('details in the post above'));

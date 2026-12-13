@@ -20,9 +20,13 @@ const G = 'G1';
   const bd = prep.guideMessage('barrow').embeds[0].toJSON();
   assert.ok(bd.description.includes('**10 players**') && bd.description.includes('Brooch of the Wardens'));
   assert.ok(bd.fields.some((f) => f.name === '⚔️ Behind the Brooch door' && f.value.includes('Sonya Darkhallow')));
-  assert.ok(bd.fields.find((f) => f.name === '🚪 Getting there').value.includes('/way 51.0 47.0'));
+  assert.ok(bd.fields.find((f) => f.name === '🚪 Getting there').value.includes('/way 49.8 47.2'));
+  assert.ok(bd.fields.find((f) => f.name === '⚔️ Behind the Brooch door').value.includes('Ravus and Darlissa') && bd.fields.find((f) => f.name === '⚔️ Open from day one').value.includes('Well of Sorrow'));
+  assert.ok(bd.footer.text.startsWith('Updated Dec 13'));
   const hj = prep.guideMessage('hyjal').embeds[0].toJSON();
   assert.strictEqual(hj.fields.filter((f) => f.name.startsWith('⚔️')).reduce((n, f) => n + f.value.split('\n').filter((l) => l.startsWith('• ')).length, 0), 13, 'all 13 Hyjal bosses');
+  assert.deepStrictEqual(hj.fields.filter((f) => f.name.startsWith('⚔️')).map((f) => f.name), ['⚔️ Start — The Rootspire', '⚔️ Verdant Labyrinth (east)', '⚔️ Undergrove (north)', '⚔️ Southern Peaks (south)', '⚔️ Finale — back on The Rootspire']);
+  assert.ok(JSON.stringify(hj.fields).includes('no longer comes from disenchanting'));
   // every raid preset has a guide
   for (const k of Object.keys(config.raids)) assert.ok(info[k], `guide for ${k}`);
 

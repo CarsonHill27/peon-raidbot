@@ -2,45 +2,46 @@
 // order and the raid gather list. WoW: Forever recipes (several changed from Classic: Crystal Vials, new Merchant's
 // Favor recipes, Major Healing Potion moved to First Aid), from wowf.io's Forever item pages, wow.gg's Forever recipe
 // list and metaforge, Dec 2026. Herb zones from warcraft.wiki.gg's "Herbs by area"; fish from Icy Veins' Forever
-// fishing guide; time-of-day fish from warcraft.wiki.gg. Edit freely as the guild learns more.
+// fishing guide; time-of-day fish from warcraft.wiki.gg. Dec 11 hotfix cut many flask/elixir/potion reagents —
+// applied here (Blizzard's hotfix notes via classicwowforever.com). Edit freely as the guild learns more.
 
 // item → [profession, [[material, count], ...], makes (default 1), note]
 const recipes = {
   // Alchemy — elixirs
   'Elixir of the Mongoose': ['Alchemy', [['Mountain Silversage', 2], ['Plaguebloom', 2], ['Crystal Vial', 1]]],
-  'Greater Arcane Elixir': ['Alchemy', [['Dreamfoil', 3], ['Mountain Silversage', 1], ['Crystal Vial', 1]]],
+  'Greater Arcane Elixir': ['Alchemy', [['Dreamfoil', 2], ['Mountain Silversage', 1], ['Crystal Vial', 1]]],
   'Arcane Elixir': ['Alchemy', [['Blindweed', 1], ['Goldthorn', 1], ['Crystal Vial', 1]]],
   'Elixir of Greater Defense': ['Alchemy', [['Stonescale Oil', 2], ['Sungrass', 1], ['Crystal Vial', 1]]],
-  'Elixir of Greater Fortitude': ['Alchemy', [['Sungrass', 4], ['Crystal Vial', 1]]],
-  'Greater Mageblood Elixir': ['Alchemy', [['Blindweed', 3], ['Arthas\' Tears', 2], ['Crystal Vial', 1]]],
-  'Greater Cleric\'s Elixir': ['Alchemy', [['Arthas\' Tears', 3], ['Purple Lotus', 1], ['Crystal Vial', 1]]],
-  'Elixir of the Phalanx': ['Alchemy', [['Golden Sansam', 2], ['Sungrass', 4], ['Crystal Vial', 1]]],
-  'Elixir of Shadow Power': ['Alchemy', [['Ghost Mushroom', 3], ['Crystal Vial', 1]]],
-  'Elixir of Nature Power': ['Alchemy', [['Golden Sansam', 4], ['Sungrass', 2], ['Crystal Vial', 1]]],
+  'Elixir of Greater Fortitude': ['Alchemy', [['Sungrass', 3], ['Crystal Vial', 1]]],
+  'Greater Mageblood Elixir': ['Alchemy', [['Blindweed', 2], ['Arthas\' Tears', 1], ['Crystal Vial', 1]]],
+  'Greater Cleric\'s Elixir': ['Alchemy', [['Arthas\' Tears', 2], ['Purple Lotus', 1], ['Crystal Vial', 1]]],
+  'Elixir of the Phalanx': ['Alchemy', [['Golden Sansam', 2], ['Sungrass', 2], ['Crystal Vial', 1]]],
+  'Elixir of Shadow Power': ['Alchemy', [['Ghost Mushroom', 2], ['Crystal Vial', 1]]],
+  'Elixir of Nature Power': ['Alchemy', [['Golden Sansam', 3], ['Sungrass', 1], ['Crystal Vial', 1]]],
   'Elixir of Holy Power': ['Alchemy', [['Fire Oil', 3], ['Firebloom', 3], ['Crystal Vial', 1]]],
   'Elixir of Frost Power': ['Alchemy', [['Wintersbite', 2], ['Khadgar\'s Whisker', 1], ['Leaded Vial', 1]]],
   'Elixir of Fire Power': ['Alchemy', [['Fire Oil', 2], ['Kingsblood', 1], ['Leaded Vial', 1]]],
-  'Elixir of Cunning': ['Alchemy', [['Dreamfoil', 3], ['Gromsblood', 2], ['Crystal Vial', 1]]],
-  'Elixir of the Owl': ['Alchemy', [['Dreamfoil', 4], ['Mountain Silversage', 2], ['Imbued Vial', 1]]],
-  'Elixir of the Grizzly': ['Alchemy', [['Gromsblood', 3], ['Blindweed', 1], ['Crystal Vial', 1]]],
+  'Elixir of Cunning': ['Alchemy', [['Dreamfoil', 3], ['Gromsblood', 1], ['Crystal Vial', 1]]],
+  'Elixir of the Owl': ['Alchemy', [['Dreamfoil', 3], ['Mountain Silversage', 2], ['Crystal Vial', 1]]],
+  'Elixir of the Grizzly': ['Alchemy', [['Gromsblood', 2], ['Blindweed', 1], ['Crystal Vial', 1]]],
   'Gift of Arthas': ['Alchemy', [['Arthas\' Tears', 1], ['Blindweed', 1], ['Crystal Vial', 1]]],
   // Alchemy — potions
-  'Superior Mana Potion': ['Alchemy', [['Sungrass', 2], ['Blindweed', 2], ['Crystal Vial', 1]]],
-  'Major Mana Potion': ['Alchemy', [['Dreamfoil', 3], ['Icecap', 2], ['Crystal Vial', 1]]],
+  'Superior Mana Potion': ['Alchemy', [['Sungrass', 1], ['Blindweed', 1], ['Crystal Vial', 1]]],
+  'Major Mana Potion': ['Alchemy', [['Dreamfoil', 2], ['Icecap', 1], ['Crystal Vial', 1]]],
   'Greater Stoneshield Potion': ['Alchemy', [['Stonescale Oil', 3], ['Thorium Ore', 1], ['Crystal Vial', 1]]],
   'Great Rage Potion': ['Alchemy', [['Large Fang', 1], ['Kingsblood', 1], ['Leaded Vial', 1]]],
-  'Mighty Rage Potion': ['Alchemy', [['Gromsblood', 3], ['Crystal Vial', 1]]],
+  'Mighty Rage Potion': ['Alchemy', [['Gromsblood', 2], ['Crystal Vial', 1]]],
   'Greater Fire Protection Potion': ['Alchemy', [['Elemental Fire', 1], ['Dreamfoil', 1], ['Crystal Vial', 1]]],
-  'Major Frenzy Potion': ['Alchemy', [['Plaguebloom', 3], ['Blindweed', 2], ['Imbued Vial', 1]]],
-  'Major Spellblasting Potion': ['Alchemy', [['Dreamfoil', 2], ['Mountain Silversage', 1], ['Imbued Vial', 1]]],
+  'Major Frenzy Potion': ['Alchemy', [['Plaguebloom', 2], ['Blindweed', 2], ['Crystal Vial', 1]]],
+  'Major Spellblasting Potion': ['Alchemy', [['Dreamfoil', 2], ['Mountain Silversage', 1], ['Crystal Vial', 1]]],
   'Superior Frenzy Potion': ['Alchemy', [['Blindweed', 3], ['Firebloom', 2], ['Crystal Vial', 1]]],
   'Superior Spellblasting Potion': ['Alchemy', [['Wintersbite', 2], ['Khadgar\'s Whisker', 2], ['Leaded Vial', 1]]],
   'Major Healing Potion': ['First Aid', [['Golden Sansam', 1], ['Soothing Spices', 3], ['Crystal Vial', 1]], 1, 'First Aid 275 + Manual: Major Healing Potion'],
   // Alchemy — flasks
-  'Flask of the Titans': ['Alchemy', [['Gromsblood', 30], ['Stonescale Oil', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
-  'Flask of Supreme Power': ['Alchemy', [['Dreamfoil', 30], ['Mountain Silversage', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
-  'Flask of Distilled Wisdom': ['Alchemy', [['Dreamfoil', 30], ['Icecap', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
-  'Flask of Chromatic Resistance': ['Alchemy', [['Icecap', 30], ['Mountain Silversage', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+  'Flask of the Titans': ['Alchemy', [['Gromsblood', 20], ['Stonescale Oil', 6], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+  'Flask of Supreme Power': ['Alchemy', [['Dreamfoil', 20], ['Mountain Silversage', 6], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+  'Flask of Distilled Wisdom': ['Alchemy', [['Dreamfoil', 20], ['Icecap', 6], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+  'Flask of Chromatic Resistance': ['Alchemy', [['Icecap', 20], ['Mountain Silversage', 6], ['Black Lotus', 1], ['Crystal Vial', 1]]],
   'Natural Flask of Accuracy': ['Alchemy', [['Death Lotus', 1], ['Demonsage', 12], ['Golden Sansam', 9], ['Imbued Vial', 1]]],
   'Natural Flask of Aggression': ['Alchemy', [['Death Lotus', 1], ['Demonsage', 18], ['Mountain Silversage', 6], ['Imbued Vial', 1]]],
   'Natural Flask of Precision': ['Alchemy', [['Death Lotus', 1], ['Marefoil', 12], ['Dreamfoil', 9], ['Imbued Vial', 1]]],

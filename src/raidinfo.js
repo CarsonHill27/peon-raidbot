@@ -1,78 +1,116 @@
-// What we know about each WoW: Forever raid (Dec 9, 2026 launch). Shown by the "Raid guide" button on raid posts and
-// /raidguide. Boss mechanics weren't public at launch — add what the guild learns to `tips`, and fix anything that
-// turns out wrong. Sources: Blizzard's launch post, Wowhead, Warcraft Tavern, wowforever.be.
+// What we know about each WoW: Forever raid. Shown by the "Raid guide" button on raid posts and /raidguide.
+// Updated Dec 13, 2026, after the Dec 10–11 hotfixes. Add what the guild learns to `tips` and fix anything that turns
+// out wrong. Sources: Blizzard's hotfix notes, Warcraft Tavern, wowcalc.net, wowhandbook.com, conquestcapped.com,
+// method.gg, kami-labs.fr, Icy Veins.
 const WH = 'https://www.wowhead.com/forever';
 
 module.exports = {
   barrow: {
     name: 'Barrow Deeps',
+    updated: 'Dec 13 (after the Dec 10–11 hotfixes)',
     blurb: 'The ancient night elf prison beneath Mount Hyjal where Illidan was held for 10,000 years.',
     size: 10, level: 60, comp: '2 tanks · 2 healers · 6 dps',
     entrances: [
-      'Mount Hyjal — east-central hills `/way 70.0 62.0`',
-      'Winterspring — Ruins of Kel\'Theril, just south of Lake Kel\'Theril `/way 51.0 47.0` (the Watchers camp is here)',
+      'Mount Hyjal — ramp in the northern Tainted Foothills `/way 70.0 62.0`',
+      'Winterspring — ruins just south of Lake Kel\'Theril `/way 49.8 47.2` (the Watchers camp is here; the two mobs by the portal were removed Dec 11)',
       'Blackmaw Hold (Azshara dungeon) — portal right behind the last boss, Varrox Bleakhoof',
     ],
     entranceNote: 'Each entrance leads to a different part of the raid.',
-    requirements: 'No attunement to get in. The last three bosses are behind a door that needs the **Brooch of the Wardens**.',
+    requirements: 'No attunement to get in. The last three bosses are behind the **Vord\'anaar Prison** door, which needs the **Brooch of the Wardens**.',
     sections: [
-      { name: 'Open from day one', note: 'each drops a Brooch fragment', bosses: ['Chillhowl', 'Khalith the Dreadspinner', 'Amethrax', 'Ravus and Darlissa', 'Elder Tangleclaw'] },
-      { name: 'Behind the Brooch door', note: 'the harder fights', bosses: ['Well of Sorrow', 'Del\'lynar Songwood', 'Sonya Darkhallow'] },
+      {
+        name: 'Open from day one',
+        note: 'each drops a Brooch fragment · usual order',
+        bosses: [
+          '**Chillhowl** — tank swap around 10 Bitter Cold stacks; spread 5 yd for snowballs and stalagmites, get 20+ yd away when Blizzard ends (Furious Smash)',
+          '**Elder Tangleclaw** — totems come in pairs: kill fire → wind → water → earth; all four at 30%, so save defensives',
+          '**Khalith the Dreadspinner** — keep the small spider (Arrax) slowed and kill both together; big tank hit every 15–17 sec',
+          '**Well of Sorrow** — DPS race (4-min enrage); use the green puddles to clear Power Overwhelming stacks, all cooldowns under 30%',
+          '**Amethrax** — tank with their back to a wall and swap after every knockback frontal; dodge the crystal explosions',
+        ],
+      },
+      {
+        name: 'Behind the Brooch door',
+        note: 'the harder fights — no published strats yet',
+        bosses: ['**Del\'lynar Songwood**', '**Ravus and Darlissa**', '**Sonya Darkhallow** (final boss)'],
+      },
     ],
-    orderNote: 'Kill order inside each part isn\'t confirmed yet.',
+    orderNote: 'Order from Warcraft Tavern. All bosses lost health and melee damage on Dec 10 (−25% melee, Chillhowl/Tangleclaw/Well −20% health).',
     reputation: [
       '**The Watchers** — quartermaster **Nelanna Keeneye** in Winterspring (Kel\'Theril).',
-      'You need enough Watchers rep to forge the Brooch from the five fragments — the exact standing isn\'t known yet. Blizzard expects the door to stay shut for a week or more.',
+      'Guides say **Friendly** is enough to forge the Brooch from the five fragments. Trash rep stops at Friendly.',
       'Hand in an **Unsullied Owl Statuette** (found in the raid) for 1,500 rep. Datamined thresholds: Friendly 3,000 · Honored 9,000 · Revered 21,000 · Exalted 42,000 (total).',
-      'Rewards: a signet ring at each standing (Friendly 60 → Exalted ilvl 68), in Ferocity / Brilliance / Resolve / Vigilance versions.',
+      'Rewards: a signet ring at each standing (Friendly 60 → Exalted ilvl 68), in Ferocity / Brilliance / Resolve / Vigilance versions. Friendly also unlocks **A Ring of Gems** (8 Enchanted Thorium Bars).',
     ],
     tips: [
       'The **Natural Flasks** (+30 Stamina plus a raid bonus) only work in Barrow Deeps, Hyjal Summit and Mount Hyjal.',
-      'Tier 1 is spread across all three raids, so Barrow alone won\'t finish a set. Item stats stay hidden until someone loots them.',
+      'Tier tokens are shared: **Harbinger** (Warrior, Shaman, Warlock) · **Sentinel** (Paladin, Rogue, Priest) · **Warden** (Hunter, Mage, Druid). Tier 1 is spread across all three raids.',
       'Clearing all 8 bosses = **Conqueror of the Deeps** (1 Legacy Point).',
     ],
-    links: [['Wowhead overview', `${WH}/guide/raids/barrow-deeps-overview`], ['Warcraft Tavern', 'https://www.warcrafttavern.com/forever/guides/barrow-deeps/']],
+    links: [['Warcraft Tavern', 'https://www.warcrafttavern.com/forever/guides/barrow-deeps/'], ['Method boss guides', 'https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl'], ['Wowhead overview', `${WH}/guide/raids/barrow-deeps-overview`]],
   },
   hyjal: {
     name: 'Hyjal Summit',
+    updated: 'Dec 13 (after the Dec 10–11 hotfixes)',
     blurb: 'The peak of Mount Hyjal by the World Tree Nordrassil — a new raid, not the Burning Crusade one, so old strats don\'t apply.',
     size: 20, level: 60, comp: '3 tanks · 5 healers · 12 dps (fixed at 20 — it doesn\'t scale)',
     entrances: [
-      'Fly Everlook (Winterspring) → **Tainted Foothills** → **Summit of Eternity**. Grab every Hyjal flight path on the way.',
-      'On foot, the only way into Mount Hyjal is **Darkwhisper Gorge** at the south end of Winterspring (elite demons).',
-      'Tip: the Everlook quest **Shroud of the Winter Wilds** (Evie Whirlbrew) gives Potions of Winterspring Shrouding — 10 min of shorter aggro range for the walk.',
+      'Fly Everlook (Winterspring) → **Tainted Foothills** → **Summit of Eternity**. Grab every Hyjal flight path on the way (no flying on Hyjal).',
+      'The raid starts on **The Rootspire** by Nordrassil, around `/way 89.0 32.0` in Mount Hyjal.',
+      'On foot, the only way into Mount Hyjal is **Darkwhisper Gorge** at the south end of Winterspring (elite demons). The Everlook quest **Shroud of the Winter Wilds** (Evie Whirlbrew) gives 10 min of shorter aggro range for the walk.',
     ],
     requirements: 'No attunement, key or reputation needed.',
     sections: [
-      { name: 'Start', note: 'an ancient guardian everyone fights first', bosses: ['Bandalar (probably the guardian)'] },
-      { name: 'Then three paths, any order', note: 'which boss is on which path isn\'t published yet', bosses: ['Time-Lost Battalion', 'Old Gloomlurker', 'Kathris the Haunted', 'Elder Minderel', 'Council of Thorns', 'Ancient of Decay', 'Sylvestris Dusksong', 'Gharalis the Abyssal', 'Anara Chillwind', 'Tracker Stillwind', 'Nythus the Dreambound'] },
-      { name: 'Finale', note: 'opens after all three paths', bosses: ['The Wild King (likely the last boss)'] },
+      { name: 'Start — The Rootspire', note: 'opens the three wings', bosses: ['**Bandalar** — tank faces him away (Wild Slash cone), off-tank grabs the 7 Treants and AoE them; dispel Roots, the 3 Heaven\'s Wrath players spread'] },
+      { name: 'Verdant Labyrinth (east)', note: 'wings in any order', bosses: [
+        '**Ancient of Decay** — remove Mycosis fast; out of Spore Explosion and the Rotting Breath cone',
+        '**Time-Lost Battalion** — tank each commander as it steps in, dispel the fel debuffs, dodge Boulder Toss',
+        '**Sylvestris Dusksong** — cooldown for Charged Shot, remove Ruination before it ends, spread for Ricochet',
+      ] },
+      { name: 'Undergrove (north)', bosses: [
+        '**Old Gloomlurker** — second tank for Mournful Blow; kill each Mist-Forgotten Horror fast',
+        '**Gharalis the Abyssal** — burn the husk twice, with the Kathris fight in between',
+        '**Kathris the Haunted** — kill Fragmented Souls before Soul Tether reaches her; interrupt every Shriek',
+      ] },
+      { name: 'Southern Peaks (south)', bosses: [
+        '**Anara Chillwind** — marked players to the edge for dispels, spread for Starfall, run from Singularity (both nerfed again Dec 11)',
+        '**Elder Minderel** — out of Lunar Rage; save fire damage for when Crystallize freezes him',
+        '**Tracker Stillwind** — face him away, step out of the Multi-Shot cone, avoid Freezing Traps',
+      ] },
+      { name: 'Finale — back on The Rootspire', note: 'after all three wings', bosses: [
+        '**Council of Thorns** — one tank per druid; stop DPS on Barkskin; leave Hurricane quickly',
+        '**Nythus the Dreambound** — healing cooldown after each Breath of Decay; save DPS cooldowns for Dreamless Waking',
+        '**The Wild King** — answer Dire Laceration right away; leave Assimilation pools at once',
+      ] },
     ],
-    orderNote: 'Only the opening guardian and the three-path structure are confirmed — plan two nights for 13 bosses.',
+    orderNote: 'Layout and tactics from wowcalc.net and Warcraft Tavern. Dec 10: −25% melee raid-wide; Bandalar, Anara and Ancient of Decay −20% health.',
     reputation: [
-      'Quests: **The Gods of the Summit** (+200 Cenarion Circle, +200 Guardians of Hyjal) and **The Wild King Must Die** (+200 Guardians of Hyjal).',
+      '**Guardians of Hyjal**: 275 rep per boss; trash rep stops at Friendly. Revered unlocks a second **Rousing Seed Pod** (lets you wear two Artisan\'s Tier pieces).',
+      'Quests: **The Gods of the Summit** (+200 Cenarion Circle, +200 Guardians of Hyjal) and **The Wild King Must Die** (+200 Guardians of Hyjal) — the second gives no reward right now; Blizzard says it\'ll be fixed and people who finish it early get compensated.',
     ],
     tips: [
-      'One boss is an undead crocolisk that something possesses and bursts out of — the fight swaps between two phases.',
       'The **Natural Flasks** only work here, in Barrow Deeps and in Mount Hyjal.',
-      'The first new Forever legendary is tied to Hyjal Summit. Disenchanting Hyjal or Barrow gear gives **Malleable Essence of Nature** for crafting.',
+      'Bring Nature resistance for Bandalar — a Shaman totem or Hunter aspect.',
+      'The legendary is **Taldramir, the Whispering Wood**, a healer staff. **Malleable Essence of Nature** no longer comes from disenchanting raid gear (Dec 11 hotfix).',
       'Engineers can drop a **Repair Bot** at campfires (blueprint drops from Sneed in the Deadmines).',
       'Clearing all 13 = **Conqueror of the Wilds** (1 Legacy Point).',
     ],
-    links: [['Warcraft Tavern raids', 'https://www.warcrafttavern.com/forever/guides/raids/'], ['bald.gg guide', 'https://bald.gg/wow-forever/blog/wow-forever-hyjal-summit-raid-guide']],
+    links: [['wowcalc tactics', 'https://wowcalc.net/en/forever/guides/raids/hyjal-summit'], ['Warcraft Tavern: Bandalar', 'https://www.warcrafttavern.com/forever/guides/bandalar/'], ['bald.gg guide', 'https://bald.gg/wow-forever/blog/wow-forever-hyjal-summit-raid-guide']],
   },
   onyxia: {
     name: 'Onyxia\'s Lair',
+    updated: 'Dec 13',
     blurb: 'Onyxia, Nefarian\'s sister, in her lair in Dustwallow Marsh.',
     size: 40, level: 60, comp: '4 tanks · 10 healers · 26 dps',
-    entrances: ['Wyrmbog, southern Dustwallow Marsh.'],
+    entrances: ['Wyrmbog, southern Dustwallow Marsh — the dragon-mouth cave.'],
     requirements: 'Everyone needs the **Drakefire Amulet** in their bags (not equipped) to zone in — `/quests instance:onyxia` has the Alliance chain.',
-    sections: [{ name: 'One boss, three phases', note: 'move as the fight changes phase', bosses: ['Onyxia'] }],
+    sections: [{ name: 'One boss, three phases', note: 'move as the fight changes phase', bosses: ['**Onyxia**'] }],
     reputation: [],
     tips: [
+      'She\'s been **tuned up for Forever** and is much tougher than Classic — Deep Breath was "cleaned up", the rest is mostly the same fight. Don\'t expect a free kill.',
       'Lots of fire damage — Blizzard recommends building **fire resistance** first. Bring Greater Fire Protection Potions.',
       'Skinning Onyxia takes 315 Skinning (check the roster for who can).',
     ],
-    links: [['Blizzard\'s raid post', 'https://news.blizzard.com/en-us/article/24320506']],
+    links: [['Blizzard\'s raid post', 'https://news.blizzard.com/en-us/article/24320506'], ['Icy Veins: Forever Onyxia', 'https://www.icy-veins.com/wow-forever/news/think-you-can-handle-onyxia-wow-forever-changes-might-surprise-you/']],
   },
 };

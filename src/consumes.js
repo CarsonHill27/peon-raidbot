@@ -113,9 +113,9 @@ const builds = {
 
 // ---------- 💰 the budget lists (the default) ----------
 // "Good enough" consumables a small guild can actually keep up with: cheap on the auction house, or a trainer/vendor
-// recipe our crafters can learn, or free (healthstones, runes, poisons, mana gems). From Dec 9–10 AH prices (US):
-// flasks run 35–60g each and are ~80% of a night's bill, Brilliant oils weren't even listed, Major Mana ~2.3g — while
-// raid food is pennies, Elixir of the Mongoose ~90s, stones ~8s, Wizard Oil ~75s, Lesser Mana Oil ~19s.
+// recipe our crafters can learn, or free (healthstones, runes, poisons, mana gems). US Alliance AH, Dec 13 (after the
+// Dec 11 recipe cuts): flasks ~24–32g each (were 35–60g) — still most of a night's bill; Major Mana ~1.9g, Greater
+// Arcane ~1.9g, Greater Mageblood ~1.3g, Mongoose ~90s, Wizard Oil ~40s; raid food is pennies, stones ~8s.
 // No flask on budget nights (they need Black Lotus) — the 🏆 full list (above) has them for progression bosses.
 // Grindable-but-free stays in: Juju (Winterspring), the Blasted Lands buffs (repeatable quests), Winterfall Firewater,
 // runes, sappers for our engineers. What's cut is the stuff that's pricey for what it gives.
@@ -143,7 +143,7 @@ const B_TANK = (weapon, threat = ['Juju Power (threat — Winterspring)']) => ({
 });
 // str: Strength users (Juju Power + R.O.I.D.S.); otherwise Agility users (Ground Scorpok Assay).
 const B_MELEE = (weapon, potions = ['Major Healing Potion'], { str = true, firewater = true } = {}) => ({
-  elixirs: ['Elixir of the Mongoose (cheap on the AH)', ...(str ? ['Juju Power (Winterspring)'] : []), ...(firewater ? ['Winterfall Firewater (drops — or the AH)'] : [])],
+  elixirs: ['Elixir of the Mongoose (cheap on the AH)', ...(str ? ['Juju Power (Winterspring)'] : []), ...(firewater ? ['Winterfall Firewater (drops — or the AH; lasts 30 min now)'] : [])],
   food: ['Poached Sunscale Salmon (+40 AP, vendor recipe)', 'Dragonbreath Chili (stacks with food)'],
   weapon,
   potions,
@@ -185,7 +185,7 @@ const listFor = (key, tier = 'budget', kind = null) => {
   for (const [cat, items] of Object.entries(extra)) out[cat] = [...new Set([...(out[cat] || []), ...items])];
   return out;
 };
-const budgetRule = 'Cheap stuff, recipes our crafters can learn from a trainer or vendor, and free stuff you farm (Juju, Blasted Lands buffs, firewater, runes). **No flask** — save those for progression bosses (they\'re ~80% of the bill).';
+const budgetRule = 'Cheap stuff, recipes our crafters can learn from a trainer or vendor, and free stuff you farm (Juju, Blasted Lands buffs, firewater, runes). **No flask** — save those for progression bosses (still ~25–30g each, most of the bill).';
 
 // Which list fits a character.
 function buildFor(cls, spec, role) {

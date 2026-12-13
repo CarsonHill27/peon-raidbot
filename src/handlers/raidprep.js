@@ -32,7 +32,7 @@ function guideMessage(kind) {
   if (r.reputation.length) e.addFields({ name: '🏅 Reputation & quests', value: view.cut(r.reputation.map((x) => `• ${x}`).join('\n'), 1024) });
   if (r.tips.length) e.addFields({ name: '💡 Good to know', value: view.cut(r.tips.map((x) => `• ${x}`).join('\n'), 1024) });
   e.addFields({ name: '🔗 Guides', value: r.links.map(([t, u]) => `[${t}](${u})`).join(' · ') });
-  e.setFooter({ text: `Launch-week info — boss mechanics weren't public yet · ${view.TAG}` });
+  e.setFooter({ text: `Updated ${r.updated || 'at launch'} · ${view.TAG}` });
   return { embeds: [e] };
 }
 
