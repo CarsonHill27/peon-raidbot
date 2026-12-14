@@ -20,7 +20,7 @@ const CASTER = (school) => ({
   role: 'caster',
   flask: ['Flask of Supreme Power'],
   raidFlask: 'Flask of Natural Accuracy (if you\'re short on hit — Supreme Power is still the bigger number)',
-  elixirs: ['Greater Arcane Elixir', ...school],
+  elixirs: ['Greater Arcane Elixir', ...school, 'Greater Mageblood Elixir (stacks — mana regen is its own slot)'],
   food: ['Lobster Stew', 'Baked Salmon'],
   weapon: ['Brilliant Wizard Oil'],
   potions: ['Major Mana Potion', 'Major Spellblasting Potion'],
@@ -29,7 +29,7 @@ const CASTER = (school) => ({
 const TANK = (weapon) => ({
   role: 'tank',
   flask: ['Flask of the Titans', 'Flask of Chromatic Resistance (magic-heavy fights)'],
-  elixirs: ['Elixir of the Phalanx', 'Gift of Arthas', 'Elixir of the Mongoose', 'Juju Power'],
+  elixirs: ['Elixir of the Phalanx', 'Gift of Arthas', 'Elixir of the Mongoose', 'Juju Power', 'Winterfall Firewater (threat)'],
   food: ['Savory Turtle Stew', 'Dragonbreath Chili'],
   weapon,
   potions: ['Greater Stoneshield Potion', 'Major Healing Potion'],
@@ -42,7 +42,7 @@ const builds = {
     flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision',
     elixirs: ['Elixir of the Mongoose', 'Juju Power', 'Juju Might'],
     food: ['Smoked Desert Dumplings', 'Dragonbreath Chili'],
-    weapon: ['Dense Sharpening Stone', 'Dense Weightstone (maces)'],
+    weapon: ['Dense Sharpening Stone or Dense Weightstone (main hand — weightstone for maces)'],
     potions: ['Mighty Rage Potion', 'Major Healing Potion'],
     extras: ['R.O.I.D.S.', 'Rumsey Rum Black Label', 'Goblin Sapper Charge (engineers)'],
   },
@@ -52,7 +52,7 @@ const builds = {
     flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision',
     elixirs: ['Elixir of the Mongoose', 'Elixir of Greater Strength', 'Juju Might'],
     food: ['Swiftstrike Steak', 'Dragonbreath Chili'],
-    weapon: ['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)', 'Dense Sharpening Stone (stacks with poisons)'],
+    weapon: ['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)', 'Dense Sharpening Stone (main hand — stacks with the poison)'],
     potions: ['Major Frenzy Potion', 'Thistle Tea', 'Major Healing Potion'],
     extras: ['Ground Scorpok Assay', 'Goblin Sapper Charge (engineers)'],
   },
@@ -65,7 +65,7 @@ const builds = {
     potions: ['Major Frenzy Potion', 'Major Mana Potion'],
     extras: ['Ground Scorpok Assay', 'Demonic Rune', 'Goblin Sapper Charge (engineers)'],
   },
-  mage: { label: 'Mage', cls: 'Mage', ...CASTER(['Elixir of Fire Power (fire — small, +10)', 'Elixir of Frost Power (frost)', 'Greater Mageblood Elixir']), extras: ['Demonic Rune', 'Cerebral Cortex Compound', 'Mana gems (conjure your own)'] },
+  mage: { label: 'Mage', cls: 'Mage', ...CASTER(['Elixir of Fire Power (fire — small, +10)', 'Elixir of Frost Power (frost)']), extras: ['Demonic Rune', 'Cerebral Cortex Compound', 'Mana gems (conjure your own)'] },
   warlock: { label: 'Warlock', cls: 'Warlock', ...CASTER(['Elixir of Shadow Power', 'Elixir of Fire Power (fire builds — small, +10)']), weapon: ['Brilliant Wizard Oil', 'Major Spellstone or Major Firestone'], food: ['Baked Salmon'], extras: ['Demonic Rune', 'Major Healthstone'] },
   priest_shadow: { label: 'Priest — Shadow', cls: 'Priest', ...CASTER(['Elixir of Shadow Power']), food: ['Baked Salmon'] },
   priest_heal: { label: 'Priest — Holy / Discipline', cls: 'Priest', ...HEALER },
@@ -85,7 +85,7 @@ const builds = {
   paladin_prot: {
     label: 'Paladin — Protection', cls: 'Paladin', ...TANK(['Brilliant Wizard Oil (spell power drives Prot threat)']),
     flask: ['Flask of the Titans', 'Flask of Supreme Power (more threat)'],
-    elixirs: ['Elixir of the Phalanx', 'Greater Arcane Elixir', 'Gift of Arthas'],
+    elixirs: ['Elixir of the Phalanx', 'Greater Arcane Elixir', 'Gift of Arthas', 'Elixir of the Mongoose (dodge)'],
     food: ['Baked Salmon', 'Dragonbreath Chili'],
     potions: ['Greater Stoneshield Potion', 'Major Mana Potion'],
   },
@@ -121,41 +121,42 @@ const builds = {
 // runes, sappers for our engineers. What's cut is the stuff that's pricey for what it gives.
 const FREE = ['Major Healthstone (ask a warlock)'];
 const B_HEALER = {
-  elixirs: ['Greater Mageblood Elixir (the one worth paying for)'],
+  elixirs: ['Greater Mageblood Elixir (the one worth paying for)', 'Greater Cleric\'s Elixir (stacks with Mageblood — the only +healing elixir)'],
   food: ['Sage\'s Tea'],
   weapon: ['Lesser Mana Oil'],
   potions: ['Superior Mana Potion', 'Major Healing Potion (emergencies)'],
   extras: ['Dark Rune or Demonic Rune (drops — save them up)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE],
 };
 const B_CASTER = (school = []) => ({
-  elixirs: ['Arcane Elixir (trainer recipe)', ...school],
+  elixirs: ['Arcane Elixir (trainer recipe)', ...school, 'Greater Mageblood Elixir (if you run dry — stacks)'],
   food: ['Baked Salmon', 'Dragonbreath Chili (stacks with food, scales with spell power)'],
   weapon: ['Wizard Oil'],
   potions: ['Superior Mana Potion'],
   extras: ['Dark Rune or Demonic Rune (drops — save them up)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE],
 });
-const B_TANK = (weapon, threat = ['Juju Power (threat — Winterspring)']) => ({
-  elixirs: ['Elixir of Greater Defense (vendor recipe)', 'Elixir of Greater Fortitude (vendor recipe)', ...threat],
+const B_TANK = (weapon, threat = ['Juju Power (threat — Winterspring)', 'Winterfall Firewater (threat)']) => ({
+  elixirs: ['Elixir of Greater Defense (vendor recipe)', 'Elixir of Greater Fortitude (vendor recipe)', 'Elixir of the Mongoose (dodge + crit, cheap)', 'Gift of Arthas (cheap)', ...threat],
   food: ['Savory Turtle Stew', 'Dragonbreath Chili (threat)'],
   weapon,
   potions: ['Greater Stoneshield Potion', 'Major Healing Potion'],
   extras: ['Lung Juice Cocktail (Blasted Lands)', 'Rumsey Rum Black Label (vendor)', ...FREE],
 });
-// str: Strength users (Juju Power + R.O.I.D.S.); otherwise Agility users (Ground Scorpok Assay).
-const B_MELEE = (weapon, potions = ['Major Healing Potion'], { str = true, firewater = true } = {}) => ({
-  elixirs: ['Elixir of the Mongoose (cheap on the AH)', ...(str ? ['Juju Power (Winterspring)'] : []), ...(firewater ? ['Winterfall Firewater (drops — or the AH; lasts 30 min now)'] : [])],
+// str: Strength users (R.O.I.D.S.); otherwise Agility users (Ground Scorpok Assay). juju: Juju Power (Strength slot —
+// rogues and cats get attack power from Strength too; hunters don't).
+const B_MELEE = (weapon, potions = ['Major Healing Potion'], { str = true, firewater = true, juju = true } = {}) => ({
+  elixirs: ['Elixir of the Mongoose (cheap on the AH)', ...(juju ? ['Juju Power (Winterspring)'] : []), ...(firewater ? ['Winterfall Firewater (drops — or the AH; lasts 30 min now)'] : [])],
   food: ['Poached Sunscale Salmon (+40 AP, vendor recipe)', 'Dragonbreath Chili (stacks with food)'],
   weapon,
   potions,
   extras: [str ? 'R.O.I.D.S. (Blasted Lands)' : 'Ground Scorpok Assay (Blasted Lands)', 'Rumsey Rum Black Label (vendor)', 'Goblin Sapper Charge (engineers)', ...FREE],
 });
 const budget = {
-  warrior_dps: B_MELEE(['Dense Sharpening Stone', 'Dense Weightstone (maces)'], ['Great Rage Potion (vendor recipe)', 'Major Healing Potion']),
+  warrior_dps: B_MELEE(['Dense Sharpening Stone or Dense Weightstone (main hand — weightstone for maces)'], ['Great Rage Potion (vendor recipe)', 'Major Healing Potion']),
   warrior_tank: { ...B_TANK(['Dense Sharpening Stone']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
   rogue: B_MELEE(['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)'], ['Thistle Tea', 'Major Healing Potion'], { str: false }),
-  hunter: B_MELEE([], ['Superior Mana Potion', 'Major Healing Potion'], { str: false, firewater: false }),
+  hunter: B_MELEE([], ['Superior Mana Potion', 'Major Healing Potion'], { str: false, firewater: false, juju: false }),
   mage: { ...B_CASTER(['Elixir of Fire Power (fire)', 'Elixir of Frost Power (frost)']), extras: ['Mana gems (conjure your own)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE] },
-  warlock: { ...B_CASTER(['Elixir of Shadow Power']), weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'] },
+  warlock: { ...B_CASTER(['Elixir of Shadow Power']), elixirs: ['Arcane Elixir (trainer recipe)', 'Elixir of Shadow Power'], weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'] },
   priest_shadow: B_CASTER(['Elixir of Shadow Power']),
   priest_heal: B_HEALER,
   druid_balance: B_CASTER(['Elixir of Nature Power']),
@@ -163,7 +164,7 @@ const budget = {
   druid_bear: { ...B_TANK(['Dense Weightstone (stones work on Feral attacks)']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
   druid_resto: B_HEALER,
   paladin_holy: B_HEALER,
-  paladin_prot: { ...B_TANK(['Wizard Oil (spell power drives Prot threat)'], []), elixirs: ['Arcane Elixir (threat)', 'Elixir of Greater Defense (vendor recipe)'], food: ['Baked Salmon', 'Dragonbreath Chili (threat)'], potions: ['Greater Stoneshield Potion', 'Superior Mana Potion'] },
+  paladin_prot: { ...B_TANK(['Wizard Oil (spell power drives Prot threat)'], []), elixirs: ['Arcane Elixir (threat)', 'Elixir of Greater Defense (vendor recipe)', 'Elixir of Greater Fortitude (vendor recipe)', 'Gift of Arthas (cheap)'], food: ['Baked Salmon', 'Dragonbreath Chili (threat)'], potions: ['Greater Stoneshield Potion', 'Superior Mana Potion'] },
   paladin_ret: B_MELEE(['Dense Sharpening Stone'], ['Superior Mana Potion', 'Major Healing Potion']),
   shaman_ele: B_CASTER(['Elixir of Nature Power']),
   shaman_enh: B_MELEE(['Dense Sharpening Stone (stacks with Windfury)'], ['Superior Mana Potion', 'Major Healing Potion']),
@@ -201,10 +202,13 @@ function buildFor(cls, spec, role) {
 }
 
 // Rules that apply to everyone (from the Wowhead guide).
+// Forever's stacking rules (Wowhead's Forever elixir stacking guide).
 const rules = [
-  'One flask (2 hrs, lasts through death). One battle-type elixir per stat — the same stat never stacks.',
-  'Elixirs drop on death, so bring spares. Potions and runes/healthstones each share a 2-minute cooldown.',
-  'One Well Fed food, but **Dragonbreath Chili** stacks with it. Weapon oils/stones stack with imbues (poisons, Windfury, Spellstone).',
+  'One flask (2 hrs, lasts through death). **Elixirs stack if they give different stats** — only one per stat (Juju Power = Strength; Juju Might and firewater share the attack power slot).',
+  'Only one 2% crit elixir counts (Mongoose, Grizzly, Owl, Sages, Whale). Intellect elixirs don\'t stack with Arcane Intellect, Spirit with Divine Spirit.',
+  'One Well Fed food + **Dragonbreath Chili** + one drink (Rumsey Rum or Kreeg\'s Stout). One Blasted Lands buff total.',
+  'One oil or stone, main hand / two-hander only — it stacks with imbues (poisons, Windfury, Spellstone).',
+  'Elixirs drop on death, so bring spares. Potions share a 2-min cooldown; runes, healthstones, mana gems and Thistle Tea share another.',
 ];
 
 // ---------- the raid shopping list ----------

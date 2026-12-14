@@ -63,6 +63,23 @@ const G = 'G1';
   assert.ok(JSON.stringify(ony.embeds).includes('Greater Fire Protection Potion') && JSON.stringify(ony.components).includes('cs:tier:full:mage:onyxia'));
   const onyFull = await run('button', 'yumi', { customId: 'cs:tier:full:mage:onyxia' });
   assert.ok(JSON.stringify(onyFull.out[0].embeds).includes('Greater Fire Protection Potion') && JSON.stringify(onyFull.out[0].embeds).includes('Flask of Supreme Power'));
+  // nothing on any list fights over the same stacking slot (Wowhead's Forever stacking groups)
+  const groups = {
+    Strength: ['Juju Power', 'Elixir of Greater Strength', 'Elixir of the Grizzly'],
+    Agility: ['Elixir of the Mongoose', 'Elixir of Greater Agility', 'Elixir of Cunning'],
+    'Attack power': ['Juju Might', 'Winterfall Firewater', 'Distilled Firewater'],
+    'Spell power': ['Greater Arcane Elixir', 'Arcane Elixir'],
+    Health: ['Elixir of the Phalanx', 'Elixir of Greater Fortitude', 'Elixir of Fortitude'],
+    Armor: ['Elixir of the Phalanx', 'Elixir of Greater Defense'],
+    'Mana regen': ['Greater Mageblood Elixir', 'Mageblood Elixir'],
+    Fire: ['Elixir of Fire Power', 'Elixir of Holy Power'],
+  };
+  for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) {
+    const l = cons.listFor(key, tier);
+    const names = [...l.elixirs, ...l.extras].map((x) => x.replace(/\s*\(.*\)$/, ''));
+    for (const [g, members] of Object.entries(groups)) assert.ok(names.filter((n) => members.includes(n)).length <= 1, `${key} ${tier}: two ${g} items`);
+  }
+  assert.ok(cons.listFor('priest_heal').elixirs.some((x) => x.startsWith('Greater Cleric')) && cons.rules[0].includes('stack if they give different stats'));
   const bh = prep.consumesMessage(G, 'priest_heal').embeds[0].toJSON();
   assert.ok(bh.title.includes('💰 Budget') && bh.description.includes('**No flask**') && bh.fields[0].value.includes('Skip it tonight'));
   assert.ok(bh.fields.find((f) => f.name === '🗡️ Weapon').value.includes('[Lesser Mana Oil]'));
