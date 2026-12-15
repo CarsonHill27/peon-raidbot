@@ -44,7 +44,7 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Deadlines and locking.** A raid can close signups a set number of hours before start, or an officer can lock it by hand. While locked, people can still mark themselves Absent so the leader knows.
 
-**Reminders.** Pings the roster 60 and 15 minutes before start (changeable), and DMs each person once. Anyone can turn their own DMs off.
+**Reminders.** One ping for the roster 15 minutes before start, in the LFG chat with the voice channel. No DMs by default. Officers can change the timing, or turn DMs back on, with `/setup reminders`.
 
 **Repeating raids.** Mark a raid weekly or every two weeks and the next one posts itself when this one ends, with the same settings.
 

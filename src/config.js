@@ -12,7 +12,7 @@ module.exports = {
   timezone: process.env.TIMEZONE || 'America/New_York',
 
   // Default reminder pings, in minutes before start. Change per server with /setup reminders.
-  reminderMinutes: [60, 15],
+  reminderMinutes: [15],
 
   // Raids are marked finished this many minutes after start unless a duration is given on the post.
   defaultDurationMinutes: 180,
