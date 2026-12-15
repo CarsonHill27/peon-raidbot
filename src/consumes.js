@@ -2,8 +2,8 @@
 // posts and /consumes. Two tiers: 💰 budget (the default, further down) and 🏆 full (these `builds`). Built from Wowhead's Forever consumables guide and swingtimer.com's Forever sims (Dec 2026) —
 // edit freely as the guild learns what works.
 //
-// raidFlask: the new Natural Flasks (+30 Stamina plus a bonus) that only work in Hyjal Summit, Barrow Deeps and
-// Mount Hyjal. Their recipes are expected to drop in those raids.
+// raidFlask: the new Natural Flasks (+60 Stamina everywhere, plus a bonus that only works in Hyjal Summit, Barrow Deeps and
+// Mount Hyjal (Aggression +4% crit, Accuracy +5% hit, Precision −5% dodged/parried, Swiftness +5% haste).
 const link = (name) => `https://www.wowhead.com/forever/search?q=${encodeURIComponent(name)}`;
 
 const HEALER = {

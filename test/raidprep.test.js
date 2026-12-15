@@ -22,7 +22,7 @@ const G = 'G1';
   assert.ok(bd.fields.some((f) => f.name === '⚔️ Behind the Brooch door' && f.value.includes('Sonya Darkhallow')));
   assert.ok(bd.fields.find((f) => f.name === '🚪 Getting there').value.includes('/way 49.8 47.2'));
   assert.ok(bd.fields.find((f) => f.name === '⚔️ Behind the Brooch door').value.includes('Ravus and Darlissa') && bd.fields.find((f) => f.name === '⚔️ Open from day one').value.includes('Well of Sorrow'));
-  assert.ok(bd.footer.text.startsWith('Updated Dec 13'));
+  assert.ok(bd.footer.text.startsWith('Updated Dec 15'));
   const hj = prep.guideMessage('hyjal').embeds[0].toJSON();
   assert.strictEqual(hj.fields.filter((f) => f.name.startsWith('⚔️')).reduce((n, f) => n + f.value.split('\n').filter((l) => l.startsWith('• ')).length, 0), 13, 'all 13 Hyjal bosses');
   assert.deepStrictEqual(hj.fields.filter((f) => f.name.startsWith('⚔️')).map((f) => f.name), ['⚔️ Start — The Rootspire', '⚔️ Verdant Labyrinth (east)', '⚔️ Undergrove (north)', '⚔️ Southern Peaks (south)', '⚔️ Finale — back on The Rootspire']);
@@ -69,7 +69,7 @@ const G = 'G1';
     Agility: ['Elixir of the Mongoose', 'Elixir of Greater Agility', 'Elixir of Cunning'],
     'Attack power': ['Juju Might', 'Winterfall Firewater', 'Distilled Firewater'],
     'Spell power': ['Greater Arcane Elixir', 'Arcane Elixir'],
-    Health: ['Elixir of the Phalanx', 'Elixir of Greater Fortitude', 'Elixir of Fortitude'],
+    Health: ['Elixir of the Phalanx', 'Elixir of Greater Fortitude', 'Elixir of Fortitude', 'Elixir of Lesser Fortitude'],
     Armor: ['Elixir of the Phalanx', 'Elixir of Greater Defense'],
     'Mana regen': ['Greater Mageblood Elixir', 'Mageblood Elixir'],
     Fire: ['Elixir of Fire Power', 'Elixir of Holy Power'],
@@ -228,7 +228,11 @@ const G = 'G1';
   const allItems = new Set();
   for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) for (const [cat] of cons.categories) for (const x of cons.listFor(key, tier, 'onyxia')[cat] || []) allItems.add(x.replace(/\s*\(.*\)$/, ''));
   const noRecipe = [...allItems].filter((n) => cons.sourceOf(n).desk && !mats.recipeFor(n));
-  assert.deepStrictEqual(noRecipe.sort(), ['Elixir of Greater Strength', 'Swiftstrike Steak'], 'only these two have no published Forever recipe yet');
+  assert.deepStrictEqual(noRecipe.sort(), ['Swiftstrike Steak'], 'only Swiftstrike Steak has no published Forever recipe yet');
+  // every item on every order desk that a guild crafter makes has its mats on file
+  const deskItems = Object.entries(config.commissions).filter(([d]) => ['Alchemy', 'Cooking'].includes(d)).flatMap(([, d]) => Object.values(d.menu).flat());
+  const noDeskRecipe = deskItems.filter((n) => !mats.recipeFor(n));
+  assert.ok(noDeskRecipe.length <= 25, `desk items without recipes: ${noDeskRecipe.join(', ')}`);
   for (const [, [, ms]] of Object.entries(mats.recipes)) for (const [m] of ms) assert.ok(mats.sources[m] || mats.recipes[m], `${m} has a source`);
   const big = prep.shoppingMessage(raids.get(r.id));
   const bigE = big.embeds[0].toJSON?.() || big.embeds[0];

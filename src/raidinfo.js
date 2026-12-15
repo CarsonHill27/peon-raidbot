@@ -1,5 +1,5 @@
 // What we know about each WoW: Forever raid. Shown by the "Raid guide" button on raid posts and /raidguide.
-// Updated Dec 13, 2026, after the Dec 10–11 hotfixes. Add what the guild learns to `tips` and fix anything that turns
+// Updated Dec 15, 2026, after the Dec 14 hotfixes. Add what the guild learns to `tips` and fix anything that turns
 // out wrong. Sources: Blizzard's hotfix notes, Warcraft Tavern, wowcalc.net, wowhandbook.com, conquestcapped.com,
 // method.gg, kami-labs.fr, Icy Veins.
 const WH = 'https://www.wowhead.com/forever';
@@ -7,7 +7,7 @@ const WH = 'https://www.wowhead.com/forever';
 module.exports = {
   barrow: {
     name: 'Barrow Deeps',
-    updated: 'Dec 13 (after the Dec 10–11 hotfixes)',
+    updated: 'Dec 15 (after the Dec 14 hotfixes)',
     blurb: 'The ancient night elf prison beneath Mount Hyjal where Illidan was held for 10,000 years.',
     size: 10, level: 60, comp: '2 tanks · 2 healers · 6 dps',
     entrances: [
@@ -25,7 +25,7 @@ module.exports = {
           '**Chillhowl** — tank swap around 10 Bitter Cold stacks; spread 5 yd for snowballs and stalagmites, get 20+ yd away when Blizzard ends (Furious Smash)',
           '**Elder Tangleclaw** — totems come in pairs: kill fire → wind → water → earth; all four at 30%, so save defensives',
           '**Khalith the Dreadspinner** — keep the small spider (Arrax) slowed and kill both together; big tank hit every 15–17 sec',
-          '**Well of Sorrow** — DPS race (4-min enrage); use the green puddles to clear Power Overwhelming stacks, all cooldowns under 30%',
+          '**Well of Sorrow** — DPS race (4-min enrage); use the green puddles to clear Power Overwhelming stacks, all cooldowns under 30% (the bug that blocked casting with Clearcasting up was fixed Dec 14)',
           '**Amethrax** — tank with their back to a wall and swap after every knockback frontal; dodge the crystal explosions',
         ],
       },
@@ -43,15 +43,16 @@ module.exports = {
       'Rewards: a signet ring at each standing (Friendly 60 → Exalted ilvl 68), in Ferocity / Brilliance / Resolve / Vigilance versions. Friendly also unlocks **A Ring of Gems** (8 Enchanted Thorium Bars).',
     ],
     tips: [
-      'The **Natural Flasks** (+30 Stamina plus a raid bonus) only work in Barrow Deeps, Hyjal Summit and Mount Hyjal.',
-      'Tier tokens are shared: **Harbinger** (Warrior, Shaman, Warlock) · **Sentinel** (Paladin, Rogue, Priest) · **Warden** (Hunter, Mage, Druid). Tier 1 is spread across all three raids.',
+      'The **Natural Flasks** give +60 Stamina anywhere, plus a big bonus inside Barrow Deeps, Hyjal Summit and Mount Hyjal: Aggression +4% crit, Accuracy +5% hit, Precision 5% less dodged/parried, Swiftness +5% haste.',
+      'World buffs (Dire Maul tributes, Darkmoon fortunes) don\'t work inside raids — skip them.',
+      'Raid gear rewards were buffed a little on Dec 14. Tier tokens are shared: **Harbinger** (Warrior, Shaman, Warlock) · **Sentinel** (Paladin, Rogue, Priest) · **Warden** (Hunter, Mage, Druid). Tier 1 is spread across all three raids.',
       'Clearing all 8 bosses = **Conqueror of the Deeps** (1 Legacy Point).',
     ],
     links: [['Warcraft Tavern', 'https://www.warcrafttavern.com/forever/guides/barrow-deeps/'], ['Method boss guides', 'https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl'], ['Wowhead overview', `${WH}/guide/raids/barrow-deeps-overview`]],
   },
   hyjal: {
     name: 'Hyjal Summit',
-    updated: 'Dec 13 (after the Dec 10–11 hotfixes)',
+    updated: 'Dec 15 (after the Dec 14 hotfixes)',
     blurb: 'The peak of Mount Hyjal by the World Tree Nordrassil — a new raid, not the Burning Crusade one, so old strats don\'t apply.',
     size: 20, level: 60, comp: '3 tanks · 5 healers · 12 dps (fixed at 20 — it doesn\'t scale)',
     entrances: [
@@ -83,13 +84,14 @@ module.exports = {
         '**The Wild King** — answer Dire Laceration right away; leave Assimilation pools at once',
       ] },
     ],
-    orderNote: 'Layout and tactics from wowcalc.net and Warcraft Tavern. Dec 10: −25% melee raid-wide; Bandalar, Anara and Ancient of Decay −20% health.',
+    orderNote: 'Layout and tactics from wowcalc.net and Warcraft Tavern. Dec 10: −25% melee raid-wide; Bandalar, Anara and Ancient of Decay −20% health. Dec 14: the Underdusk Frenzy trash hits much softer.',
     reputation: [
       '**Guardians of Hyjal**: 275 rep per boss; trash rep stops at Friendly. Revered unlocks a second **Rousing Seed Pod** (lets you wear two Artisan\'s Tier pieces).',
       'Quests: **The Gods of the Summit** (+200 Cenarion Circle, +200 Guardians of Hyjal) and **The Wild King Must Die** (+200 Guardians of Hyjal) — the second gives no reward right now; Blizzard says it\'ll be fixed and people who finish it early get compensated.',
     ],
     tips: [
-      'The **Natural Flasks** only work here, in Barrow Deeps and in Mount Hyjal.',
+      'The **Natural Flasks** (+60 Stamina) only give their big bonus here, in Barrow Deeps and in Mount Hyjal.',
+      'World buffs (Dire Maul tributes, Darkmoon fortunes) don\'t work inside raids.',
       'Bring Nature resistance for Bandalar — a Shaman totem or Hunter aspect.',
       'The legendary is **Taldramir, the Whispering Wood**, a healer staff. **Malleable Essence of Nature** no longer comes from disenchanting raid gear (Dec 11 hotfix).',
       'Engineers can drop a **Repair Bot** at campfires (blueprint drops from Sneed in the Deadmines).',
@@ -99,7 +101,7 @@ module.exports = {
   },
   onyxia: {
     name: 'Onyxia\'s Lair',
-    updated: 'Dec 13',
+    updated: 'Dec 15',
     blurb: 'Onyxia, Nefarian\'s sister, in her lair in Dustwallow Marsh.',
     size: 40, level: 60, comp: '4 tanks · 10 healers · 26 dps',
     entrances: ['Wyrmbog, southern Dustwallow Marsh — the dragon-mouth cave.'],
@@ -110,6 +112,7 @@ module.exports = {
       'She\'s been **tuned up for Forever** and is much tougher than Classic — Deep Breath was "cleaned up", the rest is mostly the same fight. Don\'t expect a free kill.',
       'Lots of fire damage — Blizzard recommends building **fire resistance** first. Bring Greater Fire Protection Potions.',
       'Skinning Onyxia takes 315 Skinning (check the roster for who can).',
+      'World buffs (Dire Maul tributes, Darkmoon fortunes) don\'t work inside raids.',
     ],
     links: [['Blizzard\'s raid post', 'https://news.blizzard.com/en-us/article/24320506'], ['Icy Veins: Forever Onyxia', 'https://www.icy-veins.com/wow-forever/news/think-you-can-handle-onyxia-wow-forever-changes-might-surprise-you/']],
   },

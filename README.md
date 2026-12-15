@@ -79,7 +79,15 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 - Nightfin Soup is +22 spell damage (caster food), so healers get Sage's Tea.
 - The raid flasks are **Flask of Natural Accuracy/Aggression/Precision/Swiftness**.
 
-Swiftstrike Steak and Elixir of Greater Strength have no published recipe yet. They show under "No recipe on file".
+Swiftstrike Steak has no published recipe yet, so it shows under "No recipe on file". Elixir of Greater Strength turned out to be Classic's Elixir of Giants under a new name.
+
+**Data upkeep (Dec 15).** Checked every desk item against Forever's own item data:
+- **Renames:** Elixir of Giants → Elixir of Greater Strength, Mageblood Potion → Mageblood Elixir, and the +120 health elixir is Lesser Fortitude now.
+- **Natural flasks:** +60 Stamina anywhere, plus +4% crit, +5% hit, 5% less dodged/parried or +5% haste inside Hyjal, Barrow Deeps and Mount Hyjal.
+- **Potions:** Major Mana 1800, Superior Mana 1200, Mighty Rage +60 rage. Greater Fire Protection absorbs 2600 and lasts 2 min, not 1 hr.
+- **Food:** Grilled Squid +1% crit, Runn Tum +15 Int, Monster Omelet +15 Stam, Tender Wolf Steak +15 Agi.
+- **Mats:** recipes for the renamed elixirs and the menu foods are in `src/mats.js`.
+- **Raid guides:** the Dec 14 hotfixes are in, and the guides note that world buffs don't work in raids.
 
 **Crafting orders.** Every crafting profession has an order desk: Alchemy, Enchanting, Blacksmithing, Engineering, Leatherworking, Tailoring, Cooking — and **Fishing**, for ordering high-end fish (Stonescale Eel, Nightfin Snapper, Mightfish, Sagefish, Oily Blackmouth, Firefin Snapper…). A desk added to the config gets its forum tag automatically on the next restart. Each has a short menu of common orders with a one-line "what it does" (Major Mana Potion — restores 1350–2250 mana), plus "Something else" to type anything. `/setup commissions` takes up to three channels:
 
