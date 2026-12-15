@@ -135,14 +135,15 @@ function orderMessage(o) {
 }
 
 // The short record that goes to the archive channel once an order is delivered.
-function archiveMessage(o, t = now()) {
+// link: false when the order's post is about to be deleted (forum posts are, once done).
+function archiveMessage(o, t = now(), { link = true } = {}) {
   const days = Math.max(0, Math.round((t - o.created_ts) / 86400));
   const lines = [
     `**For** <@${o.requester_id}>${o.crafter_id ? ` · **made by** <@${o.crafter_id}>` : ''}`,
     `Ordered <t:${o.created_ts}:d> · delivered <t:${t}:d>${days ? ` (${days} day${days === 1 ? '' : 's'})` : ' (same day)'}`,
     o.mats ? `**Mats:** ${view.plain(o.mats, 120)}` : null,
     o.notes ? `> ${view.plain(o.notes, 300)}` : null,
-    linkOf(o) ? `[Order post](${linkOf(o)})` : null,
+    link && linkOf(o) ? `[Order post](${linkOf(o)})` : null,
   ].filter(Boolean);
   const embed = new EmbedBuilder().setColor(0x2ecc71)
     .setAuthor({ name: `${emojiOf(o.profession)} ${o.profession} · order #${o.id}` })
@@ -238,8 +239,9 @@ async function setupForum(forum) {
   return result;
 }
 
-// Puts the bot's tags on a forum post to match the order (profession + status) and closes it once the order is done.
-// Quietly does nothing it isn't allowed to do.
+// Puts the bot's tags on a forum post to match the order (profession + status). Once the order is done the post is
+// deleted (delivered ones are already copied into the archive channel; cancelled ones just go) — if the bot can't
+// delete it, it's closed and locked instead. Quietly does nothing it isn't allowed to do.
 async function syncPost(o) {
   if (!client || !o.channel_id) return;
   let th;
@@ -251,6 +253,7 @@ async function syncPost(o) {
   try { if (th.archived) await th.setArchived(false); } catch { /* not allowed */ }
   try { await th.setAppliedTags(tags); } catch { /* not allowed */ }
   if (!OPEN.includes(o.status)) {
+    try { await th.delete(`Order #${o.id} ${o.status}`); return; } catch { /* not allowed — close it instead */ }
     try { await th.edit({ archived: true, locked: true }); } catch {
       try { await th.setArchived(true); } catch { /* not allowed */ }
     }
@@ -363,7 +366,9 @@ async function archiveOrder(o) {
   const id = settings.get(o.guild_id).archive_channel_id;
   if (!client || !id) return false;
   try {
-    await (await client.channels.fetch(id)).send(archiveMessage(o));
+    let post = null;
+    try { post = await client.channels.fetch(o.channel_id); } catch { /* gone already */ }
+    await (await client.channels.fetch(id)).send(archiveMessage(o, now(), { link: !inForum(post) }));
     return true;
   } catch (e) {
     console.warn('Archiving an order failed:', e.message);

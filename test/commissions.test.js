@@ -156,11 +156,11 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(i.out.at(-1).content.startsWith('<@wind> — your **Enchant Chest - Greater Stats** is ready!'));
   assert.deepStrictEqual(post.appliedTags, [tag('Enchanting'), tag('Ready')]);
   await press('wind', 'done');
-  assert.ok(post.archived && post.locked, 'delivered posts are closed');
+  assert.ok(post.deleted, 'delivered posts are deleted once they\'re in the archive');
   assert.deepStrictEqual(post.appliedTags, [tag('Enchanting'), tag('Delivered')]);
   const rec = w.channel('archive').sent.at(-1).payload;
   assert.strictEqual(rec.embeds[0].title, '✅ Enchant Chest - Greater Stats');
-  assert.ok(rec.embeds[0].description.includes('**For** <@wind> · **made by** <@nilly>') && rec.embeds[0].description.includes(`/${post.id}/${post.id})`));
+  assert.ok(rec.embeds[0].description.includes('**For** <@wind> · **made by** <@nilly>') && !rec.embeds[0].description.includes('Order post'), 'no link to a post that\'s gone');
   assert.deepStrictEqual(rec.allowedMentions, { parse: [] }, 'the archive never pings');
 
   // someone makes their own post with a profession tag → it becomes an order

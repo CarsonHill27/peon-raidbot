@@ -72,6 +72,8 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Casual events.** `/event` posts something lighter than a raid — RP night, world PvP, "anyone doing Strat tonight?" No roles and no character needed: just Going, Maybe and Can't. It gets the same reminders, voice channel and Discord event as everything else, and anyone who's going can press Finished.
 
+**Finished posts get deleted.** When an order is delivered, its record goes to #crafting-archive (with no link to the post) and the forum post is deleted. A cancelled order's post is deleted too, with no archive entry. If the bot can't delete a post, it closes and locks it instead.
+
 **🧺 Mats.** Every order whose recipe we know gets a second post in its thread with the materials it takes for that amount and where each one comes from: 🎣 fish (with the zone, and the time window for Nightfin 6pm–midnight / Sunscale 6am–noon server time), 🌿 herbs by zone, ⛏️ ore, ✨ disenchant mats, 🥩 drops, 🛒 vendor stuff. Stonescale Oil and Fire Oil are counted as the fish they're made from. On a raid's 🧾 shopping list, **🧺 Mats to gather** adds it all up for the whole raid, grouped by who gathers it. That list also gets posted with the orders when you press 🛒. Recipes and sources live in `src/mats.js`, from Forever data (wowf.io, wow.gg, metaforge), warcraft.wiki.gg herb zones and Icy Veins' Forever fishing guide. Forever changes this caught:
 - Major Healing Potion is First Aid now (anyone can make it), so it's off the alchemy desk.
 - Elixir of Superior Defense is now **Elixir of Greater Defense**.

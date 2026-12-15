@@ -90,6 +90,7 @@ function makeWorld() {
       setArchived: async (a) => { th.archived = a; },
       edit: async (d) => { if ('locked' in d && !parent.botCanManageThreads) throw new Error('Missing Permissions'); Object.assign(th, d); },
       pin: async () => { if (!parent.botCanManageThreads) throw new Error('Missing Permissions'); th.pinned = true; },
+      delete: async () => { if (!parent.botCanManageThreads) throw new Error('Missing Permissions'); th.deleted = true; channels.delete(id); },
     });
     const send = th.send;
     th.send = async (p) => { if (th.locked) throw new Error('thread locked'); return send(p); };
