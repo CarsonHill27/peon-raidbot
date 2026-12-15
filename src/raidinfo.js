@@ -66,7 +66,7 @@ module.exports = {
       { name: 'Verdant Labyrinth (east)', note: 'wings in any order', bosses: [
         '**Ancient of Decay** — remove Mycosis fast; out of Spore Explosion and the Rotting Breath cone',
         '**Time-Lost Battalion** — tank each commander as it steps in, dispel the fel debuffs, dodge Boulder Toss',
-        '**Sylvestris Dusksong** — cooldown for Charged Shot, remove Ruination before it ends, spread for Ricochet',
+        '**Sylvestris and Stormwraith** (Sylvestris Dusksong on her hippogryph) — cooldown for Charged Shot, remove Ruination before it ends, spread for Ricochet',
       ] },
       { name: 'Undergrove (north)', bosses: [
         '**Old Gloomlurker** — second tank for Mournful Blow; kill each Mist-Forgotten Horror fast',

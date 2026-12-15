@@ -89,6 +89,13 @@ Swiftstrike Steak has no published recipe yet, so it shows under "No recipe on f
 - **Mats:** recipes for the renamed elixirs and the menu foods are in `src/mats.js`.
 - **Raid guides:** the Dec 14 hotfixes are in, and the guides note that world buffs don't work in raids.
 
+**Enchanting desk (Dec 15).** The desk now covers Forever's enchants, split into Weapon & off-hand / Chest, bracer & gloves / Cloak, boots, shield & neck / Oils:
+- **Changed from Classic:** Major Health is now Major Stamina (+10), Major Mana is now Major Intellect (+10), and the 2H enchant is just "Agility" (+25). Bracer and weapon Healing Power also give spell damage.
+- **New:** the Merchant's Favor formulas, including necklace enchants (Strength +5, Agility +5, Spell Power +6, Healing +11), Bracer Greater Spellpower (+16), Gloves Superior Strength (+15), Arcane/Holy/Natural Power gloves (+20), 2H Spellblasting (+65), Off-Hand Wisdom, Cloak Agility (+5) and Shield Excellent Stamina (+12).
+- **Not out yet:** Weapon Spell Power and Healing Power are marked as not obtainable, because the formulas come from Molten Core. Mighty Intellect and Mighty Spirit (from Blackrock Depths) are listed as the stand-ins.
+
+Mooncloth shows its 3-day cooldown, and the Hyjal encounter is now named Sylvestris and Stormwraith.
+
 **Crafting orders.** Every crafting profession has an order desk: Alchemy, Enchanting, Blacksmithing, Engineering, Leatherworking, Tailoring, Cooking — and **Fishing**, for ordering high-end fish (Stonescale Eel, Nightfin Snapper, Mightfish, Sagefish, Oily Blackmouth, Firefin Snapper…). A desk added to the config gets its forum tag automatically on the next restart. Each has a short menu of common orders with a one-line "what it does" (Major Mana Potion — restores 1350–2250 mana), plus "Something else" to type anything. `/setup commissions` takes up to three channels:
 
 - **forum** — the orders forum. Every order becomes its own post, tagged with its profession and its status (Open → Being made → Ready → Delivered). A pinned "📌 Order board — start here" post at the top has the buttons. People can also just make a post themselves — title = what they need ("Major Mana Potion x5", "5x Dense Weightstone"), tag the profession — and the bot replies under it with the order card. No tag? The bot asks which crafter it's for. Deleting a post cancels its order. The bot adds the tags itself; status tags are bot-only so they can't be faked.
