@@ -171,6 +171,10 @@ const G = 'G1';
   assert.ok(!cheap.some((x) => x.cat === 'flask') && cheap.find((x) => x.name === 'Superior Mana Potion').desk === 'Alchemy' && cheap.find((x) => x.name === 'Wizard Oil').desk === 'Enchanting');
   // the card has the button; only officers can open it
   const card = w.channel(r.channel_id).sent.find((m) => m.id === raids.get(r.id).message_id).payload;
+  // Raid-Helper style: Tanks | Healers | DPS side by side (inline), caps in the headings
+  const cf = (card.embeds[0].toJSON?.() || card.embeds[0]).fields;
+  assert.deepStrictEqual(cf.slice(0, 3).map((f) => [f.name.replace(/ \d+\/\d+$/, ''), f.inline]), [['🛡️ Tanks', true], ['💚 Healers', true], ['⚔️ DPS', true]]);
+  assert.ok(/ \d+\/2$/.test(cf[0].name), cf[0].name);
   assert.ok(JSON.stringify(card.components).includes(`"sh:${r.id}"`));
   i = await run('button', 'magey', { customId: `sh:${r.id}` });
   assert.ok(i.text().includes('for officers'), i.text());

@@ -83,11 +83,11 @@ function raidMessage(raid) {
   const all = signups.forRaid(raid.id);
   const key = attuneKey(raid);
   const marks = (s) => `${s.status === 'late' ? ' · *running late*' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
-  const note = (s) => (s.note ? `\n> *${plain(s.note)}*` : '');
-  const full = (s) => (s.name
-    ? `${classEmoji(s.class)} **${s.name}** · ${s.spec}${marks(s)}${note(s)}` // character names only — mention pills wrap badly on phones
-    : `<@${s.user_id}>${note(s)}`);
-  const compact = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${s.status === 'late' ? ' (late)' : ''}${key && !hasAttune(s, key) ? ' 🔑' : ''}` : `<@${s.user_id}>`);
+  // Columns are narrow on PC (Raid-Helper style), so each line is just class emoji + name (+ ⏰ late, 🔑 no key,
+  // 📝 left a note — the notes themselves are listed under the columns). Character names only: mention pills wrap badly.
+  const tail = (s) => `${s.status === 'late' ? ' ⏰' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}${s.note ? ' 📝' : ''}`;
+  const full = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${tail(s)}` : `<@${s.user_id}>${tail(s)}`); // plain: bold wraps sooner in a narrow column
+  const compact = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${tail(s)}` : `<@${s.user_id}>`);
 
   // Try the detailed layout first, then tighter ones until it fits Discord's size limit.
   for (const [line, limit] of [[full, 980], [compact, 980], [compact, 600]]) {
@@ -97,8 +97,9 @@ function raidMessage(raid) {
   return build(raid, all, compact, 300);
 }
 
-// Layout, top to bottom: when + who leads → status and how full it is → any extras → notes → one block per role → footer.
-// One emoji per heading, a blank line between blocks, and plain words everywhere else.
+// Layout, Raid-Helper style: when + who leads → one status line → extras → raid notes, then the roster as side-by-side
+// columns (Tanks | Healers | DPS, then Tentative | Bench | Absent). On PC Discord lays inline fields out in rows of
+// three; on phones it stacks them, so mobile looks like a simple list.
 function build(raid, all, line, limit) {
   const rostered = all.filter(isIn);
   const byRole = (r) => rostered.filter((s) => s.role === r);
@@ -121,29 +122,41 @@ function build(raid, all, line, limit) {
 
   const desc = [
     whenBlock(raid, started, { host: 'led by', past: 'Ran', who: 'leader' }),
-    `${started ? '⚔️ In progress' : raid.flexible && raid.status === 'done' ? '🕓 Closed' : STATUS_TEXT[raid.status] || raid.status} — **${rostered.length} of ${raid.size}** ${raid.flexible ? 'interested' : 'spots filled'}${raid.status === 'open' && spotsLeft > 0 ? ` · ${spotsLeft} to go` : ''}\n`
-      + `Tanks ${byRole('tank').length}/${raid.cap_tank} · Healers ${byRole('healer').length}/${raid.cap_healer} · DPS ${dpsCount}/${raid.cap_dps}`,
+    `${started ? '⚔️ In progress' : raid.flexible && raid.status === 'done' ? '🕓 Closed' : STATUS_TEXT[raid.status] || raid.status} — **${rostered.length}/${raid.size}** ${raid.flexible ? 'interested' : 'signed'}${raid.status === 'open' && spotsLeft > 0 ? ` · ${spotsLeft} to go` : ''}`,
     extras.length ? extras.join('\n') : null,
     raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
   ].filter(Boolean).join('\n\n');
 
   const embed = new EmbedBuilder().setColor(cardColor(raid))
     .setAuthor({ name: `${kindLabel(raid)} · ${raid.size} players` })
-    .setTitle(raid.title).setDescription(`${desc}\n​`);
+    .setTitle(raid.title).setDescription(desc);
 
-  // Each block ends with an invisible spacer line so the next heading doesn't sit right on top of it.
-  const blocks = [];
-  for (const r of ['tank', 'healer', 'melee', 'ranged']) {
-    const list = byRole(r);
-    blocks.push([`${config.roles[r].emoji}  ${config.roles[r].label} — ${list.length}`, list.length ? fieldText(list.map(line), limit) : '*nobody yet*']);
-  }
-  const others = [
-    ['🤔  Tentative', all.filter((s) => s.status === 'tentative')],
-    ['🪑  Bench', all.filter((s) => s.status === 'bench')],
-    ['🚫  Absent', all.filter((s) => s.status === 'absent')],
+  // Row 1: the three role columns with their caps. DPS lists melee, then ranged, each under a small label.
+  const col = (list) => (list.length ? fieldText(list.map(line), limit) : '—');
+  const melee = byRole('melee');
+  const ranged = byRole('ranged');
+  const dps = [
+    ...(melee.length ? [`-# ${config.roles.melee.emoji} melee`, ...melee.map(line)] : []),
+    ...(ranged.length ? [`-# ${config.roles.ranged.emoji} ranged`, ...ranged.map(line)] : []),
   ];
-  for (const [name, list] of others) if (list.length) blocks.push([`${name} — ${list.length}`, fieldText(list.map(line), limit)]);
-  blocks.forEach(([name, value], n) => embed.addFields({ name, value: n < blocks.length - 1 ? `${value}\n​` : value, inline: false }));
+  embed.addFields(
+    { name: `${config.roles.tank.emoji} Tanks ${byRole('tank').length}/${raid.cap_tank}`, value: col(byRole('tank')), inline: true },
+    { name: `${config.roles.healer.emoji} Healers ${byRole('healer').length}/${raid.cap_healer}`, value: col(byRole('healer')), inline: true },
+    { name: `⚔️ DPS ${dpsCount}/${raid.cap_dps}`, value: dps.length ? fieldText(dps, limit) : '—', inline: true },
+  );
+  // Row 2: everyone not on the roster, only the groups that have someone.
+  const others = [
+    ['🤔 Tentative', all.filter((s) => s.status === 'tentative')],
+    ['🪑 Bench', all.filter((s) => s.status === 'bench')],
+    ['🚫 Absent', all.filter((s) => s.status === 'absent')],
+  ].filter(([, list]) => list.length);
+  // (Row 1 is exactly three columns, so Discord starts these on a new row by itself.)
+  for (const [name, list] of others) embed.addFields({ name: `${name} ${list.length}`, value: fieldText(list.map(line), limit), inline: true });
+  // Notes people left, under the columns (📝 marks who).
+  const notes = all.filter((s) => s.note);
+  if (notes.length) {
+    embed.addFields({ name: '📝 Notes', value: fieldText(notes.map((s) => `**${s.name ? plain(s.name, 40) : `<@${s.user_id}>`}:** ${plain(s.note, 120)}`), limit), inline: false });
+  }
 
   // Class breakdown in the footer so leaders can eyeball buffs at a glance.
   const counts = {};
@@ -202,19 +215,21 @@ function casualMessage(raid) {
   const cant = all.filter((s) => s.status === 'absent');
   const live = raid.status === 'open' || raid.status === 'locked';
   const started = inProgress(raid);
-  const who = (s) => `<@${s.user_id}>${s.name ? ` · ${escapeMarkdown(s.name)}` : ''}${s.note ? `\n> *${plain(s.note)}*` : ''}`;
+  const who = (s) => `<@${s.user_id}>${s.note ? ' 📝' : ''}`;
   const desc = [
     whenBlock(raid, started, { host: 'hosted by', past: 'Was', who: 'host' }),
     raid.status === 'open' || raid.status === 'locked' ? `${started ? '⚔️ Happening now' : STATUS_TEXT[raid.status]} — **${going.length} ${raid.flexible ? 'interested' : 'going'}**${maybe.length ? ` · ${maybe.length} maybe` : ''}` : raid.flexible && raid.status === 'done' ? `🕓 Closed — ${going.length} were interested` : STATUS_TEXT[raid.status] || raid.status,
     raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
   ].filter(Boolean).join('\n\n');
   const embed = new EmbedBuilder().setColor(cardColor(raid)).setAuthor({ name: 'Event · anyone welcome' }).setTitle(raid.title)
-    .setDescription(`${desc}\n\u200b`).setFooter({ text: `${TAG} · Event #${raid.id}` });
-  const blocks = [['✅  Going', going], ['🤔  Maybe', maybe], ['🚫  Can\'t make it', cant]].filter(([name, list]) => list.length || name.includes('Going'));
-  blocks.forEach(([name, list], n) => {
-    const value = list.length ? fitLines(list.map(who), { max: 980 }) : '*nobody yet*';
-    embed.addFields({ name: `${name} — ${list.length}`, value: n < blocks.length - 1 ? `${value}\n\u200b` : value });
-  });
+    .setDescription(desc).setFooter({ text: `${TAG} · Event #${raid.id}` });
+  // Side-by-side columns on PC (stacked on phones), like the raid card.
+  const blocks = [['✅ Going', going], ['🤔 Maybe', maybe], ['🚫 Can\'t make it', cant]].filter(([name, list]) => list.length || name.includes('Going'));
+  for (const [name, list] of blocks) {
+    embed.addFields({ name: `${name} — ${list.length}`, value: list.length ? fitLines(list.map(who), { max: 980 }) : '—', inline: true });
+  }
+  const notes = all.filter((s) => s.note);
+  if (notes.length) embed.addFields({ name: '📝 Notes', value: fitLines(notes.map((s) => `<@${s.user_id}>: ${plain(s.note, 120)}`), { max: 980 }), inline: false });
   if (!live) return { embeds: [embed], components: [] };
   const btn = (id, label, style) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
   const questBtn = quests.lookup(raid.title, raid.kind).length ? btn(`q:${raid.id}`, 'Quests', ButtonStyle.Secondary).setEmoji('📜') : null;

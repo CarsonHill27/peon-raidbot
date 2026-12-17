@@ -91,6 +91,14 @@ Swiftstrike Steak has no published recipe yet, so it shows under "No recipe on f
 - **Mats:** recipes for the renamed elixirs and the menu foods are in `src/mats.js`.
 - **Raid guides:** the Dec 14 hotfixes are in, and the guides note that world buffs don't work in raids.
 
+**Compact raid cards (Dec 17).** Raid and dungeon posts are laid out like Raid-Helper:
+- **Header:** a short status line ("8/10 signed · 2 to go").
+- **Columns:** 🛡️ Tanks | 💚 Healers | ⚔️ DPS side by side, with each heading showing its cap (2/2) and DPS split into melee and ranged. Tentative, Bench and Absent go on the next row.
+- **Each line:** class emoji + name, with ⏰ for late, 🔑 for no key and 📝 for a note. The notes themselves sit in one section under the columns.
+- **Casual events:** Going | Maybe | Can't columns.
+
+On PC, Discord shows these as side-by-side columns. On phones it stacks them, so mobile reads as a simple list like before.
+
 **Raid upkeep (Dec 17).**
 - **Nerfs:** the Dec 16 raid nerfs are in every guide (trash −15% health, every boss weaker, The Wild King −60% health, Onyxia −33%).
 - **Prison bosses:** Barrow's three prison bosses have tactics from the first kills.
