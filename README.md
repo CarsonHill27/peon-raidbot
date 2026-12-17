@@ -91,6 +91,13 @@ Swiftstrike Steak has no published recipe yet, so it shows under "No recipe on f
 - **Mats:** recipes for the renamed elixirs and the menu foods are in `src/mats.js`.
 - **Raid guides:** the Dec 14 hotfixes are in, and the guides note that world buffs don't work in raids.
 
+**Raid upkeep (Dec 17).**
+- **Nerfs:** the Dec 16 raid nerfs are in every guide (trash −15% health, every boss weaker, The Wild King −60% health, Onyxia −33%).
+- **Prison bosses:** Barrow's three prison bosses have tactics from the first kills.
+- **Brooch:** fixed. It needs **Honored** with the Watchers (the Intricate Filigree), and only the person forging it needs the rep.
+- **Tests:** a new test fails if any guide section would get cut off by Discord's limit.
+- **Classes:** the Dec 15 class changes (healer buffs, warrior buffs) don't change any consumable picks.
+
 **Enchanting desk (Dec 15).** The desk now covers Forever's enchants, split into Weapon & off-hand / Chest, bracer & gloves / Cloak, boots, shield & neck / Oils:
 - **Changed from Classic:** Major Health is now Major Stamina (+10), Major Mana is now Major Intellect (+10), and the 2H enchant is just "Agility" (+25). Bracer and weapon Healing Power also give spell damage.
 - **New:** the Merchant's Favor formulas, including necklace enchants (Strength +5, Agility +5, Spell Power +6, Healing +11), Bracer Greater Spellpower (+16), Gloves Superior Strength (+15), Arcane/Holy/Natural Power gloves (+20), 2H Spellblasting (+65), Off-Hand Wisdom, Cloak Agility (+5) and Shield Excellent Stamina (+12).
