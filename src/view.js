@@ -78,14 +78,24 @@ function fieldText(lines, limit = 990) {
   return out;
 }
 
+// Who still needs the attunement item, as one line. If nobody on the roster has marked it yet, say that instead of
+// listing everyone.
+function keyLine(rostered, key) {
+  const named = rostered.filter((s) => s.name);
+  const missing = named.filter((s) => !hasAttune(s, key));
+  if (!missing.length) return null;
+  const item = config.attunements[key].item;
+  if (missing.length === named.length) return `🔑 Nobody's marked their ${item} yet — \`/char attune\``;
+  return `🔑 Still need the ${item}: ${cut(missing.map((s) => s.name).join(', '), 300)}`;
+}
+
 function raidMessage(raid) {
   if (raid.kind === 'casual') return casualMessage(raid);
   const all = signups.forRaid(raid.id);
   const key = attuneKey(raid);
-  const marks = (s) => `${s.status === 'late' ? ' · *running late*' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}`;
-  // Columns are narrow on PC (Raid-Helper style), so each line is just class emoji + name (+ ⏰ late, 🔑 no key,
-  // 📝 left a note — the notes themselves are listed under the columns). Character names only: mention pills wrap badly.
-  const tail = (s) => `${s.status === 'late' ? ' ⏰' : ''}${key && s.name && !hasAttune(s, key) ? ' 🔑' : ''}${s.note ? ' 📝' : ''}`;
+  // Columns are narrow on PC (Raid-Helper style), so each line is just class emoji + name (+ ⏰ late, 📝 left a note —
+  // the notes are listed under the columns; who still needs a key is one line up top). Names only: mention pills wrap badly.
+  const tail = (s) => `${s.status === 'late' ? ' ⏰' : ''}${s.note ? ' 📝' : ''}`;
   const full = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${tail(s)}` : `<@${s.user_id}>${tail(s)}`); // plain: bold wraps sooner in a narrow column
   const compact = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${tail(s)}` : `<@${s.user_id}>`);
 
@@ -117,7 +127,7 @@ function build(raid, all, line, limit) {
     deadlineTs && raid.status === 'open' ? `Signups close <t:${deadlineTs}:R>` : null,
     raid.sr_count ? `Soft reserves: ${raid.sr_count} per player · ${srUsers} in so far` : null,
     repeat ? `Repeats ${repeat}` : null,
-    key && rostered.some((s) => s.name && !hasAttune(s, key)) ? `🔑 = still needs the ${config.attunements[key].item}` : null,
+    key ? keyLine(rostered, key) : null,
   ].filter(Boolean);
 
   const desc = [
@@ -135,9 +145,11 @@ function build(raid, all, line, limit) {
   const col = (list) => (list.length ? fieldText(list.map(line), limit) : '—');
   const melee = byRole('melee');
   const ranged = byRole('ranged');
+  // Small italic sub-headings (Discord ignores -# subtext inside embed fields), with a gap between the two groups.
   const dps = [
-    ...(melee.length ? [`-# ${config.roles.melee.emoji} melee`, ...melee.map(line)] : []),
-    ...(ranged.length ? [`-# ${config.roles.ranged.emoji} ranged`, ...ranged.map(line)] : []),
+    ...(melee.length ? ['*Melee*', ...melee.map(line)] : []),
+    ...(melee.length && ranged.length ? ['\u200b'] : []),
+    ...(ranged.length ? ['*Ranged*', ...ranged.map(line)] : []),
   ];
   embed.addFields(
     { name: `${config.roles.tank.emoji} Tanks ${byRole('tank').length}/${raid.cap_tank}`, value: col(byRole('tank')), inline: true },
