@@ -123,7 +123,7 @@ module.exports = {
         Elixirs: ['Elixir of the Mongoose', 'Elixir of Greater Strength', 'Elixir of Greater Agility', 'Elixir of Brute Force', 'Greater Arcane Elixir', 'Arcane Elixir',
           'Elixir of Shadow Power', 'Elixir of Fire Power', 'Elixir of Holy Power', 'Elixir of Frost Power', 'Elixir of Fortitude', 'Elixir of Greater Fortitude', 'Elixir of Greater Defense',
           'Mageblood Elixir', 'Elixir of Greater Intellect', 'Greater Mageblood Elixir', 'Elixir of the Phalanx', 'Elixir of Nature Power',
-          'Greater Cleric\'s Elixir', 'Gift of Arthas'],
+          'Greater Cleric\'s Elixir', 'Elixir of the Owl', 'Gift of Arthas'],
         // Healing potions are First Aid in Forever (anyone can learn them), so they're not on this desk.
         Potions: ['Major Mana Potion', 'Superior Mana Potion', 'Greater Mana Potion', 'Major Rejuvenation Potion',
           'Greater Fire Protection Potion', 'Greater Nature Protection Potion', 'Greater Shadow Protection Potion', 'Greater Frost Protection Potion',
@@ -150,6 +150,7 @@ module.exports = {
         'Elixir of the Phalanx': '+max health and armor — a tank elixir',
         'Elixir of Nature Power': 'New in Forever: +Nature spell damage',
         'Greater Cleric\'s Elixir': '+healing',
+        'Elixir of the Owl': '+25 Intellect and +2% crit · 30 min · healers & casters (only one crit elixir counts)',
         'Gift of Arthas': 'Enemies that hit you take more damage — tanks',
         'Major Frenzy Potion': '+attack power for a fight (shares the potion cooldown)',
         'Major Spellblasting Potion': '+spell damage for a fight (shares the potion cooldown)',
@@ -212,7 +213,8 @@ module.exports = {
           'Enchant Boots - Minor Speed', 'Enchant Boots - Greater Agility', 'Enchant Boots - Greater Stamina', 'Enchant Boots - Spirit',
           'Enchant Shield - Excellent Stamina', 'Enchant Shield - Greater Stamina', 'Enchant Necklace - Strength', 'Enchant Necklace - Agility',
           'Enchant Necklace - Spell Power', 'Enchant Necklace - Healing Power'],
-        Oils: ['Wizard Oil', 'Lesser Mana Oil', 'Brilliant Wizard Oil', 'Brilliant Mana Oil'],
+        // Brilliant Wizard/Mana Oil are left off: their formulas need Zandalar Tribe rep (Zul'Gurub), which isn't in Forever yet.
+        Oils: ['Wizard Oil', 'Lesser Mana Oil'],
       },
       info: {
         'Enchant Weapon - Crusader': 'Chance on hit: heals you and gives +100 Strength for 15 sec',
@@ -256,10 +258,8 @@ module.exports = {
         'Enchant Necklace - Agility': 'New: +5 Agility',
         'Enchant Necklace - Spell Power': 'New: +6 spell power',
         'Enchant Necklace - Healing Power': 'New: +11 healing, +4 spell damage',
-        'Wizard Oil': 'Spell damage on your weapon · 30 min · the budget caster oil',
-        'Lesser Mana Oil': 'Mana regen on your weapon · 30 min · the budget healer oil',
-        'Brilliant Wizard Oil': 'More spell damage + spell crit · 30 min · pricey (Large Brilliant Shards)',
-        'Brilliant Mana Oil': 'More mana regen + healing · 30 min · pricey (Large Brilliant Shards)',
+        'Wizard Oil': 'Spell damage on your weapon · 30 min · the caster oil (Brilliant needs Zul\'Gurub rep)',
+        'Lesser Mana Oil': 'Mana regen on your weapon · 30 min · the healer oil (Brilliant needs Zul\'Gurub rep)',
       },
     },
     Blacksmithing: {

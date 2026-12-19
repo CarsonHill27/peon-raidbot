@@ -4,15 +4,17 @@
 //
 // raidFlask: the new Natural Flasks (+60 Stamina everywhere, plus a bonus that only works in Hyjal Summit, Barrow Deeps and
 // Mount Hyjal (Aggression +4% crit, Accuracy +5% hit, Precision −5% dodged/parried, Swiftness +5% haste).
+// No Brilliant oils: both formulas need Zandalar Tribe rep, which comes from Zul'Gurub — not in Forever yet (Dec 2026).
+// Put them back in the weapon slots if ZG comes out.
 const link = (name) => `https://www.wowhead.com/forever/search?q=${encodeURIComponent(name)}`;
 
 const HEALER = {
   role: 'healer',
   flask: ['Flask of Distilled Wisdom'],
   raidFlask: 'Flask of Natural Aggression or Flask of Natural Swiftness',
-  elixirs: ['Greater Mageblood Elixir', 'Greater Cleric\'s Elixir'],
+  elixirs: ['Greater Mageblood Elixir', 'Greater Cleric\'s Elixir', 'Elixir of the Owl (+25 Int, +2% crit on heals — stacks with both)'],
   food: ['Sage\'s Tea'],
-  weapon: ['Brilliant Mana Oil'],
+  weapon: ['Lesser Mana Oil'],
   potions: ['Major Mana Potion'],
   extras: ['Demonic Rune', 'Dark Rune', 'Cerebral Cortex Compound'],
 };
@@ -20,9 +22,9 @@ const CASTER = (school) => ({
   role: 'caster',
   flask: ['Flask of Supreme Power'],
   raidFlask: 'Flask of Natural Accuracy (if you\'re short on hit — Supreme Power is still the bigger number)',
-  elixirs: ['Greater Arcane Elixir', ...school, 'Greater Mageblood Elixir (stacks — mana regen is its own slot)'],
+  elixirs: ['Greater Arcane Elixir', ...school, 'Elixir of the Owl (+25 Int, +2% crit — its own slot)', 'Greater Mageblood Elixir (stacks — mana regen is its own slot)'],
   food: ['Lobster Stew', 'Baked Salmon'],
-  weapon: ['Brilliant Wizard Oil'],
+  weapon: ['Wizard Oil'],
   potions: ['Major Mana Potion', 'Major Spellblasting Potion'],
   extras: ['Demonic Rune', 'Cerebral Cortex Compound'],
 });
@@ -66,7 +68,7 @@ const builds = {
     extras: ['Ground Scorpok Assay', 'Demonic Rune', 'Goblin Sapper Charge (engineers)'],
   },
   mage: { label: 'Mage', cls: 'Mage', ...CASTER(['Elixir of Fire Power (fire — small, +10)', 'Elixir of Frost Power (frost)']), extras: ['Demonic Rune', 'Cerebral Cortex Compound', 'Mana gems (conjure your own)'] },
-  warlock: { label: 'Warlock', cls: 'Warlock', ...CASTER(['Elixir of Shadow Power', 'Elixir of Fire Power (fire builds — small, +10)']), weapon: ['Brilliant Wizard Oil', 'Major Spellstone or Major Firestone'], food: ['Baked Salmon'], extras: ['Demonic Rune', 'Major Healthstone'] },
+  warlock: { label: 'Warlock', cls: 'Warlock', ...CASTER(['Elixir of Shadow Power', 'Elixir of Fire Power (fire builds — small, +10)']), weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'], food: ['Baked Salmon'], extras: ['Demonic Rune', 'Major Healthstone'] },
   priest_shadow: { label: 'Priest — Shadow', cls: 'Priest', ...CASTER(['Elixir of Shadow Power']), food: ['Baked Salmon'] },
   priest_heal: { label: 'Priest — Holy / Discipline', cls: 'Priest', ...HEALER },
   druid_balance: { label: 'Druid — Balance', cls: 'Druid', ...CASTER(['Elixir of Nature Power']), food: ['Lobster Stew'] },
@@ -83,7 +85,7 @@ const builds = {
   druid_resto: { label: 'Druid — Restoration', cls: 'Druid', ...HEALER },
   paladin_holy: { label: 'Paladin — Holy', cls: 'Paladin', ...HEALER },
   paladin_prot: {
-    label: 'Paladin — Protection', cls: 'Paladin', ...TANK(['Brilliant Wizard Oil (spell power drives Prot threat)']),
+    label: 'Paladin — Protection', cls: 'Paladin', ...TANK(['Wizard Oil (spell power drives Prot threat)']),
     flask: ['Flask of the Titans', 'Flask of Supreme Power (more threat)'],
     elixirs: ['Elixir of the Phalanx', 'Greater Arcane Elixir', 'Gift of Arthas', 'Elixir of the Mongoose (dodge)'],
     food: ['Baked Salmon', 'Dragonbreath Chili'],

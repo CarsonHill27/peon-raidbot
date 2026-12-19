@@ -75,6 +75,7 @@ const G = 'G1';
     Health: ['Elixir of the Phalanx', 'Elixir of Greater Fortitude', 'Elixir of Fortitude', 'Elixir of Lesser Fortitude'],
     Armor: ['Elixir of the Phalanx', 'Elixir of Greater Defense'],
     'Mana regen': ['Greater Mageblood Elixir', 'Mageblood Elixir'],
+    Crit: ['Elixir of the Mongoose', 'Elixir of the Grizzly', 'Elixir of the Owl', 'Elixir of Sages', 'Elixir of the Whale'],
     Fire: ['Elixir of Fire Power', 'Elixir of Holy Power'],
   };
   for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) {
@@ -82,6 +83,10 @@ const G = 'G1';
     const names = [...l.elixirs, ...l.extras].map((x) => x.replace(/\s*\(.*\)$/, ''));
     for (const [g, members] of Object.entries(groups)) assert.ok(names.filter((n) => members.includes(n)).length <= 1, `${key} ${tier}: two ${g} items`);
   }
+  // crit elixir on healers + casters (its own slot); one crit elixir max; no Brilliant oils anywhere (Zandalar rep is locked)
+  for (const key of ['priest_heal', 'druid_resto', 'paladin_holy', 'shaman_resto', 'mage']) assert.ok(cons.listFor(key).elixirs.some((x) => x.startsWith('Elixir of the Owl')), `${key}: Owl`);
+  for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) assert.ok(!JSON.stringify(cons.listFor(key, tier)).includes('Brilliant'), `${key} ${tier}: Brilliant oil`);
+  assert.ok(!JSON.stringify(config.commissions.Enchanting.menu).includes('Brilliant') && config.commissions.Alchemy.info['Elixir of the Owl']);
   assert.ok(cons.listFor('priest_heal', 'budget').elixirs.some((x) => x.startsWith('Greater Cleric')) && cons.rules[0].includes('stack if they give different stats'));
   assert.ok(prep.consumesMessage(G, 'priest_heal').embeds[0].toJSON().title.includes('🏆 Full'), 'full is the default');
   const bh = prep.consumesMessage(G, 'priest_heal', { tier: 'budget' }).embeds[0].toJSON();
