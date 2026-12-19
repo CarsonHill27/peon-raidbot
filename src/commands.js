@@ -224,7 +224,7 @@ const consumesCmd = new SlashCommandBuilder().setName('consumes').setDescription
   .addStringOption((o) => o.setName('build').setDescription('Class and spec (default: your main)')
     .addChoices(...Object.entries(require('./consumes').builds).map(([k, b]) => ({ name: b.label, value: k }))))
   .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: just you)'))
-  .addBooleanOption((o) => o.setName('full').setDescription('The full list with flasks, for progression (default: the budget list)'));
+  .addBooleanOption((o) => o.setName('budget').setDescription('The cheap list instead — no flasks (default: the full list)'));
 
 const help = new SlashCommandBuilder().setName('help').setDescription('What this bot can do');
 

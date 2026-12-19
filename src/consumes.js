@@ -1,5 +1,5 @@
 // Raid consumables per class and spec for WoW: Forever, with Wowhead links. Shown by the "My consumes" button on raid
-// posts and /consumes. Two tiers: 💰 budget (the default, further down) and 🏆 full (these `builds`). Built from Wowhead's Forever consumables guide and swingtimer.com's Forever sims (Dec 2026) —
+// posts and /consumes. Two tiers: 🏆 full (these `builds` — the default since Dec 19) and 💰 budget (further down). Built from Wowhead's Forever consumables guide and swingtimer.com's Forever sims (Dec 2026) —
 // edit freely as the guild learns what works.
 //
 // raidFlask: the new Natural Flasks (+60 Stamina everywhere, plus a bonus that only works in Hyjal Summit, Barrow Deeps and
@@ -111,11 +111,11 @@ const builds = {
   shaman_resto: { label: 'Shaman — Restoration', cls: 'Shaman', ...HEALER },
 };
 
-// ---------- 💰 the budget lists (the default) ----------
+// ---------- 💰 the budget lists (a toggle; 🏆 full is the default) ----------
 // "Good enough" consumables a small guild can actually keep up with: cheap on the auction house, or a trainer/vendor
-// recipe our crafters can learn, or free (healthstones, runes, poisons, mana gems). US Alliance AH, Dec 13 (after the
-// Dec 11 recipe cuts): flasks ~24–32g each (were 35–60g) — still most of a night's bill; Major Mana ~1.9g, Greater
-// Arcane ~1.9g, Greater Mageblood ~1.3g, Mongoose ~90s, Wizard Oil ~40s; raid food is pennies, stones ~8s.
+// recipe our crafters can learn, or free (healthstones, runes, poisons, mana gems). Prices: flasks were 35–60g on
+// raid day (Dec 9), ~24–32g after the Dec 11 recipe cuts, and ~19–22g on the Americas AH by Dec 18 after the Dec 17
+// hotfix doubled herbs per node (Natural flasks ~29–37g) — cheap enough that 🏆 full is now the default.
 // No flask on budget nights (they need Black Lotus) — the 🏆 full list (above) has them for progression bosses.
 // Grindable-but-free stays in: Juju (Winterspring), the Blasted Lands buffs (repeatable quests), Winterfall Firewater,
 // runes, sappers for our engineers. What's cut is the stuff that's pricey for what it gives.
@@ -175,8 +175,10 @@ const forRaid = {
   onyxia: { potions: ['Greater Fire Protection Potion (Onyxia — cheap, ~1g)'] },
 };
 const tiers = { budget: '💰 Budget', full: '🏆 Full' };
+// Which list everything opens on. Full since Dec 19 (flasks got cheap); flip to 'budget' if prices climb again.
+const defaultTier = 'full';
 // One build's list for a tier. Budget nights: no flask.
-const listFor = (key, tier = 'budget', kind = null) => {
+const listFor = (key, tier = defaultTier, kind = null) => {
   const b = builds[key];
   if (!b) return null;
   const base = tier === 'full' ? b : { ...b, flask: [], raidFlask: null, ...budget[key] };
@@ -186,7 +188,7 @@ const listFor = (key, tier = 'budget', kind = null) => {
   for (const [cat, items] of Object.entries(extra)) out[cat] = [...new Set([...(out[cat] || []), ...items])];
   return out;
 };
-const budgetRule = 'Cheap stuff, recipes our crafters can learn from a trainer or vendor, and free stuff you farm (Juju, Blasted Lands buffs, firewater, runes). **No flask** — save those for progression bosses (still ~25–30g each, most of the bill).';
+const budgetRule = 'Cheap stuff, recipes our crafters can learn from a trainer or vendor, and free stuff you farm (Juju, Blasted Lands buffs, firewater, runes). **No flask** — for nights when gold is tight.';
 
 // Which list fits a character.
 function buildFor(cls, spec, role) {
@@ -247,7 +249,7 @@ function sourceOf(name, cat) {
 
 // Adds up everyone's list: one line per item with how many people use it and a rough total for the night.
 // Only the main flask counts (the others in a list are alternatives). `people`: [{ class, spec, role, name }].
-function shoppingList(people, tier = 'budget', kind = null) {
+function shoppingList(people, tier = defaultTier, kind = null) {
   const items = new Map();
   for (const p of people) {
     const b = listFor(buildFor(p.class, p.spec, p.role), tier, kind);
@@ -265,4 +267,4 @@ function shoppingList(people, tier = 'budget', kind = null) {
     .sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));
 }
 
-module.exports = { builds, budget, forRaid, tiers, listFor, budgetRule, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };
+module.exports = { builds, budget, forRaid, tiers, defaultTier, listFor, budgetRule, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };

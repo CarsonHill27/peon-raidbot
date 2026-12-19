@@ -1,5 +1,5 @@
 // What we know about each WoW: Forever raid. Shown by the "Raid guide" button on raid posts and /raidguide.
-// Updated Dec 17, 2026, after the Dec 16 hotfixes (big raid nerfs) and the first prison-boss kills. Add what the guild learns to `tips` and fix anything that turns
+// Updated Dec 19, 2026, after the Dec 16–18 hotfixes and the first prison-boss kills. Add what the guild learns to `tips` and fix anything that turns
 // out wrong. Sources: Blizzard's hotfix notes, Warcraft Tavern, wowcalc.net, wowhandbook.com, conquestcapped.com,
 // method.gg, kami-labs.fr, Icy Veins.
 const WH = 'https://www.wowhead.com/forever';
@@ -7,7 +7,7 @@ const WH = 'https://www.wowhead.com/forever';
 module.exports = {
   barrow: {
     name: 'Barrow Deeps',
-    updated: 'Dec 17 (after the Dec 16 nerfs)',
+    updated: 'Dec 19 (after the Dec 16–18 hotfixes)',
     blurb: 'The ancient night elf prison beneath Mount Hyjal where Illidan was held for 10,000 years.',
     size: 10, level: 60, comp: '2 tanks · 2 healers · 6 dps',
     entrances: [
@@ -50,13 +50,14 @@ module.exports = {
       'The **Natural Flasks** give +60 Stamina anywhere, plus a big bonus inside Barrow Deeps, Hyjal Summit and Mount Hyjal: Aggression +4% crit, Accuracy +5% hit, Precision 5% less dodged/parried, Swiftness +5% haste.',
       'World buffs (Dire Maul tributes, Darkmoon fortunes) don\'t work inside raids — skip them.',
       'Raid gear rewards were buffed a little on Dec 14. Tier tokens are shared: **Harbinger** (Warrior, Shaman, Warlock) · **Sentinel** (Paladin, Rogue, Priest) · **Warden** (Hunter, Mage, Druid). Tier 1 is spread across all three raids.',
-      'Clearing all 8 bosses = **Conqueror of the Deeps** (1 Legacy Point).',
+      'Died inside? In ghost form, talk to the **Fallen Warden** by the Winterspring entrance to get teleported to the Mount Hyjal entrance.',
+      'Clearing all 8 bosses = **Conqueror of the Deeps** (1 Legacy Point — the Del\'lynar/Sonya credit bug was fixed Dec 17).',
     ],
     links: [['Warcraft Tavern', 'https://www.warcrafttavern.com/forever/guides/barrow-deeps/'], ['Method boss guides', 'https://www.method.gg/wow-forever/raids/the-barrow-deeps/chillhowl'], ['Wowhead overview', `${WH}/guide/raids/barrow-deeps-overview`]],
   },
   hyjal: {
     name: 'Hyjal Summit',
-    updated: 'Dec 17 (after the Dec 16 nerfs)',
+    updated: 'Dec 19 (after the Dec 16–18 hotfixes)',
     blurb: 'The peak of Mount Hyjal by the World Tree Nordrassil — a new raid, not the Burning Crusade one, so old strats don\'t apply.',
     size: 20, level: 60, comp: '3 tanks · 5 healers · 12 dps (fixed at 20 — it doesn\'t scale)',
     entrances: [
@@ -79,16 +80,16 @@ module.exports = {
       ] },
       { name: 'Southern Peaks (south)', bosses: [
         '**Anara Chillwind** — marked players to the edge for dispels (only 3 marks now), spread for Starfall, run from Singularity',
-        '**Elder Minderel** — out of Lunar Rage; save fire damage for when Crystallize freezes him',
+        '**Elder Minderel** — healing Ala\'ro starts the fight; out of Lunar Rage; save fire damage for when Crystallize freezes him',
         '**Tracker Stillwind** — face him away, step out of the Multi-Shot cone, avoid Freezing Traps (no more Thrash or Biting Chill)',
       ] },
       { name: 'Finale — back on The Rootspire', note: 'after all three wings', bosses: [
         '**Council of Thorns** — one tank per druid; stop DPS on Barkskin; leave Hurricane quickly (slower, weaker now); Lady Starsong\'s spells can\'t be line-of-sighted any more',
         '**Nythus the Dreambound** — healing cooldown after each Breath of Decay; save DPS cooldowns for Dreamless Waking',
-        '**The Wild King** — answer Dire Laceration right away; leave Assimilation pools at once (60% less health since Dec 16)',
+        '**The Wild King** — answer Dire Laceration right away; leave Assimilation pools at once (40% less health since Dec 16)',
       ] },
     ],
-    orderNote: 'Layout and tactics from wowcalc.net and Warcraft Tavern. Dec 10: −25% melee raid-wide; Bandalar, Anara and Ancient of Decay −20% health. Dec 14: the Underdusk Frenzy trash hits much softer. **Dec 16**: trash −15% health/−10% melee and every boss nerfed — Time-Lost Battalion −40% health, Ancient of Decay −35%, Sylvestris −30%, Tracker Stillwind −30%, The Wild King −60%.',
+    orderNote: 'Layout and tactics from wowcalc.net and Warcraft Tavern. Dec 10: −25% melee raid-wide; Bandalar, Anara and Ancient of Decay −20% health. Dec 14: the Underdusk Frenzy trash hits much softer. **Dec 16**: trash −15% health/−10% melee and every boss nerfed — Time-Lost Battalion −40% health, Ancient of Decay −35%, Sylvestris −30%, Tracker Stillwind −30%, The Wild King −40%.',
     reputation: [
       '**Guardians of Hyjal**: 275 rep per boss; trash rep stops at Friendly. Revered unlocks a second **Rousing Seed Pod** (lets you wear two Artisan\'s Tier pieces).',
       'Quests: **The Gods of the Summit** (+200 Cenarion Circle, +200 Guardians of Hyjal) and **The Wild King Must Die** (+200 Guardians of Hyjal) — the second gives no reward right now; Blizzard says it\'ll be fixed and people who finish it early get compensated.',
