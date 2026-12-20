@@ -66,7 +66,7 @@ async function doSync(client, raidId) {
   let fresh = false;
   if (!role) {
     try {
-      role = await guild.roles.create({ name: roleName(raid), color: config.squadRoles?.color, mentionable: true, hoist: false,
+      role = await guild.roles.create({ name: roleName(raid), colors: { primaryColor: config.squadRoles?.color ?? 0x3498db }, mentionable: true, hoist: false,
         reason: `Sign-up role for event #${raid.id}` });
     } catch (e) {
       console.warn(`Couldn't create a sign-up role for #${raid.id}:`, e.message);
