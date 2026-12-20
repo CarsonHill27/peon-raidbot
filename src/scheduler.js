@@ -10,7 +10,9 @@ async function sendReminder(client, raid, minutes, firstOne) {
   if (!people.length) return;
   try {
     const ch = await client.channels.fetch(chatChannelId(raid));
-    const parts = chunk(people.map((s) => `<@${s.user_id}>`));
+    // One ping for the whole group via the temporary sign-up role; falls back to @-ing each person.
+    const role = require('./raidroles').mention(raid);
+    const parts = role ? [role] : chunk(people.map((s) => `<@${s.user_id}>`));
     await ch.send(`⏰ **${raid.title}** starts <t:${raid.start_ts}:R>! ${minutes >= 45 ? 'Sort your consumables and repairs.' : 'Get online and head to the entrance.'}${raid.voice_channel_id ? ` Voice: <#${raid.voice_channel_id}>` : ''} ${view.raidLink(raid)}\n${parts[0]}`);
     for (const p of parts.slice(1)) await ch.send(p);
   } catch (e) {
@@ -43,6 +45,8 @@ async function tick(client) {
         await finishRaid(client, raid);
         continue;
       }
+      // 1a. Sign-up role safety net: catches sign-ups changed by commands that don't redraw the card. No-op if nothing changed.
+      await require('./raidroles').sync(client, raid.id);
       // 1b. Start time just passed → redraw the card so it shows "In progress" and the Finished button.
       if (!raid.started && roster.inProgress(raid, t)) {
         raids.update(raid.id, { started: 1 });
@@ -89,6 +93,7 @@ function start(client) {
   // Commission desk: keep the board current and post it if it's missing.
   require('./commissions').start(client);
   require('./rosterboard').start(client);
+  require('./raidroles').start(client).catch((e) => console.warn('Sign-up role startup failed:', e.message));
   require('./level60').start(client).catch((e) => console.warn('Level 60 role setup failed:', e.message));
   // Calendars get a full refresh on startup in case anything changed while the bot was off.
   for (const s of settings.withCalendar()) updateCalendar(client, s.guild_id);

@@ -37,6 +37,8 @@ const setTimeBtn = (raid) => new ButtonBuilder().setCustomId(`when:${raid.id}`).
 const classEmoji = (cls) => config.classes[cls]?.emoji || '❔';
 const roleEmoji = (role) => config.roles[role]?.emoji || '❔';
 const hasAttune = (s, key) => (s.attunes || '').split(',').includes(key);
+// "📣 Ping everyone signed up: @role" — the temporary sign-up role (src/raidroles.js). Mentions in embeds never ping.
+const squadLine = (raid) => { const m = require('./raidroles').mention(raid); return m ? `📣 Ping everyone signed up: ${m}` : null; };
 const attuneKey = (raid) => config.raids[raid.kind]?.attune;
 const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 // Text players typed (notes, item names): one line, and any * _ ~ ` can't accidentally turn into formatting.
@@ -128,6 +130,7 @@ function build(raid, all, line, limit) {
     raid.sr_count ? `Soft reserves: ${raid.sr_count} per player · ${srUsers} in so far` : null,
     repeat ? `Repeats ${repeat}` : null,
     key ? keyLine(rostered, key) : null,
+    squadLine(raid),
   ].filter(Boolean);
 
   const desc = [
@@ -231,6 +234,7 @@ function casualMessage(raid) {
   const desc = [
     whenBlock(raid, started, { host: 'hosted by', past: 'Was', who: 'host' }),
     raid.status === 'open' || raid.status === 'locked' ? `${started ? '⚔️ Happening now' : STATUS_TEXT[raid.status]} — **${going.length} ${raid.flexible ? 'interested' : 'going'}**${maybe.length ? ` · ${maybe.length} maybe` : ''}` : raid.flexible && raid.status === 'done' ? `🕓 Closed — ${going.length} were interested` : STATUS_TEXT[raid.status] || raid.status,
+    squadLine(raid),
     raid.notes ? `> 📝 ${raid.notes.replace(/\n/g, '\n> ')}` : null,
   ].filter(Boolean).join('\n\n');
   const embed = new EmbedBuilder().setColor(cardColor(raid)).setAuthor({ name: 'Event · anyone welcome' }).setTitle(raid.title)

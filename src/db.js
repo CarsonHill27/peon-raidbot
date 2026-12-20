@@ -219,6 +219,7 @@ addMissingColumns('characters', { prof_gear: "TEXT NOT NULL DEFAULT ''" }); // s
 db.exec("UPDATE characters SET prof_set=1 WHERE prof_set=0 AND professions <> ''");
 addMissingColumns('raids', { flexible: 'INTEGER NOT NULL DEFAULT 0' }); // 1 = "whenever": no time yet, gauging interest
 addMissingColumns('raids', { flex_day: 'INTEGER' }); // "sunday whenever": the day (start, unix seconds) is set, the time isn't
+addMissingColumns('raids', { squad_role_id: 'TEXT', squad_given: "TEXT NOT NULL DEFAULT ''" }); // the temporary "who's signed up" role, and who has it
 addMissingColumns('guild_settings', {
   raid_channel_id: 'TEXT', dungeon_channel_id: 'TEXT', chat_channel_id: 'TEXT', professions_channel_id: 'TEXT', professions_panel_id: 'TEXT', commissions_channel_id: 'TEXT', commissions_panel_id: 'TEXT',
   orders_forum_id: 'TEXT', orders_board_id: 'TEXT', archive_channel_id: 'TEXT', wishlist_post_id: 'TEXT', wishlist_msg_id: 'TEXT',
@@ -316,7 +317,7 @@ const raids = {
   // Only the listed columns can be changed this way.
   update: (id, fields) => {
     const ok = ['message_id', 'thread_id', 'event_id', 'title', 'start_ts', 'duration_min', 'size', 'cap_tank', 'cap_healer', 'cap_dps',
-      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started', 'voice_channel_id', 'quests_msg_id', 'flexible', 'flex_day'];
+      'status', 'notes', 'repeat_days', 'deadline_min', 'deadline_done', 'sr_count', 'mention_role_id', 'reminded', 'leader_id', 'started', 'voice_channel_id', 'quests_msg_id', 'flexible', 'flex_day', 'squad_role_id', 'squad_given'];
     const keys = Object.keys(fields).filter((k) => ok.includes(k));
     if (!keys.length) return;
     db.prepare(`UPDATE raids SET ${keys.map((k) => `${k}=@${k}`).join(', ')} WHERE id=@id`).run({ ...fields, id });
@@ -324,6 +325,7 @@ const raids = {
   upcoming: (g) => db.prepare(`SELECT * FROM raids WHERE guild_id=? AND status IN ${LIVE} ORDER BY (flexible AND flex_day IS NULL), start_ts`).all(g), // open-ended "whenever" posts last; "sunday whenever" sorts by its day
   recent: (g, limit = 25) => db.prepare("SELECT * FROM raids WHERE guild_id=? AND status != 'cancelled' ORDER BY start_ts DESC LIMIT ?").all(g, limit),
   live: () => db.prepare(`SELECT * FROM raids WHERE status IN ${LIVE} ORDER BY start_ts`).all(),
+  withSquadRole: () => db.prepare('SELECT * FROM raids WHERE squad_role_id IS NOT NULL').all(),
   // Other posts of the same raid in the same lockout week where this character already has a spot.
   sameLockout: (raid, charId, from, to) =>
     db.prepare(`SELECT r.* FROM raids r JOIN signups s ON s.raid_id = r.id

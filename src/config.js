@@ -17,6 +17,10 @@ module.exports = {
   // Raids are marked finished this many minutes after start unless a duration is given on the post.
   defaultDurationMinutes: 180,
 
+  // Temporary sign-up roles: everyone signed up for an event (roster, bench, tentative/maybe — not "absent") gets a
+  // pingable role like "📣 Barrow Deeps · Sun 12/21". It's deleted when the event finishes or is cancelled.
+  squadRoles: { enabled: true, color: 0x3498db },
+
   // Weekly raid reset, in the timezone above. weekday: 1 = Monday … 7 = Sunday.
   // Used only to warn people who sign the same character into the same raid twice in one lockout.
   // Blizzard hasn't published the exact Forever reset time yet — adjust if this guess is off.

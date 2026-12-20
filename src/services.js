@@ -107,6 +107,7 @@ async function refreshRaid(client, raidId) {
   const raid = raids.get(raidId);
   if (!raid) return;
   touchCalendar(client, raid.guild_id);
+  require('./raidroles').sync(client, raidId); // the temporary sign-up role (not awaited — role calls can be slow)
   if (!raid.message_id) return;
   try {
     const channel = await client.channels.fetch(raid.channel_id);
@@ -142,6 +143,7 @@ function eventPlace(raid) {
 // Cancels a raid whose post no longer exists (deleted by hand). No pings — whoever deleted it meant to.
 async function dropRaid(client, raid, why) {
   raids.update(raid.id, { status: 'cancelled', repeat_days: 0, message_id: null });
+  require('./raidroles').sync(client, raid.id);
   await syncEvent(client, raid, 'delete');
   touchCalendar(client, raid.guild_id);
   await log(client, raid.guild_id, `🗑️ #${raid.id} ${raid.title} was cancelled because ${why}`);
@@ -262,6 +264,7 @@ async function createRaid(client, row, { signLeader = false } = {}) {
   raid = raids.get(id);
   await syncEvent(client, raid, 'upsert');
   touchCalendar(client, raid.guild_id);
+  require('./raidroles').sync(client, raid.id); // the leader (and anyone else already on it) gets the sign-up role
 
   // Signups live in the recruitment channels; the LFG chat gets a short heads-up that links to the new post.
   const chatId = settings.get(raid.guild_id).chat_channel_id;

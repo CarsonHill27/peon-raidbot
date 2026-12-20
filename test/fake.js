@@ -46,7 +46,14 @@ function makeWorld() {
     events: [],
     roles: {
       cache: new Collection(),
-      create: async ({ name }) => { const r = { id: nextId(), name, toString() { return `<@&${this.id}>`; } }; guild.roles.cache.set(r.id, r); return r; },
+      create: async ({ name, ...rest }) => {
+        const r = { id: nextId(), name, ...rest, toString() { return `<@&${this.id}>`; },
+          setName: async (n) => { r.name = n; return r; },
+          // deleting a role takes it off everyone, like Discord does
+          delete: async () => { guild.roles.cache.delete(r.id); r.deleted = true; for (const u of users.values()) u.member.roles.cache.delete(r.id); } };
+        guild.roles.cache.set(r.id, r); return r;
+      },
+      fetch: async (id) => (id ? guild.roles.cache.get(id) || null : guild.roles.cache),
     },
     members: { fetch: async (id) => user(id).member },
     scheduledEvents: {

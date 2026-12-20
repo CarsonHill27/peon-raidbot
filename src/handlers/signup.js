@@ -46,6 +46,7 @@ async function signupButton(i) {
     const result = roster.signUp(raid, i.user.id, myChars[0] || null, wanted);
     await i.update(view.raidMessage(raids.get(raid.id)));
     touchCalendar(i.client, raid.guild_id);
+    require('../raidroles').sync(i.client, raid.id);
     await log(i.client, raid.guild_id, `📋 <@${i.user.id}> → **${{ confirmed: 'going', tentative: 'maybe', absent: 'can\'t make it' }[result.status] || result.status}** on #${raid.id} ${raid.title}`);
     return undefined;
   }
@@ -63,6 +64,7 @@ async function signupButton(i) {
 
   await i.update(view.raidMessage(raids.get(raid.id)));
   touchCalendar(i.client, raid.guild_id);
+  require('../raidroles').sync(i.client, raid.id); // sign-up role on/off
   await announcePromotions(i.client, raid, result.promoted);
   await log(i.client, raid.guild_id, `📋 <@${i.user.id}> → **${STATUS_WORD[result.status]}**${c ? ` (${c.name})` : ''} on #${raid.id} ${raid.title}`);
 
@@ -82,6 +84,7 @@ async function leaveButton(i) {
   reserves.clear(raid.id, i.user.id);
   await i.update(view.raidMessage(raids.get(raid.id)));
   touchCalendar(i.client, raid.guild_id);
+  require('../raidroles').sync(i.client, raid.id); // sign-up role on/off
   await announcePromotions(i.client, raid, promoted);
   await log(i.client, raid.guild_id, `📋 <@${i.user.id}> removed their signup from #${raid.id} ${raid.title}`);
 }
