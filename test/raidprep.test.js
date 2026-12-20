@@ -87,6 +87,11 @@ const G = 'G1';
   for (const key of ['priest_heal', 'druid_resto', 'paladin_holy', 'shaman_resto', 'mage']) assert.ok(cons.listFor(key).elixirs.some((x) => x.startsWith('Elixir of the Owl')), `${key}: Owl`);
   for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) assert.ok(!JSON.stringify(cons.listFor(key, tier)).includes('Brilliant'), `${key} ${tier}: Brilliant oil`);
   assert.ok(!JSON.stringify(config.commissions.Enchanting.menu).includes('Brilliant') && config.commissions.Alchemy.info['Elixir of the Owl']);
+  // the "these all stack" note sits at the top of every Elixirs box, both tiers
+  for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) {
+    const f = prep.consumesMessage(G, key, { tier }).embeds[0].toJSON().fields.find((x) => x.name === '⚗️ Elixirs');
+    assert.ok(f.value.startsWith('✅ **These all stack**'), `${key} ${tier}: stack note`);
+  }
   assert.ok(cons.listFor('priest_heal', 'budget').elixirs.some((x) => x.startsWith('Greater Cleric')) && cons.rules[0].includes('stack if they give different stats'));
   assert.ok(prep.consumesMessage(G, 'priest_heal').embeds[0].toJSON().title.includes('🏆 Full'), 'full is the default');
   const bh = prep.consumesMessage(G, 'priest_heal', { tier: 'budget' }).embeds[0].toJSON();

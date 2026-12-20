@@ -60,7 +60,8 @@ function consumesMessage(g, key, { who = null, pick = true, tier = cons.defaultT
     e.addFields({ name, value: view.cut([items?.length ? list(items) : null, extra].filter(Boolean).join('\n'), 1024), inline: true });
   };
   field('🧪 Flask', b.flask, b.raidFlask ? `-# In Hyjal & Barrow: ${linked(b.raidFlask)}` : tier === 'full' ? null : '-# Skip it tonight — flasks are on the 🏆 full list.');
-  field('⚗️ Elixirs', b.elixirs);
+  // The ✅ note goes first so nobody has to guess whether the elixirs overlap (-# doesn't render inside fields).
+  if (b.elixirs?.length) e.addFields({ name: '⚗️ Elixirs', value: view.cut(`${cons.elixirNote}\n${list(b.elixirs)}`, 1024), inline: true });
   field('🍖 Food', b.food);
   field('🗡️ Weapon', b.weapon);
   field('💊 Potions', b.potions);

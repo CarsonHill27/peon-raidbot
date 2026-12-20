@@ -12,7 +12,7 @@ const HEALER = {
   role: 'healer',
   flask: ['Flask of Distilled Wisdom'],
   raidFlask: 'Flask of Natural Aggression or Flask of Natural Swiftness',
-  elixirs: ['Greater Mageblood Elixir', 'Greater Cleric\'s Elixir', 'Elixir of the Owl (+25 Int, +2% crit on heals — stacks with both)'],
+  elixirs: ['Greater Mageblood Elixir', 'Greater Cleric\'s Elixir', 'Elixir of the Owl (+25 Int, +2% crit — counts for heals)'],
   food: ['Sage\'s Tea'],
   weapon: ['Lesser Mana Oil'],
   potions: ['Major Mana Potion'],
@@ -22,7 +22,7 @@ const CASTER = (school) => ({
   role: 'caster',
   flask: ['Flask of Supreme Power'],
   raidFlask: 'Flask of Natural Accuracy (if you\'re short on hit — Supreme Power is still the bigger number)',
-  elixirs: ['Greater Arcane Elixir', ...school, 'Elixir of the Owl (+25 Int, +2% crit — its own slot)', 'Greater Mageblood Elixir (stacks — mana regen is its own slot)'],
+  elixirs: ['Greater Arcane Elixir', ...school, 'Elixir of the Owl (+25 Int, +2% crit)', 'Greater Mageblood Elixir (mana regen)'],
   food: ['Lobster Stew', 'Baked Salmon'],
   weapon: ['Wizard Oil'],
   potions: ['Major Mana Potion', 'Major Spellblasting Potion'],
@@ -67,8 +67,8 @@ const builds = {
     potions: ['Major Frenzy Potion', 'Major Mana Potion'],
     extras: ['Ground Scorpok Assay', 'Demonic Rune', 'Goblin Sapper Charge (engineers)'],
   },
-  mage: { label: 'Mage', cls: 'Mage', ...CASTER(['Elixir of Fire Power (fire — small, +10)', 'Elixir of Frost Power (frost)']), extras: ['Demonic Rune', 'Cerebral Cortex Compound', 'Mana gems (conjure your own)'] },
-  warlock: { label: 'Warlock', cls: 'Warlock', ...CASTER(['Elixir of Shadow Power', 'Elixir of Fire Power (fire builds — small, +10)']), weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'], food: ['Baked Salmon'], extras: ['Demonic Rune', 'Major Healthstone'] },
+  mage: { label: 'Mage', cls: 'Mage', ...CASTER(['Elixir of Fire Power (Fire mages only)', 'Elixir of Frost Power (Frost mages only)']), extras: ['Demonic Rune', 'Cerebral Cortex Compound', 'Mana gems (conjure your own)'] },
+  warlock: { label: 'Warlock', cls: 'Warlock', ...CASTER(['Elixir of Shadow Power', 'Elixir of Fire Power (Fire builds only)']), weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'], food: ['Baked Salmon'], extras: ['Demonic Rune', 'Major Healthstone'] },
   priest_shadow: { label: 'Priest — Shadow', cls: 'Priest', ...CASTER(['Elixir of Shadow Power']), food: ['Baked Salmon'] },
   priest_heal: { label: 'Priest — Holy / Discipline', cls: 'Priest', ...HEALER },
   druid_balance: { label: 'Druid — Balance', cls: 'Druid', ...CASTER(['Elixir of Nature Power']), food: ['Lobster Stew'] },
@@ -123,14 +123,14 @@ const builds = {
 // runes, sappers for our engineers. What's cut is the stuff that's pricey for what it gives.
 const FREE = ['Major Healthstone (ask a warlock)'];
 const B_HEALER = {
-  elixirs: ['Greater Mageblood Elixir (the one worth paying for)', 'Greater Cleric\'s Elixir (stacks with Mageblood — the only +healing elixir)'],
+  elixirs: ['Greater Mageblood Elixir (the one worth paying for)', 'Greater Cleric\'s Elixir (the only +healing elixir)'],
   food: ['Sage\'s Tea'],
   weapon: ['Lesser Mana Oil'],
   potions: ['Superior Mana Potion', 'Major Healing Potion (emergencies)'],
   extras: ['Dark Rune or Demonic Rune (drops — save them up)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE],
 };
 const B_CASTER = (school = []) => ({
-  elixirs: ['Arcane Elixir (trainer recipe)', ...school, 'Greater Mageblood Elixir (if you run dry — stacks)'],
+  elixirs: ['Arcane Elixir (trainer recipe)', ...school, 'Greater Mageblood Elixir (if you run dry)'],
   food: ['Baked Salmon', 'Dragonbreath Chili (stacks with food, scales with spell power)'],
   weapon: ['Wizard Oil'],
   potions: ['Superior Mana Potion'],
@@ -157,7 +157,7 @@ const budget = {
   warrior_tank: { ...B_TANK(['Dense Sharpening Stone']), potions: ['Greater Stoneshield Potion', 'Great Rage Potion (vendor recipe)', 'Major Healing Potion'] },
   rogue: B_MELEE(['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)'], ['Thistle Tea', 'Major Healing Potion'], { str: false }),
   hunter: B_MELEE([], ['Superior Mana Potion', 'Major Healing Potion'], { str: false, firewater: false, juju: false }),
-  mage: { ...B_CASTER(['Elixir of Fire Power (fire)', 'Elixir of Frost Power (frost)']), extras: ['Mana gems (conjure your own)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE] },
+  mage: { ...B_CASTER(['Elixir of Fire Power (Fire mages only)', 'Elixir of Frost Power (Frost mages only)']), extras: ['Mana gems (conjure your own)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE] },
   warlock: { ...B_CASTER(['Elixir of Shadow Power']), elixirs: ['Arcane Elixir (trainer recipe)', 'Elixir of Shadow Power'], weapon: ['Wizard Oil', 'Major Spellstone or Major Firestone'] },
   priest_shadow: B_CASTER(['Elixir of Shadow Power']),
   priest_heal: B_HEALER,
@@ -207,6 +207,8 @@ function buildFor(cls, spec, role) {
 
 // Rules that apply to everyone (from the Wowhead guide).
 // Forever's stacking rules (Wowhead's Forever elixir stacking guide).
+// Shown at the top of every ⚗️ Elixirs box: people worried the elixirs overlap. Every list passes the stacking test.
+const elixirNote = '✅ **These all stack** — different stats, no overlap. Drink every one that fits your spec.';
 const rules = [
   'One flask (2 hrs, lasts through death). **Elixirs stack if they give different stats** — only one per stat (Juju Power = Strength; Juju Might and firewater share the attack power slot).',
   'Only one 2% crit elixir counts (Mongoose, Grizzly, Owl, Sages, Whale). Intellect elixirs don\'t stack with Arcane Intellect, Spirit with Divine Spirit.',
@@ -269,4 +271,4 @@ function shoppingList(people, tier = defaultTier, kind = null) {
     .sort((a, b) => b.people - a.people || a.name.localeCompare(b.name));
 }
 
-module.exports = { builds, budget, forRaid, tiers, defaultTier, listFor, budgetRule, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };
+module.exports = { elixirNote, builds, budget, forRaid, tiers, defaultTier, listFor, budgetRule, buildFor, link, rules, perNight, categories, sourceOf, shoppingList };
