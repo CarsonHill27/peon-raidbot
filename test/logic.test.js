@@ -100,7 +100,7 @@ assert.ok(e.fields.every((f) => f.value.length <= 1024));
 assert.ok(e.description.includes('🔑'), 'attunement legend shows for Onyxia');
 assert.strictEqual(m.components.length, 3, 'raids get a third row: Raid guide + My consumes');
 assert.strictEqual(m.components[0].components.length, 5);
-assert.deepStrictEqual(m.components[2].components.map((b) => b.data.label), ['Raid guide', 'My consumes', 'Shopping list', 'Guest pass']);
+assert.deepStrictEqual(m.components[2].components.map((b) => b.data.label), ['Raid guide', 'My consumes', 'Shopping list']);
 groupsEmbed(raids.get(big)).toJSON();
 raids.update(big, { status: 'done' });
 assert.strictEqual(raidMessage(raids.get(big)).components.length, 0);

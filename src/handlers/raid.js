@@ -1,7 +1,7 @@
 // /raid and /lfg
 const { AttachmentBuilder, ActionRowBuilder, ModalBuilder, TextInputBuilder, TextInputStyle } = require('discord.js');
 const config = require('../config');
-const { chars, raids, signups, reserves, settings, guests } = require('../db');
+const { chars, raids, signups, reserves, settings } = require('../db');
 const roster = require('../roster');
 const view = require('../view');
 const { parseWhen } = require('../time');
@@ -13,23 +13,7 @@ const pingList = (list) => list.map((s) => `<@${s.user_id}>`);
 // Registered raiders (anyone with a character) who haven't touched this signup at all.
 function missingFor(raid) {
   const answered = new Set(signups.forRaid(raid.id).map((s) => s.user_id));
-  const pugs = guests.ids(raid.guild_id); // guests only answer the raids they came for
-  return chars.mains(raid.guild_id).filter((c) => !answered.has(c.user_id) && !pugs.has(c.user_id));
-}
-
-// /raid guest user [member]: officers hand out a guest pass, or turn a guest into a full member.
-async function guestCmd(i) {
-  if (!isOfficer(i, null)) return say(i, 'Only officers can hand out guest passes.');
-  const user = i.options.getUser('user');
-  const gp = require('../guests');
-  if (i.options.getBoolean('member')) {
-    const was = await gp.makeMember(i.guild, user.id);
-    await log(i.client, i.guildId, `🎟️ <@${i.user.id}> made <@${user.id}> a guild member${was ? ' (was a guest)' : ''}`);
-    return say(i, was ? `<@${user.id}> is a guild member now: Guest role off, and their characters are back on the roster.` : `<@${user.id}> wasn't a guest, so nothing changed.`);
-  }
-  const role = await gp.give(i.guild, user.id, i.user.id);
-  await log(i.client, i.guildId, `🎟️ <@${i.user.id}> gave <@${user.id}> a guest pass`);
-  return say(i, `🎟️ <@${user.id}> has a guest pass${role ? ` (${role})` : ''}. They'll show as a guest on the cards and stay off the roster. The role comes off once their last event is over.`);
+  return chars.mains(raid.guild_id).filter((c) => !answered.has(c.user_id));
 }
 
 async function sendChunks(i, header, mentions) {
@@ -151,8 +135,6 @@ async function raidCommand(i) {
     });
     return i.reply({ embeds: [view.panel('📅 Coming up').setDescription(view.fitLines(lines, { sep: '\n\n' }))], ...EPHEMERAL });
   }
-
-  if (sub === 'guest') return guestCmd(i);
 
   const raid = raids.get(i.options.getInteger('raid'));
   if (!raid || raid.guild_id !== i.guildId) return say(i, 'Can\'t find that raid — pick one from the list that pops up.');

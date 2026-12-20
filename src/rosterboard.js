@@ -3,7 +3,7 @@
 // /char, a signup, the roster's own buttons) or their professions change.
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder } = require('discord.js');
 const config = require('./config');
-const { chars, settings, guests } = require('./db');
+const { chars, settings } = require('./db');
 const view = require('./view');
 
 const profsOf = (c) => (c.professions || '').split(',').filter(Boolean);
@@ -41,8 +41,7 @@ function profText(c, sep = ' · ') {
 const levelText = (c) => (c.level ? `lvl ${c.level} · ` : '');
 
 function boardMessage(g) {
-  const guestIds = guests.ids(g); // pugs with a guest pass aren't guild members
-  const all = chars.all(g).filter((c) => !guestIds.has(c.user_id));
+  const all = chars.all(g);
   const mains = all.filter((c) => c.is_main).sort((a, b) => a.class.localeCompare(b.class) || a.name.localeCompare(b.name));
   const altsOf = (u) => all.filter((c) => c.user_id === u && !c.is_main);
   const line = (c) => {

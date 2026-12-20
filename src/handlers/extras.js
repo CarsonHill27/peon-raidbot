@@ -328,7 +328,7 @@ async function helpCommand(i) {
       { name: '🎁 Loot', value: `**Soft reserve** button on raid posts · \`/sr list\` · \`/loot history\`${config.features.dkp ? ' · `/dkp show` · `/dkp standings`' : ''}` },
       { name: '🔔 Reminders', value: 'One ping for the roster 15 minutes before each raid (with the voice channel). Officers can change it with `/setup reminders`.' },
       { name: '🌍 Timezones', value: `Times on raid posts show in **your** local time automatically. When you *type* a time ("thursday 8pm"), I read it as ${config.timezone} unless you set your own with \`/me timezone\`.` },
-      { name: '🛡️ Officers', value: '`/raid create` (repeat, deadline, soft reserves, role ping, thread) · `/raid edit` · `/raid reschedule`\n`/raid lock` · `/raid unlock` · `/raid cancel` · `/raid finish`\n`/raid add` · `/raid remove` · `/raid group` · `/raid ping` · `/raid export` · `/raid guest` (🎟️ pug pass / make member)\n`/loot add` · `/loot remove` · `/sr clear`\n`/schedule poll` — find a time that works · `/schedule close`' },
+      { name: '🛡️ Officers', value: '`/raid create` (repeat, deadline, soft reserves, role ping, thread) · `/raid edit` · `/raid reschedule`\n`/raid lock` · `/raid unlock` · `/raid cancel` · `/raid finish`\n`/raid add` · `/raid remove` · `/raid group` · `/raid ping` · `/raid export`\n`/loot add` · `/loot remove` · `/sr clear`\n`/schedule poll` — find a time that works · `/schedule close`' },
       { name: '⚙️ Admins', value: '`/setup show` · `/setup channels` · `/setup voice` · `/setup professions` · `/setup officer` · `/setup roles`\n`/setup calendar` · `/setup log` · `/setup reminders` · `/setup events`' },
     );
   return i.reply({ embeds: [e], ...EPHEMERAL });

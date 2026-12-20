@@ -38,8 +38,6 @@ const classEmoji = (cls) => config.classes[cls]?.emoji || '❔';
 const roleEmoji = (role) => config.roles[role]?.emoji || '❔';
 const hasAttune = (s, key) => (s.attunes || '').split(',').includes(key);
 // "📣 Ping everyone signed up: @role" — the temporary sign-up role (src/raidroles.js). Mentions in embeds never ping.
-// Pugs press this to get a guest pass (src/guests.js) before signing up.
-const guestBtn = (raid) => new ButtonBuilder().setCustomId(`gp:${raid.id}`).setLabel('Guest pass').setEmoji('🎟️').setStyle(ButtonStyle.Secondary);
 const squadLine = (raid) => { const m = require('./raidroles').mention(raid); return m ? `📣 Ping everyone signed up: ${m}` : null; };
 const attuneKey = (raid) => config.raids[raid.kind]?.attune;
 const cut = (text, n) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -99,8 +97,7 @@ function raidMessage(raid) {
   const key = attuneKey(raid);
   // Columns are narrow on PC (Raid-Helper style), so each line is just class emoji + name (+ ⏰ late, 📝 left a note —
   // the notes are listed under the columns; who still needs a key is one line up top). Names only: mention pills wrap badly.
-  const pugs = require('./guests').guestIds(raid.guild_id); // 🎟️ = guest pass (not in the guild)
-  const tail = (s) => `${pugs.has(s.user_id) ? ' 🎟️' : ''}${s.status === 'late' ? ' ⏰' : ''}${s.note ? ' 📝' : ''}`;
+  const tail = (s) => `${s.status === 'late' ? ' ⏰' : ''}${s.note ? ' 📝' : ''}`;
   const full = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${tail(s)}` : `<@${s.user_id}>${tail(s)}`); // plain: bold wraps sooner in a narrow column
   const compact = (s) => (s.name ? `${classEmoji(s.class)} ${s.name}${tail(s)}` : `<@${s.user_id}>`);
 
@@ -201,7 +198,6 @@ function build(raid, all, line, limit) {
     if (raid.status === 'open' && spotsLeft > 0) row.push(btn(`su:${raid.id}:confirmed`, 'Join in', ButtonStyle.Secondary));
     if (questBtn) row.push(questBtn);
     row.push(...prep);
-    if (row.length < 5 && raid.status === 'open' && spotsLeft > 0) row.push(guestBtn(raid));
     return { embeds: [embed], components: [new ActionRowBuilder().addComponents(...row)] };
   }
 
@@ -210,11 +206,6 @@ function build(raid, all, line, limit) {
   if (raid.sr_count && !raid.flexible) row2.push(btn(`sr:${raid.id}`, 'Soft reserve', ButtonStyle.Secondary));
   if (questBtn) row2.push(questBtn);
   row2.push(btn(`leave:${raid.id}`, 'Remove me', ButtonStyle.Secondary));
-  // 🎟️ Guest pass for pugs: on the guide row for raids, otherwise wherever there's room.
-  let row3 = [];
-  if (prep.length) row3 = [...prep, ...shop, guestBtn(raid)];
-  else if (row2.length < 5) row2.splice(row2.length - 1, 0, guestBtn(raid)); // just before "Remove me"
-  else row3 = [guestBtn(raid)];
   return {
     embeds: [embed],
     components: [
@@ -226,7 +217,7 @@ function build(raid, all, line, limit) {
         btn(`su:${raid.id}:absent`, 'Absent', ButtonStyle.Danger),
       ),
       new ActionRowBuilder().addComponents(...row2),
-      ...(row3.length ? [new ActionRowBuilder().addComponents(...row3)] : []),
+      ...(prep.length ? [new ActionRowBuilder().addComponents(...prep, ...shop)] : []),
     ],
   };
 }
@@ -239,8 +230,7 @@ function casualMessage(raid) {
   const cant = all.filter((s) => s.status === 'absent');
   const live = raid.status === 'open' || raid.status === 'locked';
   const started = inProgress(raid);
-  const pugs = require('./guests').guestIds(raid.guild_id);
-  const who = (s) => `<@${s.user_id}>${pugs.has(s.user_id) ? ' 🎟️' : ''}${s.note ? ' 📝' : ''}`;
+  const who = (s) => `<@${s.user_id}>${s.note ? ' 📝' : ''}`;
   const desc = [
     whenBlock(raid, started, { host: 'hosted by', past: 'Was', who: 'host' }),
     raid.status === 'open' || raid.status === 'locked' ? `${started ? '⚔️ Happening now' : STATUS_TEXT[raid.status]} — **${going.length} ${raid.flexible ? 'interested' : 'going'}**${maybe.length ? ` · ${maybe.length} maybe` : ''}` : raid.flexible && raid.status === 'done' ? `🕓 Closed — ${going.length} were interested` : STATUS_TEXT[raid.status] || raid.status,

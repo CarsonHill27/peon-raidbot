@@ -28,7 +28,6 @@ async function sendReminder(client, raid, minutes, firstOne) {
 async function tick(client) {
   const t = now();
   await require('./commissions').tick(client, t, dm).catch((e) => console.error('Commissions tick failed:', e));
-  await require('./guests').sync(client).catch((e) => console.warn('Guest pass sync failed:', e.message)); // roles on/off
   for (const raid of raids.live()) {
     try {
       // 0. "Whenever" interest checks: nothing time-based applies. Close it if nobody set a time within two weeks.
