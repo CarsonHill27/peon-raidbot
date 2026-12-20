@@ -87,7 +87,10 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
       { name: 'Roster', value: 'confirmed' }, { name: 'Late', value: 'late' }, { name: 'Bench', value: 'bench' },
       { name: 'Tentative', value: 'tentative' }, { name: 'Absent', value: 'absent' })))
   .addSubcommand((s) => s.setName('remove').setDescription('Take someone off').addIntegerOption(raidOpt).addUserOption(userOpt()))
-  .addSubcommand((s) => s.setName('export').setDescription('Spreadsheet file + in-game invite lines').addIntegerOption(raidOpt));
+  .addSubcommand((s) => s.setName('export').setDescription('Spreadsheet file + in-game invite lines').addIntegerOption(raidOpt))
+  .addSubcommand((s) => s.setName('guest').setDescription('Give a pug a guest pass, or make a guest a full member (officers)')
+    .addUserOption(userOpt())
+    .addBooleanOption((o) => o.setName('member').setDescription('They\'re in the guild: remove the guest pass for good')));
 
 const sr = new SlashCommandBuilder().setName('sr').setDescription('Soft reserves')
   .addSubcommand((s) => s.setName('list').setDescription('Show who reserved what').addIntegerOption(raidOpt))

@@ -140,6 +140,14 @@ CREATE TABLE IF NOT EXISTS away (
   to_ts INTEGER NOT NULL,
   reason TEXT
 );
+CREATE TABLE IF NOT EXISTS guests (
+  guild_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  since_ts INTEGER NOT NULL,
+  by_user TEXT,
+  has_role INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (guild_id, user_id)
+);
 CREATE TABLE IF NOT EXISTS polls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   guild_id TEXT NOT NULL,
@@ -418,6 +426,19 @@ const away = {
   clear: (g, u) => db.prepare('DELETE FROM away WHERE guild_id=? AND user_id=?').run(g, u).changes,
 };
 
+// ---------- guest passes: people from outside the guild (pugs). Kept off the official roster. ----------
+const guests = {
+  is: (g, u) => Boolean(db.prepare('SELECT 1 FROM guests WHERE guild_id=? AND user_id=?').get(g, u)),
+  get: (g, u) => db.prepare('SELECT * FROM guests WHERE guild_id=? AND user_id=?').get(g, u),
+  ids: (g) => new Set(db.prepare('SELECT user_id FROM guests WHERE guild_id=?').all(g).map((r) => r.user_id)),
+  all: () => db.prepare('SELECT * FROM guests').all(),
+  // Re-adding refreshes since_ts, which restarts the 24-hour window for someone who hasn't signed up yet.
+  add: (g, u, by) => db.prepare(`INSERT INTO guests (guild_id,user_id,since_ts,by_user) VALUES (?,?,?,?)
+    ON CONFLICT(guild_id,user_id) DO UPDATE SET since_ts=excluded.since_ts, by_user=excluded.by_user`).run(g, u, now(), by || null),
+  remove: (g, u) => db.prepare('DELETE FROM guests WHERE guild_id=? AND user_id=?').run(g, u).changes > 0,
+  setRole: (g, u, on) => db.prepare('UPDATE guests SET has_role=? WHERE guild_id=? AND user_id=?').run(on ? 1 : 0, g, u),
+};
+
 // ---------- schedule polls ----------
 const polls = {
   create: (p) => db.prepare('INSERT INTO polls (guild_id,channel_id,title,options,creator_id) VALUES (@guild_id,@channel_id,@title,@options,@creator_id)').run(p).lastInsertRowid,
@@ -482,4 +503,4 @@ const prefs = {
                                    ON CONFLICT(guild_id,user_id) DO UPDATE SET dm=excluded.dm`).run(g, u, on ? 1 : 0),
 };
 
-module.exports = { db, crafts, voice, chars, raids, signups, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };
+module.exports = { db, crafts, voice, chars, raids, signups, guests, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };

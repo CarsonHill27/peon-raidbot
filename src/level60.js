@@ -1,7 +1,7 @@
 // The "Level 60" role: the bot creates it, gives it to anyone with a level-60 character on the roster, and raid posts
 // ping it. It only ever adds the role (never takes it away), so admins can also hand it out by hand.
 const config = require('./config');
-const { chars } = require('./db');
+const { chars, guests } = require('./db');
 
 const roleName = () => config.level60RoleName || 'Level 60';
 const MAX = 60;
@@ -23,7 +23,7 @@ async function ensureRole(guild) {
 
 // Gives the role to someone who has a level-60 character. Returns 'added', 'had', or false.
 async function grant(guild, userId) {
-  if (!guild || !isSixty(guild.id, userId)) return false;
+  if (!guild || !isSixty(guild.id, userId) || guests.is(guild.id, userId)) return false; // guests don't get raid pings
   const role = await ensureRole(guild);
   if (!role) return false;
   try {

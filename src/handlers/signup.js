@@ -240,3 +240,33 @@ async function reserveModal(i) {
 module.exports = {
   signupButton, leaveButton, finishButton, quickClass, quickSpec, quickName, swapButton, pickSelect, noteButton, noteModal, reserveButton, reserveModal,
 };
+
+// ---------- 🎟️ guest pass (pugs) ----------
+// gp:<raid>  → pass straight away if they've never made a character; if they're on the roster, ask first.
+// gpy:<raid> → "yes, I'm a pug" from that question.
+async function guestButton(i) {
+  const [kind, raidId] = i.customId.split(':');
+  const gp = require('../guests');
+  const guild = config.guild.name;
+  const raid = raids.get(Number(raidId));
+  const already = gp.isGuest(i.guildId, i.user.id);
+  if (kind === 'gp' && !already && chars.list(i.guildId, i.user.id).length) {
+    const { ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+    return i.reply({
+      content: `You're already on the **${guild}** roster, so you don't need a pass. Just hit **Sign Up**.\nNot actually in ${guild}? Grab a pass and your characters come off the guild roster.`,
+      components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`gpy:${raidId}`).setLabel('I\'m a pug, give me a pass').setEmoji('🎟️').setStyle(ButtonStyle.Secondary))],
+      ...EPHEMERAL,
+    });
+  }
+  const role = await gp.give(i.guild, i.user.id, i.user.id);
+  if (raid) await refreshRaid(i.client, raid.id); // their name gets the 🎟️ if they're already signed up
+  await log(i.client, i.guildId, `🎟️ <@${i.user.id}> took a guest pass${raid ? ` on #${raid.id} ${raid.title}` : ''}`);
+  const signed = raid && signups.get(raid.id, i.user.id);
+  const text = [
+    `🎟️ **${already ? 'Your guest pass is renewed' : `Welcome! You've got a guest pass for ${guild}`}**${role ? ` (${role})` : ''}.`,
+    signed ? 'You\'re already signed up. You\'ll show with a 🎟️ on the card.' : 'Next: hit **Sign Up** on the card. It\'ll ask for your character the first time.',
+    '-# You won\'t go on the guild roster. The pass lasts while you\'re signed up for something (or 24 hours if you don\'t sign up), then the role comes off on its own.',
+  ].join('\n');
+  return kind === 'gpy' ? i.update({ content: text, components: [] }) : i.reply({ content: text, ...EPHEMERAL });
+}
+module.exports.guestButton = guestButton;
