@@ -94,7 +94,6 @@ function keyLine(rostered, key) {
 function raidMessage(raid) {
   if (raid.kind === 'casual') return casualMessage(raid);
   const all = signups.forRaid(raid.id);
-  const key = attuneKey(raid);
   // Columns are narrow on PC (Raid-Helper style), so each line is just class emoji + name (+ ⏰ late, 📝 left a note —
   // the notes are listed under the columns; who still needs a key is one line up top). Names only: mention pills wrap badly.
   const tail = (s) => `${s.status === 'late' ? ' ⏰' : ''}${s.note ? ' 📝' : ''}`;

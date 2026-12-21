@@ -1,5 +1,4 @@
 // /sr, /loot, /dkp, /attendance, /away, /schedule and /help
-const { EmbedBuilder } = require('discord.js');
 const config = require('../config');
 const { chars, raids, signups, reserves, loot, dkp, attendance, away, polls, now } = require('../db');
 const roster = require('../roster');

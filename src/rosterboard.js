@@ -38,7 +38,6 @@ function profText(c, sep = ' · ') {
   const list = profsOf(c).map((p) => profPart(c, p));
   return list.length ? list.join(sep) : c.prof_set ? 'no professions yet' : '';
 }
-const levelText = (c) => (c.level ? `lvl ${c.level} · ` : '');
 
 function boardMessage(g) {
   const all = chars.all(g);

@@ -4,7 +4,7 @@ process.env.DB_PATH = ':memory:';
 const assert = require('assert');
 const { makeWorld } = require('./fake');
 const { handle } = require('../src/handlers');
-const { chars, raids, signups } = require('../src/db');
+const { chars, raids } = require('../src/db');
 const scheduler = require('../src/scheduler');
 const squad = require('../src/raidroles');
 

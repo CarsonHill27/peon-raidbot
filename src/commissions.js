@@ -105,7 +105,6 @@ const STATE = (o) => ({
 }[o.status]);
 const COLOR = { requested: 0x9b59b6, accepted: 0xf1c40f, ready: 0x2ecc71, delivered: 0x7f8c8d, cancelled: 0x4f545c };
 const needBy = (o) => (o.need_by_ts ? `<t:${o.need_by_ts}:d> (<t:${o.need_by_ts}:R>)` : o.need_by_text ? view.plain(o.need_by_text, 60) : null);
-const who = (c) => (c.name ? `**${view.plain(c.name, 24)}** <@${c.user_id}>` : `<@${c.user_id}>`);
 const linkOf = (o) => (o.message_id ? `https://discord.com/channels/${o.guild_id}/${o.channel_id}/${o.message_id}` : null);
 const title = (o) => `${view.plain(o.item, 90)}${o.qty > 1 ? ` ×${o.qty}` : ''}`;
 

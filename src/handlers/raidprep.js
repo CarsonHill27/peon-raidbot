@@ -86,19 +86,15 @@ function charFor(g, u, raid) {
 const keyFor = (c) => (c ? cons.buildFor(c.class, c.spec, c.role) : null);
 
 // ---------- buttons / commands ----------
-// rg:<raidId> from a raid card, or rg:k:<kind> from a #raid-reports post (no raid post needed).
 async function guideButton(i) {
-  const p = i.customId.split(':');
-  const kind = p[1] === 'k' ? p[2] : raids.get(Number(p[1]))?.kind;
-  if (!kind || !info[kind]) return say(i, 'No guide for this one.');
-  return i.reply({ ...guideMessage(kind), ...EPHEMERAL });
+  const raid = raids.get(Number(i.customId.split(':')[1]));
+  if (!raid || !info[raid.kind]) return say(i, 'No guide for this one.');
+  return i.reply({ ...guideMessage(raid.kind), ...EPHEMERAL });
 }
 
-// cs:<raidId> from a raid card, or cs:k:<kind> from a #raid-reports post.
 async function consumesButton(i) {
-  const p = i.customId.split(':');
-  const raid = p[1] === 'k' ? { kind: p[2], guild_id: i.guildId } : raids.get(Number(p[1]));
-  const c = charFor(i.guildId, i.user.id, p[1] === 'k' ? null : raid);
+  const raid = raids.get(Number(i.customId.split(':')[1]));
+  const c = charFor(i.guildId, i.user.id, raid);
   const key = keyFor(c);
   if (!key) {
     const first = Object.keys(cons.builds)[0];

@@ -120,9 +120,6 @@ wcl._setFetch(async (url, opts) => ({
   assert.ok(byLabel['Guild page'].url.endsWith('/guild/id/844340'));
   assert.ok(!byLabel['Raid guide'] && !byLabel['My consumes'] && rb.every((b) => b.url), 'link buttons only');
   assert.ok(!byLabel['Raid post'], 'no button to a raid post that was never posted');
-  // the by-name guide/consumes buttons still work (kept for later use)
-  let bi = w.interaction('button', 'u-boom', { customId: 'rg:k:barrow' }); await handle(bi);
-  assert.ok(/Barrow Deeps/.test(JSON.stringify(bi.out[0])));
 
   // ---- a log that's still growing waits; once it settles it's posted ----
   addLog('live1', NOW + 10 * 60_000, [fight(1, 1, 'Ala\'ro', true, 60_000, 2), fight(2, 2, 'Elder Minderel', true, 300_000, 4), fight(3, 3, 'The Wild King', true, 700_000, 6)], { boomPct: 99.2 });
