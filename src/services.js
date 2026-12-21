@@ -207,7 +207,7 @@ async function syncEvent(client, raid, action) {
         `👑 Led by <@${raid.leader_id}> · ${raid.size} players (${raid.cap_tank} tanks / ${raid.cap_healer} healers / ${raid.cap_dps} DPS)`,
         raid.sr_count ? `🎁 Soft reserves: ${raid.sr_count} per player` : null,
         raid.notes ? `\n📝 ${raid.notes}` : null,
-        `\nPressing "Interested" here is not a signup — use the buttons on the raid post.`,
+        `\nPressing "Interested" here is not a signup. Use the buttons on the raid post.`,
       ].filter(Boolean).join('\n'), 1000),
     };
     if (raid.event_id) await guild.scheduledEvents.edit(raid.event_id, data);
@@ -244,7 +244,7 @@ async function createRaid(client, row, { signLeader = false } = {}) {
     const channel = await client.channels.fetch(raid.channel_id);
     const payload = view.raidMessage(raid);
     if (raid.mention_role_id) {
-      payload.content = `<@&${raid.mention_role_id}> — new signup is up!`;
+      payload.content = `<@&${raid.mention_role_id}> New signup is up!`;
       payload.allowedMentions = { roles: [raid.mention_role_id] };
     }
     const msg = await channel.send(payload);
@@ -274,9 +274,9 @@ async function createRaid(client, row, { signLeader = false } = {}) {
       const filled = signups.forRaid(id).filter(roster.isIn).length;
       await chat.send({
         content: raid.flexible && raid.flex_day
-          ? `🕓 <@${raid.leader_id}> is planning **${raid.title}** for **${require('./time').dayName(raid.flex_day)}** — time TBD. Sign up if you're in!${raid.kind === 'casual' ? '' : ` · ${filled} of ${raid.size} so far`}`
+          ? `🕓 <@${raid.leader_id}> is planning **${raid.title}** for **${require('./time').dayName(raid.flex_day)}**, time TBD. Sign up if you're in!${raid.kind === 'casual' ? '' : ` · ${filled} of ${raid.size} so far`}`
           : raid.flexible
-          ? `🕓 <@${raid.leader_id}> is gauging interest in **${raid.title}** — no time yet. Sign up if you'd go!${raid.kind === 'casual' ? '' : ` · ${filled} of ${raid.size} so far`}`
+          ? `🕓 <@${raid.leader_id}> is gauging interest in **${raid.title}**, no time yet. Sign up if you'd go!${raid.kind === 'casual' ? '' : ` · ${filled} of ${raid.size} so far`}`
           : `📣 <@${raid.leader_id}> is putting together **${raid.title}** — <t:${raid.start_ts}:F> (<t:${raid.start_ts}:R>) · ${filled} of ${raid.size} so far`,
         components: [new ActionRowBuilder().addComponents(new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel('Open the signup').setURL(view.raidLink(raid)))],
         allowedMentions: { parse: [] },

@@ -39,8 +39,8 @@ async function charCommand(i) {
     const notes = [];
     const picked = prof.applyClaims(g, i.user.id);
     if (picked.includes(c.name)) notes.push(`⚒️ Added the professions you posted earlier: ${prof.list(chars.get(c.id).professions).join(', ')}`);
-    if (r.choice) notes.push(`-# ${spec} can also be ${config.classes[cls].specs[spec].slice(1).map((x) => config.roles[x].name).join('/')} — run this again with the **role** option to switch.`);
-    if (c.is_main && !(await syncDiscordRoles(i.member, c))) notes.push('-# (Couldn\'t update your Discord roles — an admin needs to run `/setup roles` and put my role above them.)');
+    if (r.choice) notes.push(`-# ${spec} can also be ${config.classes[cls].specs[spec].slice(1).map((x) => config.roles[x].name).join('/')}. Run this again with the **role** option to switch.`);
+    if (c.is_main && !(await syncDiscordRoles(i.member, c))) notes.push('-# (Couldn\'t update your Discord roles. An admin needs to run `/setup roles` and put my role above them.)');
     const fresh = chars.get(c.id);
     if (!fresh.prof_set) return i.reply({ ...require('./rosterboard').setupPrompt(fresh, [`Saved ${view.describeChar(c)}`, ...notes].join('\n')), ...EPHEMERAL });
     return say(i, [`Saved ${view.describeChar(c)}`, ...notes].join('\n'));
@@ -49,7 +49,7 @@ async function charCommand(i) {
   if (sub === 'list') {
     const user = i.options.getUser('user') || i.user;
     const list = chars.list(g, user.id);
-    if (!list.length) return say(i, user.id === i.user.id ? 'No characters yet — add one with `/char add`.' : `${user} hasn't added any characters.`);
+    if (!list.length) return say(i, user.id === i.user.id ? 'No characters yet. Add one with `/char add`.' : `${user} hasn't added any characters.`);
     const lines = list.map((c) => {
       const att = c.attunes.split(',').filter(Boolean).map((k) => config.attunements[k]?.name).filter(Boolean);
       const pr = prof.list(c.professions);
@@ -105,7 +105,7 @@ async function rosterCommand(i) {
   const alts = i.options.getBoolean('alts');
   let list = alts ? chars.all(i.guildId) : chars.mains(i.guildId);
   if (cls) list = list.filter((c) => c.class === cls);
-  if (!list.length) return say(i, 'Nobody has registered a character yet — `/char add` gets it started.');
+  if (!list.length) return say(i, 'Nobody has registered a character yet. `/char add` gets it started.');
 
   const embed = new EmbedBuilder().setColor(view.COLORS.info)
     .setTitle(`${config.guild.name} roster — ${list.length} ${alts ? 'characters' : 'mains'}${cls ? ` (${cls})` : ''}`)
@@ -133,7 +133,7 @@ async function meCommand(i) {
     if (!isZone(zone)) return say(i, `I don't know the timezone "${zone}". Start typing your city and pick one from the list, e.g. **America/Chicago** or **Europe/London**.`);
     prefs.setTz(i.guildId, i.user.id, zone === config.timezone ? null : zone);
     const nowTs = Math.floor(Date.now() / 1000);
-    return say(i, `🌍 Got it — times you type (like "thursday 8pm") are now read as **${zone}**. Your clock should say <t:${nowTs}:t> right now; if it doesn't, pick a different zone.\n-# Raid posts already show everyone their own local time automatically.`);
+    return say(i, `🌍 Got it. Times you type (like "thursday 8pm") are now read as **${zone}**. Your clock should say <t:${nowTs}:t> right now; if it doesn't, pick a different zone.\n-# Raid posts already show everyone their own local time automatically.`);
   }
   const WORD = { confirmed: '✅ Signed up', late: '⏰ Signed up (late)', tentative: '🤔 Tentative', bench: '🪑 Bench', absent: '🚫 Absent' };
   const lines = raids.upcoming(i.guildId).map((r) => {
@@ -144,7 +144,7 @@ async function meCommand(i) {
     const title = r.title.replace(/[[\]]/g, '');
     return `**${link ? `[${title}](${link})` : title}**\n${view.whenLine(r)}\n-# ${state}`;
   });
-  const e = view.panel('Your upcoming raids', { footer: `Times you type are read as ${zoneFor(i)} — /me timezone to change` })
+  const e = view.panel('Your upcoming raids', { footer: `Times you type are read as ${zoneFor(i)} (/me timezone to change)` })
     .setDescription(lines.length ? view.fitLines(lines, { sep: '\n\n' }) : 'Nothing scheduled.');
   return i.reply({ embeds: [e], flags: MessageFlags.Ephemeral });
 }

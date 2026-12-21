@@ -39,7 +39,7 @@ const char = new SlashCommandBuilder().setName('char').setDescription('Manage yo
 const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid signups and rosters')
   .addSubcommand((s) => s.setName('create').setDescription('Post a raid signup')
     .addStringOption((o) => o.setName('raid').setDescription('Raid').setRequired(true).addChoices(...raidChoices))
-    .addStringOption((o) => o.setName('when').setDescription('e.g. "thursday 8pm", "12/9 7:30pm" — or "whenever" to just gauge interest').setRequired(true))
+    .addStringOption((o) => o.setName('when').setDescription('e.g. "thursday 8pm", "12/9 7:30pm", or "whenever" to just gauge interest').setRequired(true))
     .addStringOption((o) => o.setName('title').setDescription('Custom title').setMaxLength(80))
     .addStringOption((o) => o.setName('notes').setDescription('Notes (requirements, consumables, loot rules…)').setMaxLength(500))
     .addIntegerOption((o) => o.setName('repeat').setDescription('Re-post automatically after it ends').addChoices(...repeatChoices))
@@ -47,7 +47,7 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
     .addIntegerOption((o) => o.setName('deadline').setDescription('Close signups this many hours before start').setMinValue(0).setMaxValue(168))
     .addIntegerOption((o) => o.setName('soft_reserves').setDescription('Soft reserves per player (0 = off)').setMinValue(0).setMaxValue(5))
     .addBooleanOption((o) => o.setName('thread').setDescription('Open a discussion thread under the post'))
-    .addIntegerOption((o) => o.setName('size').setDescription('Raid size — custom events only')
+    .addIntegerOption((o) => o.setName('size').setDescription('Raid size (custom events only)')
       .addChoices(...Object.keys(config.customComps).map((n) => ({ name: `${n} players`, value: Number(n) }))))
     .addNumberOption((o) => o.setName('hours').setDescription('How long it runs (default 3)').setMinValue(0.5).setMaxValue(12))
     .addChannelOption((o) => o.setName('voice').setDescription('Admins only: pick the voice channel by hand (default: automatic)').addChannelTypes(...voiceChannels))
@@ -74,7 +74,7 @@ const raid = new SlashCommandBuilder().setName('raid').setDescription('Raid sign
   .addSubcommand((s) => s.setName('cancel').setDescription('Cancel a raid').addIntegerOption(raidOpt))
   .addSubcommand((s) => s.setName('finish').setDescription('Close a raid now and record attendance').addIntegerOption(raidOpt))
   .addSubcommand((s) => s.setName('reschedule').setDescription('Change the time').addIntegerOption(raidOpt)
-    .addStringOption((o) => o.setName('when').setDescription('New time, e.g. "friday 8pm" — or "whenever" for no set time').setRequired(true)))
+    .addStringOption((o) => o.setName('when').setDescription('New time, e.g. "friday 8pm", or "whenever" for no set time').setRequired(true)))
   .addSubcommand((s) => s.setName('ping').setDescription('Ping people about a raid').addIntegerOption(raidOpt)
     .addStringOption((o) => o.setName('who').setDescription('Who to ping (default: the roster)').addChoices(
       { name: 'Roster', value: 'roster' }, { name: 'Everyone signed (incl. bench & tentative)', value: 'signed' },
@@ -126,7 +126,7 @@ const attendance = new SlashCommandBuilder().setName('attendance').setDescriptio
       { name: 'No-show', value: 'noshow' }, { name: 'Absent (told us)', value: 'absent' }, { name: 'Excused (doesn\'t count)', value: 'excused' })));
 
 const awayCmd = new SlashCommandBuilder().setName('away').setDescription('Tell the guild when you can\'t raid')
-  .addSubcommand((s) => s.setName('set').setDescription('Mark yourself away — you\'re auto-marked Absent on raids in that window')
+  .addSubcommand((s) => s.setName('set').setDescription('Mark yourself away. You\'re auto-marked Absent on raids in that window')
     .addStringOption((o) => o.setName('from').setDescription('First day away, e.g. "today" or "12/20"').setRequired(true))
     .addStringOption((o) => o.setName('to').setDescription('Last day away, e.g. "12/27"').setRequired(true))
     .addStringOption((o) => o.setName('reason').setDescription('Optional').setMaxLength(100)))
@@ -147,14 +147,14 @@ const lfg = new SlashCommandBuilder().setName('lfg').setDescription('Post a 5-ma
   .addStringOption((o) => o.setName('notes').setDescription('Notes').setMaxLength(300));
 
 const questsCmd = new SlashCommandBuilder().setName('quests').setDescription('Alliance quests and quest chains for a dungeon or raid')
-  .addStringOption((o) => o.setName('instance').setDescription('Dungeon or raid — start typing').setRequired(true).setAutocomplete(true))
+  .addStringOption((o) => o.setName('instance').setDescription('Dungeon or raid (start typing)').setRequired(true).setAutocomplete(true))
   .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: only you see it)'));
 
-const professionsCmd = new SlashCommandBuilder().setName('professions').setDescription('Who has which profession — find a crafter')
+const professionsCmd = new SlashCommandBuilder().setName('professions').setDescription('Who has which profession, to find a crafter')
   .addStringOption((o) => o.setName('profession').setDescription('Only this profession').addChoices(...professionChoices))
   .addUserOption((o) => o.setName('user').setDescription('Only this person'));
 
-const rosterCmd = new SlashCommandBuilder().setName('roster').setDescription('Guild roster overview — mains by role and class')
+const rosterCmd = new SlashCommandBuilder().setName('roster').setDescription('Guild roster overview: mains by role and class')
   .addStringOption((o) => o.setName('class').setDescription('Only this class').addChoices(...classChoices))
   .addBooleanOption((o) => o.setName('alts').setDescription('Include alts'));
 
@@ -201,7 +201,7 @@ const setup = new SlashCommandBuilder().setName('setup').setDescription('Server 
   .addSubcommand((s) => s.setName('dkp').setDescription('Automatic DKP for attending a raid')
     .addIntegerOption((o) => o.setName('points').setDescription('Points per raid attended (0 = off)').setRequired(true).setMinValue(0).setMaxValue(10000)));
 
-const eventCmd = new SlashCommandBuilder().setName('event').setDescription('Post a casual event — RP night, world PvP, "anyone doing Strat?"')
+const eventCmd = new SlashCommandBuilder().setName('event').setDescription('Post a casual event: RP night, world PvP, "anyone doing Strat?"')
   .addStringOption((o) => o.setName('title').setDescription('What is it?').setRequired(true).setMaxLength(80))
   .addStringOption((o) => o.setName('when').setDescription('e.g. "now", "9pm", "friday 8pm" — or "whenever" to gauge interest').setRequired(true))
   .addStringOption((o) => o.setName('notes').setDescription('Details, meeting spot…').setMaxLength(300))
@@ -224,7 +224,7 @@ const consumesCmd = new SlashCommandBuilder().setName('consumes').setDescription
   .addStringOption((o) => o.setName('build').setDescription('Class and spec (default: your main)')
     .addChoices(...Object.entries(require('./consumes').builds).map(([k, b]) => ({ name: b.label, value: k }))))
   .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: just you)'))
-  .addBooleanOption((o) => o.setName('budget').setDescription('The cheap list instead — no flasks (default: the full list)'));
+  .addBooleanOption((o) => o.setName('budget').setDescription('The cheap list instead, with no flasks (default: the full list)'));
 
 const logsCmd = new SlashCommandBuilder().setName('logs').setDescription('Warcraft Logs reports in #raid-reports')
   .addSubcommand((s) => s.setName('status').setDescription('Is Warcraft Logs hooked up? What has the bot read?'))

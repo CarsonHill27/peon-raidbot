@@ -34,7 +34,7 @@ const now = () => Math.floor(Date.now() / 1000);
   i = await run('modal', 'logan', { customId: 'wl:new', fields: { item: 'Runecloth', amount: 'lots', note: '' } });
   assert.ok(i.text().includes("isn't an amount"));
   i = await run('modal', 'logan', { customId: 'wl:new', fields: { item: ' Runecloth ', amount: '400', note: 'leveling Tailoring 260→300' } });
-  assert.ok(i.text().includes('Added **Runecloth** — 0/400'));
+  assert.ok(i.text().includes('Added **Runecloth**: 0/400'));
   await run('modal', 'logan', { customId: 'wl:new', fields: { item: 'Mageweave Cloth', amount: '', note: '' } });
   await wl.update(G);
   let d = board().embeds[0].description;
@@ -65,7 +65,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(board().embeds[0].description.includes('120/300 ▰▰▰▱▱▱▱▱'));
   // filling it takes it off the list
   i = await run('modal', 'zillux', { customId: `wl:gave:${rid}`, fields: { n: '200' } });
-  assert.ok(i.text().includes('that fills it'));
+  assert.ok(i.text().includes('That fills it'));
   assert.ok(post.sent.at(-1).payload.content.endsWith('— 300/300. That\'s all of it! ✅'));
   await wl.update(G);
   assert.ok(!board().embeds[0].description.includes('Runecloth'));
@@ -87,7 +87,7 @@ const now = () => Math.floor(Date.now() / 1000);
   wl.tick(now() + 31 * 86400);
   assert.strictEqual(wl.wants.mine(G, 'logan').length, 0, 'gone after 30 days without an update');
   for (let n = 0; n < wl.MAX_PER_PERSON; n++) await run('modal', 'logan', { customId: 'wl:new', fields: { item: `Thing ${n}`, amount: '10', note: '' } });
-  assert.ok((await run('modal', 'logan', { customId: 'wl:new', fields: { item: 'One more', amount: '', note: '' } })).text().includes('take something off'));
+  assert.ok((await run('modal', 'logan', { customId: 'wl:new', fields: { item: 'One more', amount: '', note: '' } })).text().includes('Take something off'));
   assert.ok((await run('modal', 'logan', { customId: 'wl:new', fields: { item: 'Thing 3', amount: '5', note: '' } })).text().includes('Updated'), 'updating still works at the cap');
 
   // ---- a busy list still fits, and amounts people type ----

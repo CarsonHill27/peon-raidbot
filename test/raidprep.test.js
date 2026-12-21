@@ -118,7 +118,7 @@ const G = 'G1';
   i = await run('button', 'yumi', { customId: 'cs:tier:budget:mage' });
   assert.ok(i.out[0].embeds[0].title.includes('💰 Budget') && JSON.stringify(i.out[0].embeds).includes('Arcane Elixir'));
   i = await run('button', 'nochar', { customId: `cs:${r.id}` });
-  assert.ok(i.out[0].content.includes('pick your class and spec'));
+  assert.ok(i.out[0].content.includes('Pick your class and spec'));
 
   // commands
   i = await run('command', 'yumi', { command: 'consumes', opts: {} });
@@ -159,7 +159,7 @@ const G = 'G1';
   const hj2 = raids.upcoming(G).find((x) => x.kind === 'hyjal');
   assert.strictEqual(hj2.mention_role_id, role.id);
   const post = w.channel(hj2.channel_id).sent.find((m) => m.id === hj2.message_id).payload;
-  assert.ok(post.content === `<@&${role.id}> — new signup is up!` && post.allowedMentions.roles[0] === role.id, JSON.stringify(post.content));
+  assert.ok(post.content === `<@&${role.id}> New signup is up!` && post.allowedMentions.roles[0] === role.id, JSON.stringify(post.content));
   await run('command', 'boss', { command: 'lfg', opts: { dungeon: 'Stratholme', when: 'whenever' } });
   assert.ok(!raids.upcoming(G).find((x) => x.title === 'Stratholme').mention_role_id);
   await run('command', 'boss', { command: 'raid', sub: 'create', admin: true, opts: { raid: 'onyxia', when: 'friday whenever', mention: 'R_OTHER' } });

@@ -55,11 +55,11 @@ async function create(i) {
       voice_channel_id: i.options.getChannel('voice')?.id || null,
     });
   } catch (e) {
-    return i.editReply(`Couldn't post in ${channel} — I need View Channel, Send Messages and Embed Links there. (${e.message})`);
+    return i.editReply(`Couldn't post in ${channel}. I need View Channel, Send Messages and Embed Links there. (${e.message})`);
   }
   if (raid.flexible) {
     await log(i.client, i.guildId, `🆕 <@${i.user.id}> posted #${raid.id} **${raid.title}** — whenever (interest check)`);
-    return i.editReply(`Posted **${raid.title}** #${raid.id} in ${channel} as ${raid.flex_day ? `🕓 **${require('../time').dayName(raid.flex_day)}, time TBD**` : 'a 🕓 **whenever** interest check'} — no time, voice channel, reminders or Events entry yet. Press **Set a time** on it once there's enough interest; everyone who signed up gets pinged. ${view.raidLink(raid)}`);
+    return i.editReply(`Posted **${raid.title}** #${raid.id} in ${channel} as ${raid.flex_day ? `🕓 **${require('../time').dayName(raid.flex_day)}, time TBD**` : 'a 🕓 **whenever** interest check'}, with no time, voice channel, reminders or Events entry yet. Press **Set a time** on it once there's enough interest; everyone who signed up gets pinged. ${view.raidLink(raid)}`);
   }
   await log(i.client, i.guildId, `🆕 <@${i.user.id}> posted #${raid.id} **${raid.title}** for <t:${raid.start_ts}:F>`);
   return i.editReply(`Posted **${raid.title}** #${raid.id} in ${channel} for <t:${raid.start_ts}:F>. ${view.raidLink(raid)}${raid.voice_channel_id ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : ''}\n-# I read "${i.options.getString('when')}" as ${zoneFor(i)} time. Wrong zone? \`/me timezone\`, then \`/raid reschedule\`.`);
@@ -80,7 +80,7 @@ async function edit(i, raid) {
   put('leader_id', o.getUser('leader')?.id);
   put('voice_channel_id', o.getChannel('voice')?.id);
   if (o.getInteger('deadline') !== null) { changes.deadline_min = o.getInteger('deadline') * 60; changes.deadline_done = 0; }
-  if (!Object.keys(changes).length) return say(i, 'Nothing to change — fill in at least one option.');
+  if (!Object.keys(changes).length) return say(i, 'Nothing to change. Fill in at least one option.');
 
   const merged = { ...raid, ...changes };
   if ('cap_tank' in changes || 'cap_healer' in changes || 'cap_dps' in changes) changes.size = merged.cap_tank + merged.cap_healer + merged.cap_dps;
@@ -116,7 +116,7 @@ async function exportRaid(i, raid) {
   const text = macros.length
     ? `**Invite macros** (paste each block into a macro):\n${macros.map((m) => `\`\`\`\n${m}\n\`\`\``).join('')}`
     : 'Nobody on the roster yet, so no invite lines.';
-  return i.reply({ content: view.cut(`Roster for **${raid.title}** #${raid.id} — opens in Excel or Google Sheets.\n${text}`, 1990), files: [file], ...EPHEMERAL });
+  return i.reply({ content: view.cut(`Roster for **${raid.title}** #${raid.id}. It opens in Excel or Google Sheets.\n${text}`, 1990), files: [file], ...EPHEMERAL });
 }
 
 async function raidCommand(i) {
@@ -137,7 +137,7 @@ async function raidCommand(i) {
   }
 
   const raid = raids.get(i.options.getInteger('raid'));
-  if (!raid || raid.guild_id !== i.guildId) return say(i, 'Can\'t find that raid — pick one from the list that pops up.');
+  if (!raid || raid.guild_id !== i.guildId) return say(i, 'Can\'t find that raid. Pick one from the list that pops up.');
 
   if (sub === 'groups') return i.reply({ embeds: [view.groupsEmbed(raid)] });
   if (sub === 'missing') {
@@ -187,7 +187,7 @@ async function raidCommand(i) {
     const all = signups.forRaid(raid.id);
     const people = who === 'missing' ? pingList(missingFor(raid))
       : pingList(all.filter((s) => (who === 'signed' ? s.status !== 'absent' : roster.isIn(s))));
-    if (!people.length) return say(i, who === 'missing' ? 'Nobody is missing — everyone answered.' : 'Nobody to ping yet.');
+    if (!people.length) return say(i, who === 'missing' ? 'Nobody is missing. Everyone answered.' : 'Nobody to ping yet.');
     const fallback = who === 'missing' ? `please answer the signup! ${view.raidLink(raid)}` : 'heads up!';
     return sendChunks(i, `📣 **${raid.title}** ${raid.flexible ? '(no time yet)' : `<t:${raid.start_ts}:R>`} — ${i.options.getString('message') || fallback}`, people);
   }
@@ -197,7 +197,7 @@ async function raidCommand(i) {
     const as = i.options.getString('as') || 'confirmed';
     const charName = i.options.getString('character');
     const c = charName ? chars.byName(i.guildId, user.id, charName) : chars.main(i.guildId, user.id);
-    if (!c && as !== 'absent') return say(i, `${user} has no ${charName ? `character named ${charName}` : 'characters'} — they need \`/char add\` first (or to press Sign Up once).`);
+    if (!c && as !== 'absent') return say(i, `${user} has no ${charName ? `character named ${charName}` : 'characters'}. They need \`/char add\` first (or to press Sign Up once).`);
     const result = roster.signUp(raid, user.id, c || null, as, { force: true });
     await refreshRaid(i.client, raid.id);
     await announcePromotions(i.client, raid, result.promoted);
@@ -247,9 +247,9 @@ async function setTime(i, raid, text) {
   await syncEvent(i.client, fresh, 'upsert');
   await log(i.client, i.guildId, when.flexible ? `🕓 <@${i.user.id}> made #${raid.id} ${raid.title} ${when.day ? `${dayName(when.day)}, time TBD` : 'a "whenever" post'}` : `🕒 <@${i.user.id}> set #${raid.id} ${raid.title} for <t:${when.ts}:F>`);
   const voice = fresh.voice_channel_id ? ` Voice: <#${fresh.voice_channel_id}>.` : '';
-  const msg = when.flexible && when.day ? `🕓 **${raid.title}** is now planned for **${dayName(when.day)}** — time TBD. ${view.raidLink(fresh)}`
-    : when.flexible ? `🕓 **${raid.title}** doesn't have a set time anymore — back to gauging interest. ${view.raidLink(fresh)}`
-    : wasFlexible ? `📅 **${raid.title}** is happening <t:${when.ts}:F> (<t:${when.ts}:R>)! You signed up as interested — update your signup if that time doesn't work.${voice} ${view.raidLink(fresh)}`
+  const msg = when.flexible && when.day ? `🕓 **${raid.title}** is now planned for **${dayName(when.day)}**, time TBD. ${view.raidLink(fresh)}`
+    : when.flexible ? `🕓 **${raid.title}** doesn't have a set time anymore, so it's back to gauging interest. ${view.raidLink(fresh)}`
+    : wasFlexible ? `📅 **${raid.title}** is happening <t:${when.ts}:F> (<t:${when.ts}:R>)! You signed up as interested, so update your signup if that time doesn't work.${voice} ${view.raidLink(fresh)}`
       : `🕒 **${raid.title}** moved to <t:${when.ts}:F> (<t:${when.ts}:R>). Update your signup if that doesn't work.${voice}`;
   const pings = pingList(signups.forRaid(raid.id).filter((s) => s.status !== 'absent' && s.user_id !== i.user.id));
   if (pings.length) return sendChunks(i, msg.trim(), pings);
@@ -260,7 +260,7 @@ const whenTarget = (i) => raids.get(Number(i.customId.split(':')[1]));
 async function whenButton(i) {
   const raid = whenTarget(i);
   if (!raid || !isLive(raid)) return say(i, 'That post is closed.');
-  if (!isOfficer(i, raid)) return say(i, `Only <@${raid.leader_id}> (or an officer) can set the time — sign up so they know you're in!`);
+  if (!isOfficer(i, raid)) return say(i, `Only <@${raid.leader_id}> (or an officer) can set the time. Sign up so they know you're in!`);
   const input = new TextInputBuilder().setCustomId('when').setLabel('When?').setStyle(TextInputStyle.Short).setRequired(true).setMaxLength(60)
     .setPlaceholder(raid.flex_day ? `e.g. "8pm" (${require('../time').dayName(raid.flex_day).split(',')[0]}) or "saturday 7pm"` : 'e.g. "friday 8pm" or "12/9 7:30pm"');
   return i.showModal(new ModalBuilder().setCustomId(`whenm:${raid.id}`).setTitle(view.cut(`Set a time: ${raid.title}`, 45)).addComponents(new ActionRowBuilder().addComponents(input)));
@@ -289,7 +289,7 @@ async function lfgCommand(i) {
     if (raid.flexible) return i.editReply(`Posted **${raid.title}** in <#${raid.channel_id}> as ${raid.flex_day ? `🕓 **${require('../time').dayName(raid.flex_day)}, time TBD**` : 'a 🕓 **whenever** interest check'}. Press **Set a time** on it once you've got people. ${view.raidLink(raid)}`);
     return i.editReply(`Group posted in <#${raid.channel_id}> for **${raid.title}** at <t:${raid.start_ts}:t>${raid.event_id ? ' (and added to the Events tab)' : ''}${raid.voice_channel_id ? ` · voice: <#${raid.voice_channel_id}>` : ''}. ${chars.main(i.guildId, i.user.id) ? 'You\'re signed in with your main.' : 'Press Sign Up on it to join your own group.'} ${view.raidLink(raid)}`);
   } catch (e) {
-    return i.editReply(`Couldn't post the group — I need View Channel, Send Messages and Embed Links in ${settings.get(i.guildId).dungeon_channel_id ? `<#${settings.get(i.guildId).dungeon_channel_id}>` : 'this channel'}. (${e.message})`);
+    return i.editReply(`Couldn't post the group. I need View Channel, Send Messages and Embed Links in ${settings.get(i.guildId).dungeon_channel_id ? `<#${settings.get(i.guildId).dungeon_channel_id}>` : 'this channel'}. (${e.message})`);
   }
 }
 

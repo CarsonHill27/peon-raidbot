@@ -14,21 +14,21 @@ const STATUS_TEXT = { open: '🟢 Signups open', locked: '🔒 Roster locked', c
 const TAG = `${config.guild.name} · ${config.guild.faction} · ${config.guild.realmType}`;
 // The time line in lists and calendars: the real time, or "Whenever" for an interest check.
 const dayOf = (r) => require('./time').dayName(r.flex_day);
-const whenLine = (r) => (r.flexible && r.flex_day ? `🕓 ${dayOf(r)} — time TBD`
-  : r.flexible ? `🕓 Whenever — gauging interest · open until <t:${r.start_ts}:D>` : `<t:${r.start_ts}:F> · <t:${r.start_ts}:R>`);
+const whenLine = (r) => (r.flexible && r.flex_day ? `🕓 ${dayOf(r)} · time TBD`
+  : r.flexible ? `🕓 Whenever (gauging interest) · open until <t:${r.start_ts}:D>` : `<t:${r.start_ts}:F> · <t:${r.start_ts}:R>`);
 // The top of a signup card: when it is and who runs it.
 function whenBlock(raid, started, verb) {
   const live = raid.status === 'open' || raid.status === 'locked';
   const voice = raid.voice_channel_id && live ? `\n🔊 Voice: <#${raid.voice_channel_id}>` : '';
   if (raid.flexible && raid.flex_day) { // "sunday whenever": the day is set, the time isn't
     return raid.status === 'done'
-      ? `**🕓 ${dayOf(raid)} — closed**\nNo time was set · ${verb.host} <@${raid.leader_id}>`
-      : `**🕓 ${dayOf(raid)} — time TBD**\nSign up if you're in; the ${verb.who} picks the time.\n-# ${verb.host} <@${raid.leader_id}>`;
+      ? `**🕓 ${dayOf(raid)} · closed**\nNo time was set · ${verb.host} <@${raid.leader_id}>`
+      : `**🕓 ${dayOf(raid)} · time TBD**\nSign up if you're in; the ${verb.who} picks the time.\n-# ${verb.host} <@${raid.leader_id}>`;
   }
   if (raid.flexible) {
     return raid.status === 'done'
-      ? `**🕓 Interest check — closed**\nNo time was set · ${verb.host} <@${raid.leader_id}>`
-      : `**🕓 Whenever — no time yet**\nSign up if you'd go; the ${verb.who} sets a time once there's enough.\n-# Open until <t:${raid.start_ts}:D> · ${verb.host} <@${raid.leader_id}>`;
+      ? `**🕓 Interest check · closed**\nNo time was set · ${verb.host} <@${raid.leader_id}>`
+      : `**🕓 Whenever · no time yet**\nSign up if you'd go; the ${verb.who} sets a time once there's enough.\n-# Open until <t:${raid.start_ts}:D> · ${verb.host} <@${raid.leader_id}>`;
   }
   return `**<t:${raid.start_ts}:F>**\n${raid.status === 'done' ? verb.past : started ? 'Started' : 'Starts'} <t:${raid.start_ts}:R> · ${verb.host} <@${raid.leader_id}>${voice}`;
 }

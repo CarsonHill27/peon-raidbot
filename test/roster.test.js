@@ -39,7 +39,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   i = await run('modal', 'logan', { customId: 'rs:name:Priest:Shadow:ranged', fields: { name: 'aluzu', main: '', level: '42' } });
   assert.ok(i.text().includes('Added **Aluzu** — Shadow Priest, your main'), i.text());
   // setup isn't finished until professions are answered
-  assert.ok(i.text().includes('Last step — Aluzu\'s professions?'));
+  assert.ok(i.text().includes('Last step: Aluzu\'s professions?'));
   const step = i.out[0].components[0].components[0];
   assert.ok(step.custom_id === `rs:setup:${chars.main(G, 'logan').id}` && step.min_values === 1 && step.options[0].label === 'None yet — just leveling');
   assert.strictEqual(chars.main(G, 'logan').level, 42);
@@ -97,7 +97,7 @@ const settle = () => new Promise((r) => setTimeout(r, 2300)); // the board waits
   i = await run('select', 'carson', { customId: 'rs:spec:Mage:alt', values: ['Frost|ranged'] });
   assert.ok(i.modal.custom_id === 'rs:name:Mage:Frost:ranged:alt' && i.modal.title === 'Alt: Frost Mage');
   assert.deepStrictEqual(i.modal.components.map((r) => r.components[0].custom_id), ['name', 'level'], 'no main question for an alt');
-  assert.ok((await run('modal', 'carson', { customId: 'rs:name:Mage:Frost:ranged:alt', fields: { name: 'carsonchills', level: '' } })).text().includes('is your main — give your alt a different name'));
+  assert.ok((await run('modal', 'carson', { customId: 'rs:name:Mage:Frost:ranged:alt', fields: { name: 'carsonchills', level: '' } })).text().includes('is your main. Give your alt a different name'));
   i = await run('modal', 'carson', { customId: 'rs:name:Mage:Frost:ranged:alt', fields: { name: 'Frostychills', level: '22' } });
   assert.ok(i.text().includes('Added **Frostychills** — Frost Mage, an alt') && i.text().includes('Last step'), i.text());
   assert.strictEqual(chars.main(G, 'carson').name, 'Carsonchills', 'main unchanged');

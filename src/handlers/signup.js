@@ -26,7 +26,7 @@ function notices(raid, userId, c, result, isNew, charCount) {
       const clash = raids.sameLockout(raid, c.id, wk.start, wk.end);
       if (clash.length) out.push(`⚠️ **${c.name}** is also on **${clash[0].title}** (<t:${clash[0].start_ts}:f>) in the same weekly lockout.`);
     }
-    if (raid.sr_count && !reserves.forUser(raid.id, userId).length) out.push(`🎁 This raid uses soft reserves — press **Soft reserve** to pick ${raid.sr_count === 1 ? 'your item' : `up to ${raid.sr_count} items`}.`);
+    if (raid.sr_count && !reserves.forUser(raid.id, userId).length) out.push(`🎁 This raid uses soft reserves. Press **Soft reserve** to pick ${raid.sr_count === 1 ? 'your item' : `up to ${raid.sr_count} items`}.`);
   }
   if (isNew && charCount > 1 && !result.autoBench && c) out.push(`Signed up as **${c.name}**. Press **Change character** to bring someone else.`);
   return out;
@@ -36,7 +36,7 @@ async function signupButton(i) {
   const [, raidId, wanted] = i.customId.split(':');
   const raid = raids.get(Number(raidId));
   if (!isLive(raid)) return say(i, 'This raid is closed.');
-  if (raid.status === 'locked' && wanted !== 'absent') return say(i, '🔒 The roster is locked — you can still mark yourself Absent, or ping an officer for a change.');
+  if (raid.status === 'locked' && wanted !== 'absent') return say(i, '🔒 The roster is locked. You can still mark yourself Absent, or ping an officer for a change.');
 
   const current = signups.get(raid.id, i.user.id);
   const myChars = chars.list(i.guildId, i.user.id);
@@ -55,7 +55,7 @@ async function signupButton(i) {
   if (!myChars.length && wanted !== 'absent') {
     const menu = new StringSelectMenuBuilder().setCustomId(`qc:${raid.id}:${wanted}`).setPlaceholder('Your class')
       .addOptions(Object.entries(config.classes).map(([name, c]) => ({ label: name, value: name, emoji: c.emoji })));
-    return i.reply({ content: 'Welcome! Quick setup (one time only) — what class are you bringing?', components: [new ActionRowBuilder().addComponents(menu)], ...EPHEMERAL });
+    return i.reply({ content: 'Welcome! Quick one-time setup: what class are you bringing?', components: [new ActionRowBuilder().addComponents(menu)], ...EPHEMERAL });
   }
 
   // Use the character they already picked for this raid, otherwise their main.
@@ -78,7 +78,7 @@ async function signupButton(i) {
 async function leaveButton(i) {
   const raid = raidFrom(i);
   if (!isLive(raid)) return say(i, 'This raid is closed.');
-  if (raid.status === 'locked') return say(i, '🔒 The roster is locked — mark yourself Absent instead so the leader sees it.');
+  if (raid.status === 'locked') return say(i, '🔒 The roster is locked. Mark yourself Absent instead so the leader sees it.');
   const { removed, promoted } = roster.remove(raid, i.user.id);
   if (!removed) return say(i, 'You\'re not on this one.');
   reserves.clear(raid.id, i.user.id);
@@ -109,7 +109,7 @@ async function quickClass(i) {
   const options = Object.entries(config.classes[cls].specs).flatMap(([spec, rolesFor]) =>
     rolesFor.map((r) => ({ label: `${spec} — ${config.roles[r].name}`, value: `${spec}|${r}`, emoji: config.roles[r].emoji })));
   const menu = new StringSelectMenuBuilder().setCustomId(`qs:${raidId}:${wanted}:${cls}`).setPlaceholder('Your spec').addOptions(options);
-  return i.update({ content: `${config.classes[cls].emoji} **${cls}** — and your spec?`, components: [new ActionRowBuilder().addComponents(menu)] });
+  return i.update({ content: `${config.classes[cls].emoji} **${cls}**. And your spec?`, components: [new ActionRowBuilder().addComponents(menu)] });
 }
 
 async function quickSpec(i) {
@@ -134,7 +134,7 @@ async function quickName(i) {
   await syncDiscordRoles(i.member, chars.main(i.guildId, i.user.id));
 
   const raid = raids.get(Number(raidId));
-  if (!isLive(raid) || raid.status === 'locked') return done(`Saved ${view.describeChar(c)} — but that raid closed in the meantime.`);
+  if (!isLive(raid) || raid.status === 'locked') return done(`Saved ${view.describeChar(c)}, but that raid closed in the meantime.`);
   const result = roster.signUp(raid, i.user.id, c, wanted);
   await refreshRaid(i.client, raid.id);
   await announcePromotions(i.client, raid, result.promoted);
@@ -155,7 +155,7 @@ async function swapButton(i) {
   if (!isLive(raid)) return say(i, 'This raid is closed.');
   if (raid.status === 'locked') return say(i, '🔒 The roster is locked.');
   const myChars = chars.list(i.guildId, i.user.id);
-  if (!myChars.length) return say(i, 'You don\'t have a character yet — press **Sign Up** and I\'ll walk you through it.');
+  if (!myChars.length) return say(i, 'You don\'t have a character yet. Press **Sign Up** and I\'ll walk you through it.');
   const current = signups.get(raid.id, i.user.id);
   const menu = new StringSelectMenuBuilder().setCustomId(`pick:${raid.id}`).setPlaceholder('Which character?')
     .addOptions(myChars.slice(0, 25).map((c) => ({
@@ -169,7 +169,7 @@ async function pickSelect(i) {
   const raid = raidFrom(i);
   const c = chars.get(Number(i.values[0]));
   if (!raid || raid.status !== 'open' || !c || c.user_id !== i.user.id) {
-    return i.update({ content: 'That didn\'t work — the raid may be locked now.', components: [] });
+    return i.update({ content: 'That didn\'t work. The raid may be locked now.', components: [] });
   }
   const current = signups.get(raid.id, i.user.id);
   const wanted = current && current.status !== 'absent' ? (current.auto_bench ? 'confirmed' : current.status) : 'confirmed';
@@ -223,7 +223,7 @@ async function reserveButton(i) {
 
 async function reserveModal(i) {
   const raid = raidFrom(i);
-  if (!isLive(raid) || raid.status === 'locked') return say(i, 'Reserves just locked — ask an officer.');
+  if (!isLive(raid) || raid.status === 'locked') return say(i, 'Reserves just locked. Ask an officer.');
   const items = [];
   for (let n = 0; n < raid.sr_count; n++) {
     let v = '';

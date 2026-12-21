@@ -109,7 +109,7 @@ const now = () => Math.floor(Date.now() / 1000);
   let raid = raids.upcoming('G1').find((r) => r.kind === 'barrow');
   assert.ok(raid.message_id && raid.thread_id && raid.event_id, 'post, thread and Discord event exist');
   assert.strictEqual(raid.duration_min, 150);
-  assert.strictEqual(card(raid).content, '<@&R_RAIDER> — new signup is up!');
+  assert.strictEqual(card(raid).content, '<@&R_RAIDER> New signup is up!');
   assert.strictEqual(card(raid).components.length, 3, 'signup row, extras row, raid prep row');
   assert.strictEqual(card(raid).components[1].components.length, 5, 'Character, Note, Soft Reserve, Quests, Remove me');
   assert.strictEqual(w.guild.events.length, 1);

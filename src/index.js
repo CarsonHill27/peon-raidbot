@@ -7,7 +7,7 @@ const { raids } = require('./db');
 const { isLive, dropRaid } = require('./services');
 
 if (!process.env.DISCORD_TOKEN) {
-  console.error('Missing DISCORD_TOKEN — copy .env.example to .env and paste your bot token in.');
+  console.error('Missing DISCORD_TOKEN. Copy .env.example to .env and paste your bot token in.');
   process.exit(1);
 }
 
@@ -50,7 +50,7 @@ client.on(Events.InteractionCreate, async (i) => {
   } catch (err) {
     console.error(err);
     if (i.isRepliable()) {
-      const msg = { content: 'Something broke on my end. Try again in a sec — if it keeps happening, tell an officer.', flags: MessageFlags.Ephemeral };
+      const msg = { content: 'Something broke on my end. Try again in a sec, and if it keeps happening, tell an officer.', flags: MessageFlags.Ephemeral };
       (i.replied || i.deferred ? i.followUp(msg) : i.reply(msg)).catch(() => {});
     }
   }

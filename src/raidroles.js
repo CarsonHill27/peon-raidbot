@@ -37,7 +37,7 @@ async function remove(client, raid) {
   if (!raid.squad_role_id) return;
   const guild = await guildOf(client, raid);
   const role = guild && (await findRole(guild, raid.squad_role_id));
-  try { await role?.delete?.('Event is over — removing its sign-up role'); } catch (e) { console.warn(`Couldn't delete sign-up role for #${raid.id}:`, e.message); }
+  try { await role?.delete?.('Event is over, removing its sign-up role'); } catch (e) { console.warn(`Couldn't delete sign-up role for #${raid.id}:`, e.message); }
   raids.update(raid.id, { squad_role_id: null, squad_given: '' });
 }
 

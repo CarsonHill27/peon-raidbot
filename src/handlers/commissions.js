@@ -23,7 +23,7 @@ function menusFor(g, profession) {
   const taking = co.available(g, profession);
   const word = co.crafterWord(profession);
   return {
-    content: `${setup.emoji} **${profession}** — what do you need?${taking.length ? '' : `\n-# Heads up: no ${word} is taking orders right now — your order still goes in the queue.`}`,
+    content: `${setup.emoji} **${profession}**: what do you need?${taking.length ? '' : `\n-# Heads up: no ${word} is taking orders right now — your order still goes in the queue.`}`,
     components: rows,
   };
 }
@@ -98,7 +98,7 @@ async function orderModal(i) {
 async function placeOrder(i, fields) {
   const setup = setupOf(fields.profession);
   const r = await co.createOrder({ qty: 1, ...fields, guild_id: i.guildId, requester_id: i.user.id, channel_id: i.channelId });
-  if (!r.id) return { id: null, text: `Couldn't post the order — I need to be able to post (and create posts, for a forum) in <#${r.channelId}>. (${r.error})` };
+  if (!r.id) return { id: null, text: `Couldn't post the order. I need to be able to post (and create posts, for a forum) in <#${r.channelId}>. (${r.error})` };
   await log(i.client, i.guildId, `${setup.emoji} <@${i.user.id}> ordered ${fields.item} ×${fields.qty || 1} (#${r.id})`);
   const word = co.crafterWord(fields.profession);
   return {
@@ -195,14 +195,14 @@ async function availButton(i, which) {
   if (!mine.length) {
     return say(i, setupOf(which)
       ? `This switch is for people with ${which}. Add it to your character in #professions first.`
-      : 'This switch is for crafters — add your crafting professions in #professions first.');
+      : 'This switch is for crafters. Add your crafting professions in #professions first.');
   }
   const on = !mine.some((p) => co.crafter.get(g, i.user.id, p).available);
   for (const p of mine) co.crafter.set(g, i.user.id, p, { available: on ? 1 : 0 });
   co.touchBoard(g);
   return say(i, on
-    ? `🟢 You're taking orders for ${list(mine)} — you'll get one ping per new order.`
-    : `⚪ You're on break for ${list(mine)} — no more pings. Press again when you're back.`);
+    ? `🟢 You're taking orders for ${list(mine)}. You'll get one ping per new order.`
+    : `⚪ You're on break for ${list(mine)}, so no more pings. Press again when you're back.`);
 }
 
 async function cooldownButton(i, profession) {
@@ -212,12 +212,12 @@ async function cooldownButton(i, profession) {
   const mine = co.crafter.get(i.guildId, i.user.id, profession);
   const t = now();
   if (mine.cooldown_until && mine.cooldown_until > t) {
-    return say(i, `Your ${cd.name.toLowerCase()} is still cooling down — ready <t:${mine.cooldown_until}:R>.`);
+    return say(i, `Your ${cd.name.toLowerCase()} is still cooling down. Ready <t:${mine.cooldown_until}:R>.`);
   }
   const until = t + cd.hours * 3600;
   co.crafter.set(i.guildId, i.user.id, profession, { cooldown_until: until, cooldown_notified: 0 });
   co.touchBoard(i.guildId);
-  return say(i, `⏳ Got it — your ${cd.name.toLowerCase()} is ready again <t:${until}:F> (<t:${until}:R>). I'll DM you when it is.`);
+  return say(i, `⏳ Got it. Your ${cd.name.toLowerCase()} is ready again <t:${until}:F> (<t:${until}:R>). I'll DM you when it is.`);
 }
 
 // ---------- routing ----------

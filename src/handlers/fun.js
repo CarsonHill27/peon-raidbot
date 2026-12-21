@@ -21,12 +21,12 @@ async function eventCommand(i) {
       notes: i.options.getString('notes'), duration_min: Math.round((i.options.getNumber('hours') || 2) * 60), flexible: when.flexible ? 1 : 0, flex_day: when.day || null,
     });
   } catch (e) {
-    return i.editReply(`Couldn't post the event — I need Send Messages and Embed Links in ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'this channel'}. (${e.message})`);
+    return i.editReply(`Couldn't post the event. I need Send Messages and Embed Links in ${s.chat_channel_id ? `<#${s.chat_channel_id}>` : 'this channel'}. (${e.message})`);
   }
   // The host is going, obviously.
   if (!signups.get(raid.id, i.user.id)) roster.signUp(raid, i.user.id, chars.main(i.guildId, i.user.id) || null, 'confirmed');
   await refreshRaid(i.client, raid.id);
-  if (raid.flexible) return i.editReply(`Posted **${raid.title}** as ${raid.flex_day ? `🕓 **${require('../time').dayName(raid.flex_day)}, time TBD**` : 'a 🕓 **whenever** interest check'} — you're down as going. Press **Set a time** on it once enough people are in. ${view.raidLink(raid)}`);
+  if (raid.flexible) return i.editReply(`Posted **${raid.title}** as ${raid.flex_day ? `🕓 **${require('../time').dayName(raid.flex_day)}, time TBD**` : 'a 🕓 **whenever** interest check'}. You're down as going. Press **Set a time** on it once enough people are in. ${view.raidLink(raid)}`);
   return i.editReply(`Posted **${raid.title}** for <t:${raid.start_ts}:F>${raid.voice_channel_id ? ` · voice: <#${raid.voice_channel_id}>` : ''}. You're down as going. ${view.raidLink(raid)}`);
 }
 
@@ -56,7 +56,7 @@ async function craftCommand(i) {
     const ch = await i.client.channels.fetch(channelId);
     const msg = await ch.send({
       ...view.craftMessage(crafts.get(id)),
-      content: people.length ? `${people.map((u) => `<@${u}>`).join(' ')} — can anyone make this?` : undefined,
+      content: people.length ? `${people.map((u) => `<@${u}>`).join(' ')}, can anyone make this?` : undefined,
       allowedMentions: { users: people },
     });
     crafts.update(id, { message_id: msg.id });
@@ -65,7 +65,7 @@ async function craftCommand(i) {
       : `Nobody has registered ${profession} yet, but I posted it in <#${channelId}> anyway: ${msg.url}`);
   } catch (e) {
     crafts.update(id, { status: 'cancelled' });
-    return i.editReply(`Couldn't post in <#${channelId}> — I need Send Messages and Embed Links there. (${e.message})`);
+    return i.editReply(`Couldn't post in <#${channelId}>. I need Send Messages and Embed Links there. (${e.message})`);
   }
 }
 
@@ -93,7 +93,7 @@ async function craftButton(i) {
   await i.update({ ...view.craftMessage(fresh), content: i.message?.content || undefined, allowedMentions: { parse: [] } });
   // Let the person who asked know someone picked it up.
   if (action === 'take') {
-    await i.followUp({ content: `<@${req.requester_id}> — <@${me}> can make your **${view.plain(req.item, 80)}**. Sort out mats and a time with them!`, allowedMentions: { users: [req.requester_id] } });
+    await i.followUp({ content: `<@${req.requester_id}>, <@${me}> can make your **${view.plain(req.item, 80)}**. Sort out mats and a time with them!`, allowedMentions: { users: [req.requester_id] } });
   }
   await log(i.client, req.guild_id, `🔨 <@${me}> → ${action} on craft request #${req.id} (${req.item})`);
   return undefined;

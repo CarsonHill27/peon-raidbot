@@ -36,7 +36,7 @@ async function tick(client) {
         if (t >= raid.start_ts) {
           await finishRaid(client, raid);
           const n = signups.forRaid(raid.id).filter((s) => roster.isIn(s) || s.status === 'tentative').length;
-          await dm(client, raid.guild_id, raid.leader_id, `🕓 Your ${raid.flex_day ? `**${raid.title}** for ${require('./time').dayName(raid.flex_day)} closed without a time` : `interest check for **${raid.title}** closed after two weeks without a time`} — ${n} ${n === 1 ? 'person was' : 'people were'} interested. Post it again with a time whenever you're ready!\n-# Turn these off with /me dms in the server.`);
+          await dm(client, raid.guild_id, raid.leader_id, `🕓 Your ${raid.flex_day ? `**${raid.title}** for ${require('./time').dayName(raid.flex_day)} closed without a time` : `interest check for **${raid.title}** closed after two weeks without a time`}. ${n} ${n === 1 ? 'person was' : 'people were'} interested. Post it again with a time whenever you're ready!\n-# Turn these off with /me dms in the server.`);
           await log(client, raid.guild_id, `🕓 Interest check #${raid.id} ${raid.title} closed (no time set, ${n} interested)`);
         }
         continue;

@@ -75,7 +75,7 @@ function boardMessage(g) {
   const embed = new EmbedBuilder().setColor(0xe67e22)
     .setTitle('🧺 Guild bank wishlist')
     .setDescription([
-      'Leveling a profession or saving up mats? Press **Add to my list**.\nGot spares? Put them in the guild bank and press **I put some in** — the list counts down and they get a heads-up.',
+      'Leveling a profession or saving up mats? Press **Add to my list**.\nGot spares? Put them in the guild bank and press **I put some in**. The list counts down and they get a heads-up.',
       blocks.length ? view.fitLines(blocks, { sep: '\n\n', max: 3500 }) : '*Nobody needs anything right now.*',
     ].join('\n\n'))
     .setFooter({ text: `Requests clear themselves after ${EXPIRE_DAYS} days without an update · ${view.TAG}` });

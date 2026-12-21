@@ -71,7 +71,7 @@ function boardMessage(g) {
       mains.length
         ? [`**${mains.length} members**`, `🛡️ ${byRole('tank').length} tanks · 💚 ${byRole('healer').length} healers · ⚔️ ${dps} dps`,
           offLine(), classes.map(([k, n]) => `${view.classEmoji(k)} ${n}`).join('  ')].filter(Boolean).join('\n')
-        : '*Nobody is on the roster yet — be the first!*',
+        : '*Nobody is on the roster yet. Be the first!*',
       '-# ➕ add yourself · 👥 add alts · ✏️ change spec, professions, levels · 🔁 off-spec'
         .replace('<#professions>', settings.get(g).professions_channel_id ? `<#${settings.get(g).professions_channel_id}>` : '#professions'),
       bossSkinners.length ? `🔪 **Can skin raid bosses** (${config.skillGear.raidSkin}+)\n-# ${bossSkinners.map((c) => `${view.plain(c.name, 24)} (${totalSkill(c, 'Skinning')})`).join(' · ')}` : null,

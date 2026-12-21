@@ -41,7 +41,7 @@ function parseWhen(text, { zone = config.timezone, nowMs = Date.now(), needTime 
   // chrono works in the machine's local time, so hand it a Date whose local fields = the guild's wall clock.
   const ref = new Date(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute);
   const [result] = chrono.parse(String(text), ref, { forwardDate: true });
-  if (!result) return { error: `Couldn't read "${text}" as a date. Try something like "thursday 8pm" or "12/9 7:30pm"${whenever ? ' — or "whenever" to just gauge interest' : ''}.` };
+  if (!result) return { error: `Couldn't read "${text}" as a date. Try something like "thursday 8pm" or "12/9 7:30pm"${whenever ? ', or "whenever" to just gauge interest' : ''}.` };
   const s = result.start;
   const hasTime = s.isCertain('hour');
   if (needTime && !hasTime) return { error: `Add a time too, like "thursday 8pm" (got "${text}").` };

@@ -70,7 +70,7 @@ const now = () => Math.floor(Date.now() / 1000);
   i = await act('kevin', 'ready');
   assert.ok(i.out[1].content.startsWith('<@wind> — your **Flask of the Titans** ×3 is ready!'), 'customer pinged once it\'s ready');
   await refresh();
-  assert.ok(board().embeds[0].fields.some((f) => f.name.startsWith('✅ Ready for pickup — 1')));
+  assert.ok(board().embeds[0].fields.some((f) => f.name.startsWith('✅ Ready for pickup (1)')));
   await act('wind', 'done');
   assert.strictEqual(co.orders.get(1).status, 'delivered');
   assert.strictEqual(card.payload.components.length, 0, 'closed cards lose their buttons');

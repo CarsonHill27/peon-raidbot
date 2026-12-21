@@ -34,16 +34,16 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(Math.abs(run1.start_ts - (now() + FLEX_DAYS * 86400)) < 5);
   const card = () => w.channel('dungeons').sent.find((m) => m.id === raids.get(run1.id).message_id).payload;
   let d = card().embeds[0].description;
-  assert.ok(d.includes('🕓 Whenever — no time yet') && d.includes('the leader sets a time') && !d.includes('Starts <t:'), d);
+  assert.ok(d.includes('🕓 Whenever · no time yet') && d.includes('the leader sets a time') && !d.includes('Starts <t:'), d);
   assert.ok(d.includes('interested'), 'counts read as interest');
   assert.strictEqual(card().components[1].components[0].label, 'Set a time');
-  assert.ok(w.channel('lfg').sent.at(-1).payload.content.includes('is gauging interest in **Scholomance** — no time yet'));
+  assert.ok(w.channel('lfg').sent.at(-1).payload.content.includes('is gauging interest in **Scholomance**, no time yet'));
 
   // people show interest
   i = await run('button', 'logan', { customId: `su:${run1.id}:confirmed` });
   // a character that never answered the professions question gets asked with the signup (the signup still counts)
   const ask = i.out.at(-1);
-  assert.ok(ask.content.includes('Last step — Logan\'s professions?') && ask.components[0].components[0].custom_id.startsWith('rs:setup:'), JSON.stringify(ask));
+  assert.ok(ask.content.includes('Last step: Logan\'s professions?') && ask.components[0].components[0].custom_id.startsWith('rs:setup:'), JSON.stringify(ask));
   assert.ok(signups.get(run1.id, 'logan'));
   await run('select', 'logan', { customId: ask.components[0].components[0].custom_id, values: ['__none__'] });
   i = await run('button', 'logan', { customId: `su:${run1.id}:confirmed` });
@@ -56,7 +56,7 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.strictEqual(raids.get(run1.id).status, 'open');
   assert.ok(!w.channel('lfg').sent.some((m) => (m.payload.content || '').startsWith('⏰')), 'no reminders');
   i = await cmd('carson', 'raid', 'list');
-  assert.ok(i.out[0].embeds[0].description.includes('🕓 Whenever — gauging interest'));
+  assert.ok(i.out[0].embeds[0].description.includes('🕓 Whenever (gauging interest)'));
 
   // ---- only the leader (or an officer) sets the time ----
   assert.ok((await run('button', 'logan', { customId: `when:${run1.id}` })).text().includes('Only <@carson>'));
@@ -100,7 +100,7 @@ const now = () => Math.floor(Date.now() / 1000);
   await scheduler.tick(w.client);
   Date.now = realNow;
   assert.strictEqual(raids.get(mc.id).status, 'done');
-  assert.ok(w.channel('raids').sent.find((m) => m.id === mc.message_id).payload.embeds[0].description.includes('Interest check — closed'));
+  assert.ok(w.channel('raids').sent.find((m) => m.id === mc.message_id).payload.embeds[0].description.includes('Interest check · closed'));
   const note = w.dms.find((x) => x.id === 'carson' && x.content.includes("Onyxia's Lair"));
   assert.ok(note && note.content.includes('closed after two weeks'), JSON.stringify(w.dms));
   assert.ok(settings.get(G));
@@ -115,10 +115,10 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.ok(sunday.startsWith('Sunday, '), sunday);
   assert.strictEqual(bd.start_ts, bd.flex_day + 86399, 'closes at the end of that day if no time is set');
   const bdCard = () => w.channel('raids').sent.find((m) => m.id === raids.get(bd.id).message_id).payload;
-  assert.ok(bdCard().embeds[0].description.includes(`**🕓 ${sunday} — time TBD**`), bdCard().embeds[0].description);
-  assert.ok(w.channel('lfg').sent.at(-1).payload.content.includes(`for **${sunday}** — time TBD`));
+  assert.ok(bdCard().embeds[0].description.includes(`**🕓 ${sunday} · time TBD**`), bdCard().embeds[0].description);
+  assert.ok(w.channel('lfg').sent.at(-1).payload.content.includes(`for **${sunday}**, time TBD`));
   i = await cmd('carson', 'raid', 'list');
-  assert.ok(i.out[0].embeds[0].description.includes(`🕓 ${sunday} — time TBD`));
+  assert.ok(i.out[0].embeds[0].description.includes(`🕓 ${sunday} · time TBD`));
   await run('button', 'logan', { customId: `su:${bd.id}:confirmed` });
   i = await run('button', 'carson', { customId: `when:${bd.id}` });
   assert.ok(i.modal.components[0].components[0].placeholder.includes('"8pm" (Sunday)'));

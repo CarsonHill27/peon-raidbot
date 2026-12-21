@@ -15,7 +15,7 @@ const menu = (customId, placeholder, options, { min = 1, max = 1 } = {}) => new 
 function picker(charId, current, intro) {
   const options = prof.ALL.map((p) => ({
     label: p, value: p, default: current.includes(p),
-    description: config.professions[p].primary ? undefined : 'Secondary — doesn\'t count toward your two',
+    description: config.professions[p].primary ? undefined : 'Secondary (doesn\'t count toward your two)',
   }));
   return {
     content: `${intro}\n-# Pick up to two main professions, plus any of Cooking, First Aid and Fishing.`,
@@ -30,7 +30,7 @@ async function setButton(i) {
   const list = chars.list(i.guildId, i.user.id);
   if (!list.length) {
     return i.reply({ ...picker(0, currentOf(i.guildId, i.user.id, 0),
-      'You don\'t have a character in the bot yet — no problem. Pick your professions and they\'ll attach to the first character you add (`/char add`, or press Sign Up on any raid).'), ...EPHEMERAL });
+      'You don\'t have a character in the bot yet. Pick your professions and they\'ll attach to the first character you add (`/char add`, or press Sign Up on any raid).'), ...EPHEMERAL });
   }
   if (list.length === 1) return i.reply({ ...picker(list[0].id, prof.list(list[0].professions), `Professions for **${list[0].name}**:`), ...EPHEMERAL });
   const options = list.slice(0, 25).map((c) => ({
@@ -52,7 +52,7 @@ async function pickSelect(i) {
   const primaries = picked.filter((p) => config.professions[p].primary);
   if (primaries.length > 2) {
     return i.update(picker(charId, picked.filter((p) => !config.professions[p].primary),
-      `⚠️ That's ${primaries.length} main professions (${primaries.join(', ')}) — a character can only have two. Try again:`));
+      `⚠️ That's ${primaries.length} main professions (${primaries.join(', ')}), but a character can only have two. Try again:`));
   }
   if (charId) {
     const c = chars.get(charId);

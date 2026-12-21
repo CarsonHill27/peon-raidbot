@@ -51,7 +51,7 @@ function consumesMessage(g, key, { who = null, pick = true, tier = cons.defaultT
   const s = settings.get(g);
   const order = s.orders_board_id ? `\n⚗️ Need some made? Press **Order** on the [crafting board](https://discord.com/channels/${g}/${s.orders_board_id}).` : '';
   const head = tier === 'full'
-    ? '🏆 **Full list** — everything, flasks included (they\'re ~20g now). 💰 Budget is a button away for cheap nights.'
+    ? '🏆 **Full list**: everything, flasks included (they\'re ~20g now). 💰 Budget is a button away for cheap nights.'
     : `💰 **Budget list** — ${cons.budgetRule}`;
   const e = new EmbedBuilder().setColor(tier === 'full' ? 0x9b59b6 : 0x2ecc71).setTitle(`🧪 ${b.label} — ${cons.tiers[tier]} consumables`)
     .setDescription(`${who ? `For **${view.plain(who.name, 24)}** · ${who.spec} ${who.class}\n` : ''}${head}\n-# ${cons.rules.join('\n-# ')}${order}`);
@@ -59,7 +59,7 @@ function consumesMessage(g, key, { who = null, pick = true, tier = cons.defaultT
     if (!items?.length && !extra) return;
     e.addFields({ name, value: view.cut([items?.length ? list(items) : null, extra].filter(Boolean).join('\n'), 1024), inline: true });
   };
-  field('🧪 Flask', b.flask, b.raidFlask ? `-# In Hyjal & Barrow: ${linked(b.raidFlask)}` : tier === 'full' ? null : '-# Skip it tonight — flasks are on the 🏆 full list.');
+  field('🧪 Flask', b.flask, b.raidFlask ? `-# In Hyjal & Barrow: ${linked(b.raidFlask)}` : tier === 'full' ? null : '-# Skip it tonight. Flasks are on the 🏆 full list.');
   // The ✅ note goes first so nobody has to guess whether the elixirs overlap (-# doesn't render inside fields).
   if (b.elixirs?.length) e.addFields({ name: '⚗️ Elixirs', value: view.cut(`${cons.elixirNote}\n${list(b.elixirs)}`, 1024), inline: true });
   field('🍖 Food', b.food);
@@ -98,7 +98,7 @@ async function consumesButton(i) {
   const key = keyFor(c);
   if (!key) {
     const first = Object.keys(cons.builds)[0];
-    return i.reply({ ...consumesMessage(i.guildId, first), content: 'You don\'t have a character on the roster yet — pick your class and spec below.', ...EPHEMERAL });
+    return i.reply({ ...consumesMessage(i.guildId, first), content: 'You don\'t have a character on the roster yet. Pick your class and spec below.', ...EPHEMERAL });
   }
   return i.reply({ ...consumesMessage(i.guildId, key, { who: c, kind: raid?.kind }), ...EPHEMERAL });
 }
@@ -112,7 +112,7 @@ function pickSelect(i) {
 // 🏆 / 💰 switch on someone's list.
 function tierButton(i) {
   const [, , tier, key, kind] = i.customId.split(':');
-  if (!cons.builds[key]) return say(i, 'That list is gone — press 🧪 My consumes again.');
+  if (!cons.builds[key]) return say(i, 'That list is gone. Press 🧪 My consumes again.');
   return i.update({ ...consumesMessage(i.guildId, key, { tier: tier === 'budget' ? 'budget' : 'full', kind: cons.forRaid[kind] ? kind : null }), content: '' });
 }
 
@@ -128,7 +128,7 @@ async function consumesCommand(i) {
   const asked = i.options.getString('build');
   const c = asked ? null : chars.main(i.guildId, i.user.id);
   const key = asked || keyFor(c);
-  if (!key) return say(i, 'Pick a class and spec with the `build` option — or add your main on the roster so I can pick it for you.');
+  if (!key) return say(i, 'Pick a class and spec with the `build` option, or add your main on the roster so I can pick it for you.');
   const tier = i.options.getBoolean('budget') ? 'budget' : 'full';
   return i.reply({ ...consumesMessage(i.guildId, key, { who: c, pick: !share, tier }), ...(share ? {} : EPHEMERAL) });
 }
@@ -149,7 +149,7 @@ function shoppingMessage(raid, { buttons = true, tier = cons.defaultTier } = {})
   const e = new EmbedBuilder().setColor(tier === 'full' ? 0x9b59b6 : 0xf39c12).setTitle(`🧾 ${cons.tiers[tier]} shopping list — ${raid.title}`)
     .setDescription([
       `${whenText(raid)} · **${people.length}** on the roster${going.length > people.length ? ` (${going.length - people.length} without a character, not counted)` : ''}`,
-      tier === 'full' ? '🏆 **Full** — everything, flasks included. Switch to 💰 Budget for a cheap night.' : '💰 **Budget** — cheap stuff and easy recipes, no flasks.',
+      tier === 'full' ? '🏆 **Full** — everything, flasks included. Switch to 💰 Budget for a cheap night.' : '💰 **Budget**: cheap stuff and easy recipes, no flasks.',
       `-# Rough amounts for one raid night per person who uses it: flasks ×${cons.perNight.flask}, elixirs ×${cons.perNight.elixirs}, food ×${cons.perNight.food}, weapon ×${cons.perNight.weapon}, potions ×${cons.perNight.potions}. Everyone's list is in 🧪 My consumes.`,
       legend ? `-# Made by: ${legend} · 📜 = not crafted · the number after each item = people using it` : null,
     ].filter(Boolean).join('\n'));
@@ -188,7 +188,7 @@ function gatherMessage(raid, tier = cons.defaultTier) {
   const { list } = shopping(raid, tier);
   const craft = list.filter((x) => x.desk || /First Aid/.test(sourceNote(x)));
   const { groups, missing } = mats.gatherList(craft.map((x) => ({ name: x.name, qty: x.qty })));
-  const e = new EmbedBuilder().setColor(0x16a085).setTitle(`🧺 Mats to gather — ${raid.title}`)
+  const e = new EmbedBuilder().setColor(0x16a085).setTitle(`🧺 Mats to gather for ${raid.title}`)
     .setDescription([
       `For the ${cons.tiers[tier]} shopping list (${whenText(raid)}). Everything the crafted items need, added up.`,
       '-# Zones are where it\'s common, not the only spots. Stonescale Oil / Fire Oil are counted as the fish they\'re made from.',
@@ -255,7 +255,7 @@ async function orderAll(i, raid, tier = cons.defaultTier) {
     await where.send(gatherMessage(raid, tier));
   } catch { /* the orders are up either way */ }
   await log(i.client, i.guildId, `🧾 <@${i.user.id}> put ${Object.values(made).reduce((a, b) => a + b, 0)} raid orders on the board for #${raid.id} ${raid.title}`);
-  return i.editReply({ content: `🛒 Put **${Object.values(made).reduce((a, b) => a + b, 0)} orders** on the board for **${raid.title}** — ${summary}.${failed ? ` (${failed} couldn't be posted.)` : ''} Crafters taking orders got one ping.`, embeds: [], components: [] });
+  return i.editReply({ content: `🛒 Put **${Object.values(made).reduce((a, b) => a + b, 0)} orders** on the board for **${raid.title}**: ${summary}.${failed ? ` (${failed} couldn't be posted.)` : ''} Crafters taking orders got one ping.`, embeds: [], components: [] });
 }
 
 const button = (i) => (i.customId.startsWith('rg:') ? guideButton(i) : i.customId.startsWith('sh:') ? shopButton(i) : i.customId.startsWith('cs:tier:') ? tierButton(i) : consumesButton(i));

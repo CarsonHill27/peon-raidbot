@@ -192,7 +192,7 @@ function boardMessage(g) {
     ].filter(Boolean).join('\n\n'), 4000))
     .addFields(
       { name: `📋 Queue — ${waiting.length}`, value: waiting.length ? view.fitLines(waiting.map(line), { max: 1000 }) : '*Nothing waiting.*' },
-      ...(ready.length ? [{ name: `✅ Ready for pickup — ${ready.length}`, value: view.fitLines(ready.map(line), { max: 1000 }) }] : []),
+      ...(ready.length ? [{ name: `✅ Ready for pickup (${ready.length})`, value: view.fitLines(ready.map(line), { max: 1000 }) }] : []),
     )
     .setFooter({ text: `Updates by itself · ${view.TAG}` });
   const b = (id, label, style, emoji) => {
@@ -210,7 +210,7 @@ function deskPicker(g) {
   const options = desks().map((p) => {
     const people = craftersOf(g, p);
     const on = people.filter((c) => c.available).length;
-    return { label: p, value: p, emoji: { name: emojiOf(p) }, description: on ? `${on} taking orders` : people.length ? 'Nobody taking orders right now — still goes in the queue' : 'Nobody in the guild has it yet' };
+    return { label: p, value: p, emoji: { name: emojiOf(p) }, description: on ? `${on} taking orders` : people.length ? 'Nobody is taking orders right now, but it still goes in the queue' : 'Nobody in the guild has it yet' };
   });
   return { content: '🛒 What kind of crafter do you need?', components: [new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('co:desk').setPlaceholder('Pick a profession').addOptions(options))] };
 }
@@ -234,7 +234,7 @@ async function setupForum(forum) {
     if (have.length + missing.length > 20) return { tags: false, error: 'the forum already has too many tags (Discord allows 20)' };
     try { await forum.setAvailableTags([...have, ...missing]); } catch (e) { return { tags: false, error: e.message }; }
   }
-  await Promise.resolve(forum.setTopic?.('Need something crafted? Press Order on the 📌 board post — or make a post: title = what you need (e.g. "Major Mana Potion x5"), tag the profession, add details. A crafter taking orders gets pinged. Need mats for leveling? Add them to the 🧺 Guild bank wishlist post.')).catch(() => {});
+  await Promise.resolve(forum.setTopic?.('Need something crafted? Press Order on the 📌 board post, or make a post: title = what you need (e.g. "Major Mana Potion x5"), tag the profession, add details. A crafter taking orders gets pinged. Need mats for leveling? Add them to the 🧺 Guild bank wishlist post.')).catch(() => {});
   return result;
 }
 

@@ -35,16 +35,16 @@ async function addModal(i) {
   if (!item) return say(i, 'Tell me what you need.');
   const raw = field('amount');
   const need = raw ? amount(raw) : null;
-  if (raw && !need) return say(i, `"${raw}" isn't an amount I can use — try a number like 400, or leave it blank for "any amount".`);
+  if (raw && !need) return say(i, `"${raw}" isn't an amount I can use. Try a number like 400, or leave it blank for "any amount".`);
   const mine = wl.wants.mine(i.guildId, i.user.id);
   if (mine.length >= wl.MAX_PER_PERSON && !mine.some((w) => w.item.toLowerCase() === item.toLowerCase())) {
-    return say(i, `You already have ${wl.MAX_PER_PERSON} things on your list — take something off with **My list** first.`);
+    return say(i, `You already have ${wl.MAX_PER_PERSON} things on your list. Take something off with **My list** first.`);
   }
   const r = wl.wants.add({ g: i.guildId, u: i.user.id, item, need, note: field('note') || null });
   wl.touch(i.guildId);
   await log(i.client, i.guildId, `🧺 <@${i.user.id}> ${r.updated ? 'updated' : 'added'} ${item}${need ? ` (${need})` : ''} on the wishlist`);
   const w = wl.wants.get(r.id);
-  return say(i, `🧺 ${r.updated ? 'Updated' : 'Added'} **${view.plain(item, 60)}** — ${wl.progress(w)}. Press **Add to my list** with the same name any time to change it.`);
+  return say(i, `🧺 ${r.updated ? 'Updated' : 'Added'} **${view.plain(item, 60)}**: ${wl.progress(w)}. Press **Add to my list** with the same name any time to change it.`);
 }
 
 // ---------- dropping mats in the bank ----------
@@ -74,14 +74,14 @@ function pickSelect(i) {
 
 async function gaveModal(i) {
   const w = wl.wants.get(Number(i.customId.split(':')[2]));
-  if (!w || w.status !== 'open') return say(i, 'That request was filled or taken down in the meantime — thanks anyway!');
+  if (!w || w.status !== 'open') return say(i, 'That request was filled or taken down in the meantime, but thanks anyway!');
   let raw = '';
   try { raw = i.fields.getTextInputValue('n'); } catch { /* empty */ }
   const n = amount(raw);
-  if (!n) return say(i, `"${raw}" isn't a number I can use — try something like 20.`);
+  if (!n) return say(i, `"${raw}" isn't a number I can use. Try something like 20.`);
   const fresh = wl.wants.give(w.id, n);
   wl.touch(i.guildId);
-  await say(i, `🏦 Thanks! Logged **${n} ${view.plain(w.item, 60)}** for <@${w.user_id}>${fresh.status === 'done' ? ' — that fills it! ✅' : ` — ${wl.progress(fresh)}`}.`);
+  await say(i, `🏦 Thanks! Logged **${n} ${view.plain(w.item, 60)}** for <@${w.user_id}>${fresh.status === 'done' ? '. That fills it! ✅' : ` — ${wl.progress(fresh)}`}.`);
   await wl.announce(fresh, i.user.id, n);
   await log(i.client, i.guildId, `🏦 <@${i.user.id}> put ${n} ${w.item} in the bank for <@${w.user_id}>`);
   return undefined;

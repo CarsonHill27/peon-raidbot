@@ -27,7 +27,7 @@ async function setupCommand(i) {
       `Crafting orders: ${s.orders_forum_id ? `forum <#${s.orders_forum_id}>` : 'no forum'} · board ${s.commissions_channel_id ? `<#${s.commissions_channel_id}>` : s.orders_forum_id ? 'pinned in the forum' : 'not set'} · archive ${s.archive_channel_id ? `<#${s.archive_channel_id}>` : 'off'}`,
       `Roster: ${s.roster_channel_id ? `<#${s.roster_channel_id}>` : 'not set'}`,
       `Professions channel: ${s.professions_channel_id ? `<#${s.professions_channel_id}> (read automatically)` : 'not set'}`,
-      `Voice channels: ${voice.list(g).length ? voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ') : 'none set — add some with /setup voice'}`,
+      `Voice channels: ${voice.list(g).length ? voice.list(g).map((v) => `<#${v.channel_id}>${v.use === 'both' ? '' : ` (${v.use} only)`}`).join(', ') : 'none set (add some with /setup voice)'}`,
       `Reminders: ${mins.length ? `${mins.join(', ')} minutes before` : 'off'} · DMs ${s.dm_reminders ? 'on' : 'off'}`,
       `Discord Events tab: ${s.discord_events ? 'on' : 'off'}`,
       `Automatic DKP: ${s.dkp_per_raid ? `${s.dkp_per_raid} per raid attended` : 'off'}`,
@@ -49,7 +49,7 @@ async function setupCommand(i) {
     await updateCalendar(i.client, g);
     return i.editReply(settings.get(g).calendar_message_id
       ? `📅 Calendar is live in ${channel} and will keep itself current. Tip: make that channel read-only for members.`
-      : `I couldn't post in ${channel} — check I can View Channel, Send Messages and Embed Links there, then run this again.`);
+      : `I couldn't post in ${channel}. Check that I can View Channel, Send Messages and Embed Links there, then run this again.`);
   }
 
   if (sub === 'log') {
@@ -81,7 +81,7 @@ async function setupCommand(i) {
     await require('../rosterboard').update(g);
     return say(i, settings.get(g).roster_msg_id
       ? `📜 The official roster is up in ${channel}. It updates itself whenever anyone adds or changes a character.`
-      : `I couldn't post in ${channel} — I need View Channel, Send Messages and Embed Links there.`);
+      : `I couldn't post in ${channel} . I need View Channel, Send Messages and Embed Links there.`);
   }
 
   if (sub === 'commissions') {
@@ -122,7 +122,7 @@ async function setupCommand(i) {
       settings.set(g, { archive_channel_id: archive.id });
       const missing = lacks(archive, 'ViewChannel', 'SendMessages', 'EmbedLinks');
       lines.push(missing.length
-        ? `🗄️ ${archive} is the archive, but I can't post there yet — I need ${missing.join(', ')} in it.`
+        ? `🗄️ ${archive} is the archive, but I can't post there yet. I need ${missing.join(', ')} in it.`
         : `🗄️ Every delivered order gets a short record in ${archive}${forum || before.orders_forum_id ? ' and its forum post is closed' : ''}.`);
     }
     await co.updateBoard(g);
@@ -130,12 +130,12 @@ async function setupCommand(i) {
     if (channel) {
       lines.unshift(s.commissions_panel_id
         ? `🛠️ The order board is up in ${channel}. Crafters press **Taking orders on/off** to get pinged for new orders.`
-        : `I couldn't post the board in ${channel} — I need View Channel, Send Messages and Embed Links there.`);
+        : `I couldn't post the board in ${channel} . I need View Channel, Send Messages and Embed Links there.`);
     }
     if (forum) {
       lines.push(s.orders_board_id
         ? `📌 The order board is the first post in ${forum}${lacks(forum, 'ManageThreads').length ? ' (pin it by hand, or give me Manage Threads)' : ', pinned'}.`
-        : `I couldn't make posts in ${forum} — I need View Channel, Send Messages (Create Posts) and Embed Links there.`);
+        : `I couldn't make posts in ${forum} . I need View Channel, Send Messages (Create Posts) and Embed Links there.`);
     }
     return i.editReply(view.cut(lines.join('\n'), 1990));
   }
@@ -147,7 +147,7 @@ async function setupCommand(i) {
     try {
       report = await require('../professions').scan(g, async (before) => [...(await channel.messages.fetch({ limit: 100, ...(before ? { before } : {}) })).values()]);
     } catch (e) {
-      return i.editReply(`I couldn't read ${channel} — I need View Channel and Read Message History there. (${e.message})`);
+      return i.editReply(`I couldn't read ${channel} . I need View Channel and Read Message History there. (${e.message})`);
     }
     if (settings.get(g).professions_channel_id !== channel.id) settings.set(g, { professions_panel_id: null });
     settings.set(g, { professions_channel_id: channel.id });
@@ -157,7 +157,7 @@ async function setupCommand(i) {
       `⚒️ Read ${report.posts} posts in ${channel} and put a registration panel there. From now on I'll pick up new and edited posts by myself.`,
       report.applied.length ? `\n**Added to characters (${report.applied.length})**\n${report.applied.join('\n')}` : null,
       report.waiting.length ? `\n**Waiting for these people to add a character (${report.waiting.length})**\n${report.waiting.join('\n')}` : null,
-      blank ? '\nEvery post looked empty to me — the bot needs **Message Content Intent** switched on in the Discord developer portal.' : null,
+      blank ? '\nEvery post looked empty to me. The bot needs **Message Content Intent** switched on in the Discord developer portal.' : null,
     ].filter(Boolean).join('\n'), 1990));
   }
 
@@ -177,7 +177,7 @@ async function setupCommand(i) {
     let mins = [];
     if (raw !== 'off' && raw !== 'none' && raw !== '0') {
       mins = [...new Set(raw.split(/[,\s]+/).filter(Boolean).map(Number))];
-      if (!mins.length || mins.some((m) => !Number.isInteger(m) || m < 1 || m > 2880)) return say(i, 'Give me whole minutes between 1 and 2880, like `60, 15` — or `off`.');
+      if (!mins.length || mins.some((m) => !Number.isInteger(m) || m < 1 || m > 2880)) return say(i, 'Give me whole minutes between 1 and 2880, like `60, 15`, or `off`.');
       mins.sort((a, b) => b - a);
     }
     settings.set(g, { reminders: mins.join(','), ...(dms === null ? {} : { dm_reminders: dms ? 1 : 0 }) });

@@ -14,10 +14,10 @@ const row = (menu) => new ActionRowBuilder().addComponents(menu);
 // ---------- add a character ----------
 // "Add an alt" is the same flow, minus the "is this your main?" question.
 function addButton(i, alt = false) {
-  if (alt && !chars.main(i.guildId, i.user.id)) return say(i, 'Add your main first with **Add a character** — then your alts go underneath it.');
+  if (alt && !chars.main(i.guildId, i.user.id)) return say(i, 'Add your main first with **Add a character**, then your alts go underneath it.');
   const menu = new StringSelectMenuBuilder().setCustomId(alt ? 'rs:cls:alt' : 'rs:cls').setPlaceholder(alt ? 'Your alt\'s class' : 'Your class')
     .addOptions(Object.entries(config.classes).map(([cls, c]) => ({ label: cls, value: cls, emoji: c.emoji })));
-  return i.reply({ content: alt ? `👥 New alt for **${view.plain(chars.main(i.guildId, i.user.id).name, 24)}** — what class?` : '➕ What class is it?', components: [row(menu)], ...EPHEMERAL });
+  return i.reply({ content: alt ? `👥 New alt for **${view.plain(chars.main(i.guildId, i.user.id).name, 24)}**. What class?` : '➕ What class is it?', components: [row(menu)], ...EPHEMERAL });
 }
 
 function classSelect(i) {
@@ -26,7 +26,7 @@ function classSelect(i) {
   if (!config.classes[cls]) return say(i, 'Pick a class from the list.');
   const options = Object.entries(config.classes[cls].specs).flatMap(([spec, rolesFor]) =>
     rolesFor.map((r) => ({ label: `${spec} — ${config.roles[r].name}`, value: `${spec}|${r}`, emoji: config.roles[r].emoji })));
-  return i.update({ content: `${config.classes[cls].emoji} **${cls}** — and your spec?`, components: [row(new StringSelectMenuBuilder().setCustomId(`rs:spec:${cls}${alt}`).setPlaceholder('Your spec').addOptions(options))] });
+  return i.update({ content: `${config.classes[cls].emoji} **${cls}**. And your spec?`, components: [row(new StringSelectMenuBuilder().setCustomId(`rs:spec:${cls}${alt}`).setPlaceholder('Your spec').addOptions(options))] });
 }
 
 function specSelect(i) {
@@ -58,9 +58,9 @@ async function nameModal(i) {
   const field = (k) => { try { return i.fields.getTextInputValue(k).trim(); } catch { return ''; } };
   const main = field('main').toLowerCase();
   const level = field('level') ? levelFrom(field('level'), MAX_LEVEL) : null;
-  if (level === false) return done(`"${field('level')}" isn't a level — use 1 to ${MAX_LEVEL}, or leave it blank. Press **Add a character** to try again.`);
+  if (level === false) return done(`"${field('level')}" isn't a level. Use 1 to ${MAX_LEVEL}, or leave it blank. Press **Add a character** to try again.`);
   const existing = chars.byName(i.guildId, i.user.id, name);
-  if (alt && existing?.is_main) return done(`**${existing.name}** is your main — give your alt a different name. Press **Add an alt** to try again.`);
+  if (alt && existing?.is_main) return done(`**${existing.name}** is your main. Give your alt a different name. Press **Add an alt** to try again.`);
   const existed = Boolean(existing);
   const c = chars.upsert(i.guildId, i.user.id, { name, cls, spec, role: r.role, makeMain: !alt && /^y/.test(main) });
   prof.applyClaims(i.guildId, i.user.id); // professions they posted before having a character
@@ -100,7 +100,7 @@ function profMenu(c, customId, placeholder) {
 function setupPrompt(c, lead = '') {
   return {
     content: `${lead ? `${lead}
-` : ''}**Last step — ${view.plain(c.name, 24)}'s professions?** Pick all that apply, or **None yet** if you're just leveling.`,
+` : ''}**Last step: ${view.plain(c.name, 24)}'s professions?** Pick all that apply, or **None yet** if you're just leveling.`,
     components: [row(profMenu(c, `rs:setup:${c.id}`, '⚒️ Professions — or None yet'))],
   };
 }
@@ -140,7 +140,7 @@ function panel(c, mode = 'edit', viewer = c.user_id) {
     .addOptions([{ label: 'No off-spec', value: 'none', default: !c.offspec },
       ...specOptions(c, (spec, r) => spec === c.offspec && r === c.offspec_role).filter((o) => o.value !== `${c.spec}|${c.role}`)]);
   if (mode === 'off') {
-    return { content: `${head}\nOff-spec: **${offLabel}**\n-# Pick the other spec you can play — it shows on the roster.`, components: [row(offMenu)] };
+    return { content: `${head}\nOff-spec: **${offLabel}**\n-# Pick the other spec you can play. It shows on the roster.`, components: [row(offMenu)] };
   }
   const specMenu = new StringSelectMenuBuilder().setCustomId(`rs:ed:spec:${c.id}`).setPlaceholder('🎯 Main spec')
     .addOptions(specOptions(c, (spec, r) => spec === c.spec && r === c.role));
@@ -161,7 +161,7 @@ function gearRow(c) {
   const list = gearFor(c);
   if (!list.length) return [];
   const mine = board.gearOf(c);
-  return [row(new StringSelectMenuBuilder().setCustomId(`rs:ed:gear:${c.id}`).setPlaceholder('🧰 Skill gear — tick what you have').setMinValues(0).setMaxValues(list.length)
+  return [row(new StringSelectMenuBuilder().setCustomId(`rs:ed:gear:${c.id}`).setPlaceholder('🧰 Skill gear: tick what you have').setMinValues(0).setMaxValues(list.length)
     .addOptions(list.map((x) => ({ label: x.name, value: x.id, description: `+${x.bonus} ${x.profession}${x.note ? ` · ${x.note}` : ''}`.slice(0, 100), default: mine.includes(x.id) }))))];
 }
 
@@ -183,7 +183,7 @@ const charMenu = (list, mode, placeholder = 'Which character?') => new StringSel
 function startEdit(i, mode) {
   const list = chars.list(i.guildId, i.user.id);
   const officer = isOfficer(i);
-  if (!list.length && !officer) return say(i, 'You\'re not on the roster yet — press **Add a character** first.');
+  if (!list.length && !officer) return say(i, 'You\'re not on the roster yet. Press **Add a character** first.');
   if (list.length === 1 && !officer) return i.reply({ ...panelFor(i, list[0], mode), ...EPHEMERAL });
   const rows = list.length ? [row(charMenu(list, mode, 'Your characters'))] : [];
   if (officer) rows.push(row(new UserSelectMenuBuilder().setCustomId(`rs:who:${mode}`).setPlaceholder('🛡️ Officers: edit someone else\'s')));
@@ -196,7 +196,7 @@ function whoSelect(i) {
   const mode = i.customId.split(':')[2] === 'off' ? 'off' : 'edit';
   const u = i.values[0];
   const list = chars.list(i.guildId, u);
-  if (!list.length) return say(i, `<@${u}> isn't on the roster yet — they need to press **Add a character** first.`);
+  if (!list.length) return say(i, `<@${u}> isn't on the roster yet. They need to press **Add a character** first.`);
   if (list.length === 1) return i.update(panelFor(i, list[0], mode));
   return i.update({ content: `✏️ Which of <@${u}>'s characters?`, components: [row(charMenu(list, mode))] });
 }
@@ -220,7 +220,7 @@ async function editSelect(i) {
     if (c.is_main) await syncOwner(i, c.user_id);
   } else if (what === 'off') {
     const [spec, role] = i.values[0] === 'none' ? [null, null] : i.values[0].split('|');
-    if (spec && spec === c.spec && role === c.role) return say(i, 'That\'s already the main spec — pick a different one.');
+    if (spec && spec === c.spec && role === c.role) return say(i, 'That\'s already the main spec. Pick a different one.');
     chars.setOffspec(i.guildId, c.user_id, c.id, spec, role);
   } else if (what === 'gear') {
     const ok = new Set(gearFor(c).map((x) => x.id));
@@ -286,7 +286,7 @@ function levelProfs(c) {
 async function ding(i, userId = i.user.id) {
   const l60 = require('../level60');
   if ((await l60.grant(i.guild, userId)) === 'added') {
-    const content = userId === i.user.id ? `🎉 Ding! You've got the **${l60.roleName()}** role — new raid posts will ping you.` : `🎉 Gave <@${userId}> the **${l60.roleName()}** role.`;
+    const content = userId === i.user.id ? `🎉 Ding! You've got the **${l60.roleName()}** role, so new raid posts will ping you.` : `🎉 Gave <@${userId}> the **${l60.roleName()}** role.`;
     await i.followUp({ content, ...EPHEMERAL }).catch(() => {});
   }
 }
@@ -296,12 +296,12 @@ async function levelsModal(i) {
   if (!c) return say(i, 'That isn\'t one of your characters (or it was removed).');
   const field = (k) => { try { return i.fields.getTextInputValue(k); } catch { return ''; } };
   const level = levelFrom(field('level'), MAX_LEVEL);
-  if (level === false) return say(i, `"${field('level').trim()}" isn't a level — use 1 to ${MAX_LEVEL}, or leave it blank.`);
+  if (level === false) return say(i, `"${field('level').trim()}" isn't a level. Use 1 to ${MAX_LEVEL}, or leave it blank.`);
   const skills = {};
   const inForm = levelProfs(c);
   for (const p of inForm) {
     const v = levelFrom(field(`sk:${p}`), MAX_SKILL);
-    if (v === false) return say(i, `"${field(`sk:${p}`).trim()}" isn't a ${p} skill — use 1 to ${MAX_SKILL}, or leave it blank.`);
+    if (v === false) return say(i, `"${field(`sk:${p}`).trim()}" isn't a ${p} skill. Use 1 to ${MAX_SKILL}, or leave it blank.`);
     if (v) skills[p] = v;
   }
   for (const [p, v] of Object.entries(board.skillsOf(c))) if (!inForm.includes(p)) skills[p] = v; // ones not in the form

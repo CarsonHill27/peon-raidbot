@@ -173,7 +173,7 @@ async function awayCommand(i) {
 
   if (sub === 'clear') {
     const n = away.clear(g, i.user.id);
-    return say(i, n ? 'Your away dates are cleared. Raids you were auto-marked Absent on stay that way — press Sign Up on any you can make.' : 'You had no away dates.');
+    return say(i, n ? 'Your away dates are cleared. Raids you were auto-marked Absent on stay that way, so press Sign Up on any you can make.' : 'You had no away dates.');
   }
 
   const from = parseWhen(i.options.getString('from'), { needTime: false, zone: zoneFor(i) });
@@ -204,7 +204,7 @@ async function scheduleCommand(i) {
   if (sub === 'poll') {
     if (!isOfficer(i)) return say(i, 'Only officers can start a schedule poll.');
     const parts = i.options.getString('options').split(/[,;|\n]+/).map((s) => s.trim()).filter(Boolean);
-    if (parts.length < 2 || parts.length > 10) return say(i, 'Give me between 2 and 10 times, separated by commas — like `tue 8pm, wed 8pm, thu 9pm`.');
+    if (parts.length < 2 || parts.length > 10) return say(i, 'Give me between 2 and 10 times, separated by commas, like `tue 8pm, wed 8pm, thu 9pm`.');
     const times = [];
     for (const p of parts) {
       const w = parseWhen(p, { zone: zoneFor(i) });
@@ -267,7 +267,7 @@ async function questsCommand(i) {
 async function questsButton(i) {
   const raid = raids.get(Number(i.customId.split(':')[1]));
   const keys = raid ? questData.lookup(raid.title, raid.kind) : [];
-  if (!keys.length) return say(i, 'No quest sheet for this one — try `/quests`.');
+  if (!keys.length) return say(i, 'No quest sheet for this one. Try `/quests`.');
   // Posted for the whole channel, but only once per raid so the button can't be used to spam.
   if (raid.quests_msg_id) {
     return say(i, `The quest sheet is already posted: https://discord.com/channels/${raid.guild_id}/${raid.quests_msg_id.includes('/') ? raid.quests_msg_id : `${raid.channel_id}/${raid.quests_msg_id}`}\n-# Want your own copy? \`/quests\``);
@@ -319,10 +319,10 @@ async function professionsCommand(i) {
 // ---------- help ----------
 async function helpCommand(i) {
   const e = embed(`${config.guild.name} Raid Bot`)
-    .setDescription('Sign up for raids with the buttons on each raid post. First time? Just press **Sign Up** — I\'ll ask for your class, spec and character name.')
+    .setDescription('Sign up for raids with the buttons on each raid post. First time? Just press **Sign Up** and I\'ll ask for your class, spec and character name.')
     .addFields(
       { name: '🧙 Characters', value: '`/char add` · `/char list` · `/char main` · `/char remove` · `/char attune`\n`/roster` — everyone\'s mains by role and class' },
-      { name: '📅 Raids & runs', value: '📜 The roster channel has the official roster — **Add a character** there\n📖 `/raidguide` — entrances, bosses, the Barrow door, rep · 🧪 `/consumes` — raid consumables for your class (also buttons on raid posts)\n`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/lfg` — post a 5-man dungeon group\n`/event` — casual thing (RP night, world PvP, "anyone doing Strat?"), no roles needed\n🕓 Put **whenever** as the time on any of these to just gauge interest — press **Set a time** on it later\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lockouts` — who\'s already saved this week\n`/quests` — Alliance quests for any dungeon or raid\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
+      { name: '📅 Raids & runs', value: '📜 The official roster is in the roster channel. Press **Add a character** there\n📖 `/raidguide` — entrances, bosses, the Barrow door, rep · 🧪 `/consumes` — raid consumables for your class (also buttons on raid posts)\n`/raid list` · `/me raids` — what\'s coming up and what you answered\n`/lfg` — post a 5-man dungeon group\n`/event` — casual thing (RP night, world PvP, "anyone doing Strat?"), no roles needed\n🕓 Put **whenever** as the time on any of these to just gauge interest — press **Set a time** on it later\n`/raid groups` — party layout · `/raid missing` — who hasn\'t answered\n`/lockouts` — who\'s already saved this week\n`/quests` — Alliance quests for any dungeon or raid\n`/away set` — going to be gone? You\'ll be marked Absent automatically' },
       { name: '⚒️ Professions', value: '`/craft` — ask the crafters to make something\n`/professions` — who has what · `/char professions` — set yours (or use the panel in the professions channel)' },
       { name: '🎁 Loot', value: `**Soft reserve** button on raid posts · \`/sr list\` · \`/loot history\`${config.features.dkp ? ' · `/dkp show` · `/dkp standings`' : ''}` },
       { name: '🔔 Reminders', value: 'One ping for the roster 15 minutes before each raid (with the voice channel). Officers can change it with `/setup reminders`.' },
