@@ -64,6 +64,13 @@ async function guildInfo() {
   return { guild: d?.guildData?.guild, rate: d?.rateLimitData };
 }
 
+// Every zone and its encounters, for working out which raid a boss belongs to. A log is tagged with one zone (taken
+// from its first fight), so a night that starts in LBRS and then does Barrow Deeps would otherwise read as "Dungeons".
+async function allZones() {
+  const d = await query('{ worldData { zones { id name encounters { id name } } } }');
+  return (d?.worldData?.zones || []).map((z) => ({ id: z.id, name: z.name, encounters: (z.encounters || []).map((e) => ({ id: e.id, name: e.name })) }));
+}
+
 async function zoneEncounters(zoneId) {
   const d = await query('query($z:Int!){ worldData { zone(id:$z) { id name encounters { id name } } } }', { z: zoneId });
   return d?.worldData?.zone || null;
@@ -72,7 +79,7 @@ async function zoneEncounters(zoneId) {
 // Everything a recap needs, in two calls: the fight list, then tables for those fights.
 async function reportDetails(code) {
   const a = await query(`query($c:String!){ reportData { report(code:$c) { code title startTime endTime zone { id name }
-    fights(killType: Encounters) { id encounterID name kill startTime endTime fightPercentage bossPercentage size difficulty }
+    fights(killType: Encounters) { id encounterID name kill startTime endTime fightPercentage bossPercentage size difficulty friendlyPlayers }
     masterData { actors(type: "Player") { id name subType } } } } }`, { c: code });
   const report = a?.reportData?.report;
   if (!report) return null;
@@ -95,11 +102,14 @@ const unwrap = (t) => { const x = typeof t === 'string' ? JSON.parse(t) : t; ret
 const SKIP = new Set(['Pet', 'NPC', 'Boss']);
 
 // One report → a compact summary that gets stored, so the weekly report needs no extra API calls.
-function summarize(r) {
+const isDungeonName = (n) => /dungeon/i.test(n || '');
+// encZone: Map(encounterID → { id, name }) from allZones(); without it every boss gets the log's own zone.
+function summarize(r, encZone = null) {
   const fights = r.fights || [];
+  const zoneOf = (enc) => encZone?.get(enc) || (r.zone ? { id: r.zone.id, name: r.zone.name } : null);
   const byBoss = new Map();
   for (const f of fights) {
-    const b = byBoss.get(f.encounterID) || { encounterID: f.encounterID, name: f.name, pulls: 0, kill: false, killMs: null, bestPct: 100, killFightId: null, firstPull: f.startTime, lastEnd: f.endTime };
+    const b = byBoss.get(f.encounterID) || { encounterID: f.encounterID, name: f.name, zone: zoneOf(f.encounterID), pulls: 0, kill: false, killMs: null, bestPct: 100, killFightId: null, firstPull: f.startTime, lastEnd: f.endTime };
     b.pulls++;
     b.lastEnd = Math.max(b.lastEnd, f.endTime);
     if (f.kill) { b.kill = true; const ms = f.endTime - f.startTime; if (b.killMs == null || ms < b.killMs) { b.killMs = ms; b.killFightId = f.id; } b.bestPct = 0; }
@@ -109,7 +119,9 @@ function summarize(r) {
   const bosses = [...byBoss.values()].sort((a, b) => a.firstPull - b.firstPull);
   const players = {};
   const P = (name) => (players[name] ||= { dps: null, hps: null, parses: [], deaths: 0, cls: null });
-  for (const a of r.masterData?.actors || []) { P(a.name).cls = a.subType; }
+  // Only people who were in the group for a boss pull. The log's actor list also has everyone you walked past in town.
+  const inGroup = new Set(fights.flatMap((f) => f.friendlyPlayers || []));
+  for (const a of r.masterData?.actors || []) if (inGroup.has(a.id)) P(a.name).cls = a.subType;
 
   // Deaths (every boss pull), and what killed people.
   const killers = {};
@@ -139,9 +151,15 @@ function summarize(r) {
   }
   const pulls = fights.length;
   const kills = bosses.filter((b) => b.kill).length;
-  const attendees = Object.keys(players).filter((n) => players[n].dps || players[n].hps || players[n].deaths || players[n].parses.length || (r.masterData?.actors || []).some((a) => a.name === n));
+  const attendees = Object.keys(players);
+  // The night's main zone: the raid with the most boss pulls (dungeons only win if there's no raid at all).
+  const pullsBy = new Map();
+  for (const b of bosses) if (b.zone) { const k = b.zone.id; const x = pullsBy.get(k) || { zone: b.zone, pulls: 0 }; x.pulls += b.pulls; pullsBy.set(k, x); }
+  const ranked = [...pullsBy.values()].sort((a, b) => (isDungeonName(a.zone.name) - isDungeonName(b.zone.name)) || b.pulls - a.pulls);
+  const main = ranked[0]?.zone || (r.zone ? { id: r.zone.id, name: r.zone.name } : null);
   return {
-    code: r.code, title: r.title, zone: r.zone ? { id: r.zone.id, name: r.zone.name } : null,
+    code: r.code, title: r.title, zone: main,
+    raidKills: bosses.filter((b) => b.kill && b.zone && b.zone.id === main?.id).length,
     startTime: r.startTime, endTime: r.endTime,
     firstPull: fights.length ? Math.min(...fights.map((f) => f.startTime)) + r.startTime : r.startTime,
     lastKill: fights.length ? Math.max(...fights.map((f) => f.endTime)) + r.startTime : r.endTime,
@@ -154,7 +172,7 @@ const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s /
 const hm = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 
 module.exports = {
-  hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, reportDetails, summarize, reportUrl,
+  hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, allZones, isDungeonName, reportDetails, summarize, reportUrl,
   parseEmoji, mmss, hm,
   _setFetch: (f) => { fetchImpl = f; token = null; },
 };

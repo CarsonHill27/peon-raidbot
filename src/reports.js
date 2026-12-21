@@ -43,21 +43,43 @@ async function zoneTotal(zoneId) {
   } catch { return null; }
 }
 
-// The bot's own event that matches a log (started within 3 hours of the first pull), if any.
+// encounterID → { id, name } of its zone, cached for a day.
+let encMap = null, encAt = 0;
+async function encounterZones() {
+  if (encMap && Date.now() - encAt < 86400_000) return encMap;
+  try {
+    const zones = await wcl.allZones();
+    const m = new Map();
+    // Raids first, so a boss listed in both a raid and "Dungeons" counts as the raid's.
+    for (const z of zones.sort((a, b) => isDungeon(a) - isDungeon(b))) for (const e of z.encounters) if (!m.has(e.id)) m.set(e.id, { id: z.id, name: z.name });
+    for (const z of zones) state.set(`zone:${z.id}`, JSON.stringify({ name: z.name, encounters: z.encounters }));
+    encMap = m; encAt = Date.now();
+  } catch (e) { console.warn('Couldn\'t load Warcraft Logs zones:', e.message); }
+  return encMap;
+}
+
+// The bot's own event for a log: started within 3 hours of the first pull AND its title shares a word with the raid
+// or one of the dungeons in the log ("Strat run" ↔ Stratholme, "Barrow Deeps" ↔ Barrow Deeps). Time alone isn't
+// enough: a dungeon night can sit right next to a scheduled raid.
+const words = (x) => String(x || '').toLowerCase().split(/[^a-z']+/).filter((w) => w.length >= 4 && !['raid', 'run', 'runs', 'night', 'deeps', 'the'].includes(w));
 function matchingEvent(s) {
   const t = Math.floor(s.firstPull / 1000);
-  return db.prepare('SELECT * FROM raids WHERE start_ts BETWEEN ? AND ? AND flexible=0 AND status != \'cancelled\' ORDER BY ABS(start_ts - ?) LIMIT 1')
-    .get(t - 3 * 3600, t + 3 * 3600, t) || null;
+  const names = isDungeon(s.zone) ? s.bosses.map((b) => b.name) : [s.zone?.name];
+  const keys = names.flatMap(words).map((w) => w.slice(0, 5));
+  return db.prepare('SELECT * FROM raids WHERE start_ts BETWEEN ? AND ? AND flexible=0 AND status != \'cancelled\' ORDER BY ABS(start_ts - ?)')
+    .all(t - 3 * 3600, t + 3 * 3600, t)
+    .find((r) => words(r.title).some((w) => keys.includes(w.slice(0, 5)))) || null;
 }
 
 // ---------- 🧾 recap ----------
-function recapMessage(s, { url, firsts = [], total = null, event = null } = {}) {
+function recapMessage(s, { url, firsts = [], total = null, event = null, live = false } = {}) {
   const dungeon = isDungeon(s.zone);
-  const zone = dungeon ? 'Dungeon night' : s.zone?.name || s.title || 'Raid';
+  const zone = dungeon ? 'Dungeons' : s.zone?.name || s.title || 'Raid';
   const span = Math.max(0, s.lastKill - s.firstPull);
-  const prog = !dungeon && total?.encounters?.length ? `**${s.kills}/${total.encounters.length} bosses**` : `**${s.kills} ${dungeon ? 'cleared' : `boss${s.kills === 1 ? '' : 'es'} down`}**`;
+  const mainKills = s.raidKills ?? s.kills;
+  const prog = !dungeon && total?.encounters?.length ? `**${mainKills}/${total.encounters.length} bosses**` : `**${mainKills} ${dungeon ? 'cleared' : `boss${mainKills === 1 ? '' : 'es'} down`}**`;
   const e = new EmbedBuilder().setColor(firsts.length ? GOLD : BLUE)
-    .setTitle(`🧾 ${zone} · ${fmtDay(s.firstPull)}`)
+    .setTitle(`🧾 ${zone} · ${fmtDay(s.firstPull)}${live ? ' · in progress' : ''}`)
     .setURL(url)
     .setDescription([
       `${prog} · ${s.wipes} wipe${s.wipes === 1 ? '' : 's'} · ${wcl.hm(span)} (${fmtTime(s.firstPull)}–${fmtTime(s.lastKill)})`,
@@ -71,7 +93,14 @@ function recapMessage(s, { url, firsts = [], total = null, event = null } = {}) 
     const how = b.bestPct > 0 && b.bestPct < 100 ? `best ${Math.round(b.bestPct)}%` : 'not finished';
     return `❌ ${b.name} · ${how} · ${b.pulls} pull${b.pulls === 1 ? '' : 's'}`;
   });
-  if (bossLines.length) e.addFields({ name: dungeon ? '🗝️ Runs & bosses' : '🗡️ Bosses', value: cut(bossLines.join('\n')) });
+  // One box per zone, the night's main zone first; dungeon runs on the side go in their own box.
+  const groups = new Map();
+  s.bosses.forEach((b, i) => { const z = b.zone?.name || zone; (groups.get(z) || groups.set(z, []).get(z)).push(bossLines[i]); });
+  const order = [...groups.keys()].sort((a, b) => (b === s.zone?.name) - (a === s.zone?.name) || isDungeon(a) - isDungeon(b));
+  for (const z of order) {
+    const label = isDungeon(z) ? (dungeon ? '🗝️ Runs & bosses' : '🗝️ Dungeons too') : order.filter((x) => !isDungeon(x)).length > 1 ? `🗡️ ${z}` : '🗡️ Bosses';
+    e.addFields({ name: label, value: cut(groups.get(z).join('\n')) });
+  }
 
   const dps = top(s.players, 3, (p) => p.dps).map(([n, p], i) => `${['🥇', '🥈', '🥉'][i]} ${name(n)} · ${p.dps.toLocaleString()} dps`);
   const hps = top(s.players, 3, (p) => p.hps).map(([n, p], i) => `${['🥇', '🥈', '🥉'][i]} ${name(n)} · ${p.hps.toLocaleString()} hps`);
@@ -91,7 +120,7 @@ function recapMessage(s, { url, firsts = [], total = null, event = null } = {}) 
       killer ? `Top killer: **${killer[0]}** (${killer[1]})` : null,
     ].filter(Boolean).join('\n') });
   }
-  e.setFooter({ text: `Warcraft Logs · ${s.code}` });
+  e.setFooter({ text: live ? `Still going, so the final recap posts about ${W().settleMinutes || 30} min after the log stops · ${s.code}` : `Warcraft Logs · ${s.code}` });
   return { embeds: [e] };
 }
 
@@ -108,22 +137,29 @@ function firstKillMessage(b, s, url) {
 }
 
 // Reads a log, records kills, and (unless quiet) posts the recap and any first-kill shoutouts.
-async function processReport(client, code, { quiet = false } = {}) {
+// A log that's still growing gets an "in progress" recap and stays unposted, so the final one follows once it stops.
+async function processReport(client, code, { quiet = false, nowMs = Date.now(), baseline = false } = {}) {
   const r = await wcl.reportDetails(code);
   if (!r) { cache.done(code, null); return null; }
-  const s = wcl.summarize(r);
-  const firsts = [];
-  for (const b of s.bosses.filter((x) => x.kill)) if (cache.recordKill(b, s.zone, s.startTime + b.lastEnd, code) && !isDungeon(s.zone)) firsts.push(b.encounterID);
+  const s = wcl.summarize(r, await encounterZones());
+  // Kills from the first history read are the baseline, not "first kills" (the bot can't know what happened before
+  // the guild started logging). After that, any new raid boss kill gets the 🏆 treatment. Dungeons never do.
+  const counts = (b) => b.zone && !isDungeon(b.zone);
+  const fresh = [];
+  for (const b of s.bosses.filter((x) => x.kill)) if (cache.recordKill(b, b.zone, s.startTime + b.lastEnd, code, baseline) && !baseline && counts(b)) fresh.push(b.encounterID);
+  // 🏆 on the recap for every real first kill in this log (including ones already shouted out on an earlier pass)
+  const firsts = s.bosses.filter((b) => { const k = b.kill && cache.kill(b.encounterID); return k && counts(b) && k.report_code === code && !k.baseline; }).map((b) => b.encounterID);
   if (!s.pulls) { cache.done(code, s); return s; } // trash-only log: keep it, no post
+  const live = nowMs - s.endTime < (W().settleMinutes || 30) * 60_000;
   if (!quiet) {
     const ch = await channel(client);
     if (ch) {
       const url = wcl.reportUrl(code);
-      await ch.send(recapMessage(s, { url, firsts, total: await zoneTotal(s.zone?.id), event: matchingEvent(s) }));
-      for (const id of firsts) await ch.send(firstKillMessage(s.bosses.find((b) => b.encounterID === id), s, url));
+      await ch.send(recapMessage(s, { url, firsts, total: await zoneTotal(s.zone?.id), event: matchingEvent(s), live }));
+      for (const id of fresh) await ch.send(firstKillMessage(s.bosses.find((b) => b.encounterID === id), s, url));
     }
   }
-  cache.done(code, s);
+  cache.done(code, s, live && !quiet ? 0 : 1);
   return s;
 }
 
@@ -139,7 +175,7 @@ async function poll(client, nowMs = Date.now()) {
   const settle = (W().settleMinutes || 30) * 60_000;
   for (const r of cache.unposted()) {
     if (nowMs - r.seen_at < settle || nowMs - r.end_ms < settle) continue;
-    try { await processReport(client, r.code); } catch (e) { console.warn(`Recap for ${r.code} failed:`, e.message); }
+    try { await processReport(client, r.code, { nowMs }); } catch (e) { console.warn(`Recap for ${r.code} failed:`, e.message); }
   }
 }
 
@@ -150,7 +186,7 @@ async function seed(client, nowMs) {
   for (const r of list) cache.saw(r, nowMs - 24 * 3600_000); // pretend we saw them a day ago so recent ones count as settled
   for (const r of list) {
     const recent = nowMs - r.endTime < RECENT_H * 3600_000;
-    try { await processReport(client, r.code, { quiet: !recent }); } catch (e) { console.warn(`Reading ${r.code} failed:`, e.message); }
+    try { await processReport(client, r.code, { quiet: !recent, nowMs, baseline: true }); } catch (e) { console.warn(`Reading ${r.code} failed:`, e.message); }
   }
   state.set('wcl_seeded', nowMs);
   console.log(`Warcraft Logs: read ${list.length} past log(s), ${cache.kills().length} boss(es) killed so far.`);
@@ -169,7 +205,7 @@ async function weeklyMessage(client, endMs = Date.now()) {
   // Progression (all-time kills by zone)
   const kills = cache.kills();
   const zones = new Map();
-  for (const k of kills) { const z = zones.get(k.zone_id) || { name: k.zone_name, ids: new Set(), fresh: [] }; z.ids.add(k.encounter_id); if (k.first_ms >= startMs) z.fresh.push(k.name); zones.set(k.zone_id, z); }
+  for (const k of kills) { const z = zones.get(k.zone_id) || { name: k.zone_name, ids: new Set(), fresh: [] }; z.ids.add(k.encounter_id); if (k.first_ms >= startMs && !k.baseline) z.fresh.push(k.name); zones.set(k.zone_id, z); }
   const progLines = [];
   for (const [id, z] of zones) {
     if (isDungeon(z.name)) continue; // dungeons get their own line below
@@ -189,13 +225,13 @@ async function weeklyMessage(client, endMs = Date.now()) {
     for (const s of logs) {
       if (isDungeon(s.zone)) continue;
       const total = await zoneTotal(s.zone?.id);
-      if (total?.encounters?.length && s.kills >= total.encounters.length) clears.push({ zone: s.zone.name, ms: s.lastKill - s.firstPull });
+      if (total?.encounters?.length && (s.raidKills ?? s.kills) >= total.encounters.length) clears.push({ zone: s.zone.name, ms: s.lastKill - s.firstPull });
     }
     const bestClear = {};
     for (const c of clears) if (!bestClear[c.zone] || c.ms < bestClear[c.zone]) bestClear[c.zone] = c.ms;
     const clearLines = Object.entries(bestClear).map(([z, ms]) => `⏱️ ${z} full clear: **${wcl.hm(ms)}**`);
     if (clearLines.length) desc.push(clearLines.join('\n'));
-    const dung = [...new Set(logs.filter((s) => isDungeon(s.zone)).flatMap((s) => s.bosses.filter((b) => b.kill).map((b) => b.name)))];
+    const dung = [...new Set(logs.flatMap((s) => s.bosses.filter((b) => b.kill && isDungeon(b.zone ?? s.zone)).map((b) => b.name)))];
     if (dung.length) desc.push(`🗝️ Dungeons cleared: ${dung.join(' · ')}`);
 
     // Awards
@@ -280,4 +316,4 @@ async function tick(client) {
   try { await weeklyTick(client); } catch (e) { console.warn('Weekly report failed:', e.message); }
 }
 
-module.exports = { isDungeon, tick, poll, seed, processReport, recapMessage, firstKillMessage, weeklyMessage, weeklyTick, zoneTotal, matchingEvent, channel };
+module.exports = { isDungeon, encounterZones, _resetZones: () => { encMap = null; }, tick, poll, seed, processReport, recapMessage, firstKillMessage, weeklyMessage, weeklyTick, zoneTotal, matchingEvent, channel };

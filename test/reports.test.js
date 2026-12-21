@@ -19,16 +19,20 @@ const NOW = Date.UTC(2026, 11, 22, 16, 0); // Tue Dec 22, 11:00 AM New York
 // ---- fake Warcraft Logs ----
 const logs = {}; // code → report
 let calls = [];
-const fight = (id, enc, name, kill, start, mins, pct = 0) => ({ id, encounterID: enc, name, kill, startTime: start, endTime: start + mins * 60_000, fightPercentage: pct, bossPercentage: pct, size: 10, difficulty: 3 });
+const fight = (id, enc, name, kill, start, mins, pct = 0) => ({ id, encounterID: enc, name, kill, startTime: start, endTime: start + mins * 60_000, fightPercentage: pct, bossPercentage: pct, size: 10, difficulty: 3, friendlyPlayers: [1, 2, 3, 4] });
 function addLog(code, startMs, fights, extra = {}) {
   logs[code] = { code, title: `Barrow ${code}`, startTime: startMs, endTime: startMs + 3 * H, zone: { id: 1101, name: 'Barrow Deeps' }, fights,
-    masterData: { actors: ['Boom', 'Yumi', 'Wind', 'Logan'].map((n, i) => ({ id: i + 1, name: n, subType: ['Rogue', 'Shaman', 'Mage', 'Warrior'][i] })) }, ...extra };
+    masterData: { actors: [...['Boom', 'Yumi', 'Wind', 'Logan'].map((n, i) => ({ id: i + 1, name: n, subType: ['Rogue', 'Shaman', 'Mage', 'Warrior'][i] })), { id: 99, name: 'Townie', subType: 'Priest' }] }, ...extra };
 }
 const table = (entries, totalTime = 600_000) => ({ data: { entries, totalTime } });
 function respond(body) {
   const { query, variables } = body;
   calls.push(query.replace(/\s+/g, ' ').slice(0, 40));
   if (query.includes('guildData')) return { guildData: { guild: { id: 844340, name: 'peon', server: { name: 'Forever-East' }, faction: { name: 'Alliance' } } }, rateLimitData: { limitPerHour: 3600, pointsSpentThisHour: 12 } };
+  if (query.includes('zones {')) return { worldData: { zones: [
+    { id: 1101, name: 'Barrow Deeps', encounters: [{ id: 1, name: 'Ala\'ro' }, { id: 2, name: 'Elder Minderel' }, { id: 3, name: 'The Wild King' }] },
+    { id: 1102, name: 'Onyxia\'s Lair', encounters: [{ id: 4, name: 'Onyxia' }] },
+    { id: 3000, name: 'Dungeons', encounters: [{ id: 10250, name: 'Lower Blackrock Spire' }, { id: 10255, name: 'Upper Blackrock Spire' }, { id: 3489, name: 'Khalith the Dreadspinner' }] }] } };
   if (query.includes('worldData')) return { worldData: { zone: { id: 1101, name: 'Barrow Deeps', encounters: [{ id: 1, name: 'Ala\'ro' }, { id: 2, name: 'Elder Minderel' }, { id: 3, name: 'The Wild King' }] } } };
   if (query.includes('reports(guildID')) return { reportData: { reports: { data: Object.values(logs).filter((r) => r.startTime >= variables.s).map(({ code, title, startTime, endTime, zone }) => ({ code, title, startTime, endTime, zone })) } } };
   const r = logs[variables.c];
@@ -77,41 +81,42 @@ wcl._setFetch(async (url, opts) => ({
   assert.strictEqual(cache.kills().length, 2, 'Ala\'ro (old) + Minderel (new)');
   assert.strictEqual(cache.kill(1).report_code, 'old1', 'first kill credited to the old log');
   let p = posts();
-  assert.strictEqual(p.length, 2, 'one recap + one first-kill shoutout (Minderel only; Ala\'ro was killed before)');
+  assert.strictEqual(p.length, 1, 'first read: just the recap (kills from the first read are the baseline, no 🏆)');
   const recap = embed(p[0]);
   assert.ok(recap.title.startsWith('🧾 Barrow Deeps · '), recap.title);
   assert.ok(recap.url.endsWith('/reports/new1'));
   assert.ok(/\*\*2\/3 bosses\*\* · 2 wipes/.test(recap.description), recap.description);
+  assert.ok(/^.*\n4 raiders · /.test(recap.description), 'only people in the group count (not the townie)');
   assert.ok(new RegExp(`Bot event: \\*\\*Barrow Deeps\\*\\* \\(#${evId}\\)`).test(recap.description), 'linked to the bot event');
   const f = Object.fromEntries(recap.fields.map((x) => [x.name, x.value]));
   assert.ok(/✅ \*\*Ala'ro\*\* · 3:00/.test(f['🗡️ Bosses']));
-  assert.ok(/🏆 \*\*Elder Minderel\*\* · 5:00 · 2 pulls · \*\*FIRST KILL!\*\*/.test(f['🗡️ Bosses']), f['🗡️ Bosses']);
+  assert.ok(/✅ \*\*Elder Minderel\*\* · 5:00 · 2 pulls/.test(f['🗡️ Bosses']) && !/FIRST KILL/.test(f['🗡️ Bosses']), f['🗡️ Bosses']);
   assert.ok(/❌ The Wild King · best 22% · 1 pull/.test(f['🗡️ Bosses']));
   assert.ok(/🥇 Boom · 1,000 dps/.test(f['💥 Damage (kills)']), f['💥 Damage (kills)']);
   assert.ok(/🥇 Yumi · 700 hps/.test(f['💚 Healing (kills)']));
   assert.ok(/🟠 Boom · \*\*96\*\*/.test(f['🎯 Best parses']), f['🎯 Best parses']);
   assert.ok(/Floor inspector: \*\*Boom\*\* \(2\)/.test(f['🪦 Deaths']) && /Top killer: \*\*Flame Wave\*\* \(2\)/.test(f['🪦 Deaths']), f['🪦 Deaths']);
-  const shout = embed(p[1]);
-  assert.strictEqual(shout.title, '🏆 FIRST KILL: Elder Minderel!');
-  assert.ok(/after 2 pulls/.test(shout.description) && /Boom · Logan · Wind · Yumi/.test(shout.description));
 
   // ---- a log that's still growing waits; once it settles it's posted ----
   addLog('live1', NOW + 10 * 60_000, [fight(1, 1, 'Ala\'ro', true, 60_000, 2), fight(2, 2, 'Elder Minderel', true, 300_000, 4), fight(3, 3, 'The Wild King', true, 700_000, 6)], { boomPct: 99.2 });
   logs.live1.endTime = NOW + 40 * 60_000;
   let t = NOW + 41 * 60_000;
   await reports.poll(w.client, t);
-  assert.strictEqual(posts().length, 2, 'still going → not yet');
+  assert.strictEqual(posts().length, 1, 'still going → not yet');
   logs.live1.endTime = NOW + 70 * 60_000; // it grew
   t += 11 * 60_000; await reports.poll(w.client, t);
   t += 11 * 60_000; await reports.poll(w.client, t);
-  assert.strictEqual(posts().length, 2, 'grew recently → wait');
+  assert.strictEqual(posts().length, 1, 'grew recently → wait');
   t += 45 * 60_000; await reports.poll(w.client, t);
   p = posts();
-  assert.strictEqual(p.length, 4, 'settled → recap + Wild King first kill');
-  assert.ok(/\*\*3\/3 bosses\*\* · 0 wipes/.test(embed(p[2]).description));
-  assert.strictEqual(embed(p[3]).title, '🏆 FIRST KILL: The Wild King!');
+  assert.strictEqual(p.length, 3, 'settled → recap + Wild King first kill (a real first, after the baseline)');
+  assert.ok(/\*\*3\/3 bosses\*\* · 0 wipes/.test(embed(p[1]).description));
+  assert.ok(/🏆 \*\*The Wild King\*\* · 6:00 · \*\*FIRST KILL!\*\*/.test(embed(p[1]).fields[0].value), embed(p[1]).fields[0].value);
+  const shout = embed(p[2]);
+  assert.strictEqual(shout.title, '🏆 FIRST KILL: The Wild King!');
+  assert.ok(/after 1 pull/.test(shout.description) && /Boom · Logan · Wind · Yumi/.test(shout.description) && !/Townie/.test(shout.description));
   await reports.poll(w.client, t + 60 * 60_000);
-  assert.strictEqual(posts().length, 4, 'never posted twice');
+  assert.strictEqual(posts().length, 3, 'never posted twice');
 
   // ---- a dungeon night: no x/34, no 🏆 spam, unfinished runs read "not finished" ----
   logs.dung1 = { code: 'dung1', title: 'Dungeons', startTime: NOW + 5 * H, endTime: NOW + 9 * H, zone: { id: 3000, name: 'Dungeons' },
@@ -121,9 +126,10 @@ wcl._setFetch(async (url, opts) => ({
   t = NOW + 11 * H; await reports.poll(w.client, t); // first seen now…
   t += 35 * 60_000; await reports.poll(w.client, t); // …settled 35 min later
   p = posts();
-  assert.strictEqual(p.length, 5, 'one dungeon recap, no first-kill posts');
-  const dr = embed(p[4]);
-  assert.ok(dr.title.startsWith('🧾 Dungeon night · ') && /\*\*2 cleared\*\* · 2 wipes/.test(dr.description), `${dr.title} ${dr.description}`);
+  assert.strictEqual(p.length, 4, 'one dungeon recap, no first-kill posts');
+  const dr = embed(p[3]);
+  assert.ok(!/Bot event/.test(dr.description), 'a dungeon night isn\'t linked to a raid event just because the times are close');
+  assert.ok(dr.title.startsWith('🧾 Dungeons · ') && /\*\*2 cleared\*\* · 2 wipes/.test(dr.description), `${dr.title} ${dr.description}`);
   const dv = dr.fields.find((x) => x.name === '🗝️ Runs & bosses').value;
   assert.ok(/✅ \*\*Lower Blackrock Spire\*\* · 20:00/.test(dv) && /❌ Upper Blackrock Spire · not finished/.test(dv) && !/🏆/.test(dv), dv);
 
@@ -131,7 +137,7 @@ wcl._setFetch(async (url, opts) => ({
   const end = NOW + 2 * D; // covers new1 + live1
   wk = embed(await reports.weeklyMessage(w.client, end));
   const wf = Object.fromEntries(wk.fields.map((x) => [x.name, x.value]));
-  assert.ok(/\*\*Barrow Deeps\*\* 3\/3 · 🆕 Elder Minderel, The Wild King ✅/.test(wf['🏰 Progression']), wf['🏰 Progression']);
+  assert.ok(/\*\*Barrow Deeps\*\* 3\/3 · 🆕 The Wild King ✅/.test(wf['🏰 Progression']), wf['🏰 Progression']);
   assert.ok(/\*\*3\*\* logged sessions · \*\*7\*\* boss kills · 4 wipes/.test(wk.description), wk.description);
   assert.ok(/🗝️ Dungeons cleared: Lower Blackrock Spire · Khalith the Dreadspinner/.test(wk.description));
   assert.ok(!/Dungeons/.test(wf['🏰 Progression']), 'no dungeon progression line');
@@ -150,10 +156,46 @@ wcl._setFetch(async (url, opts) => ({
   assert.strictEqual(posts().length, before + 1);
   assert.ok(embed(posts().at(-1)).title.startsWith('📈 Weekly report · '));
 
+  // ---- /logs recap while a log is still going: "in progress" now, the final one automatically later ----
+  for (const k of Object.keys(logs)) delete logs[k]; // only this one on the site now
+  addLog('live2', Date.now() - 2 * H, [fight(1, 4, 'Onyxia', false, 60_000, 4, 35)], { zone: { id: 1102, name: 'Onyxia\'s Lair' } });
+  logs.live2.endTime = Date.now() - 5 * 60_000; // last event 5 minutes ago
+  let n = posts().length;
+  let r0 = w.interaction('command', 'lead', { command: 'logs', sub: 'recap', opts: {}, admin: true });
+  await handle(r0);
+  assert.ok(/Posted the recap/.test(r0.text()), r0.text());
+  const ip = embed(posts().at(-1));
+  assert.ok(/· in progress$/.test(ip.title) && /final recap posts/.test(ip.footer.text), ip.title);
+  assert.strictEqual(cache.report('live2').posted, 0, 'stays open for the final recap');
+  logs.live2.fights.push(fight(2, 4, 'Onyxia', true, 600_000, 6));
+  logs.live2.endTime = Date.now() + 10 * 60_000;
+  state.set('wcl_last_poll', 0);
+  await reports.poll(w.client, Date.now() + 15 * 60_000); // sees it grew
+  assert.strictEqual(posts().length, n + 1, 'not settled yet');
+  state.set('wcl_last_poll', 0);
+  await reports.poll(w.client, Date.now() + 50 * 60_000);
+  assert.strictEqual(posts().length, n + 3, 'final recap + Onyxia first kill');
+  assert.ok(!/in progress/.test(embed(posts().at(-2)).title) && /🏆 \*\*Onyxia\*\*/.test(embed(posts().at(-2)).fields[0].value));
+  assert.strictEqual(cache.report('live2').posted, 1);
+
+  // ---- a night tagged "Dungeons" (LBRS first) that's really a raid: reads as the raid ----
+  for (const k of Object.keys(logs)) delete logs[k];
+  const mixAt = Date.now() + 3 * D;
+  logs.mix1 = { code: 'mix1', title: 'Dungeons', startTime: mixAt, endTime: mixAt + 4 * H, zone: { id: 3000, name: 'Dungeons' }, masterData: { actors: [{ id: 1, name: 'Boom', subType: 'Rogue' }] },
+    fights: [fight(1, 10250, 'Lower Blackrock Spire', true, 60_000, 20), fight(2, 1, 'Ala\'ro', true, 3_000_000, 3), fight(3, 2, 'Elder Minderel', false, 3_600_000, 2, 12), fight(4, 2, 'Elder Minderel', true, 4_000_000, 4)] };
+  n = posts().length;
+  state.set('wcl_last_poll', 0); await reports.poll(w.client, mixAt + 5 * H);
+  state.set('wcl_last_poll', 0); await reports.poll(w.client, mixAt + 6 * H);
+  assert.strictEqual(posts().length, n + 1);
+  const mx = embed(posts().at(-1));
+  assert.ok(mx.title.startsWith('🧾 Barrow Deeps · ') && /\*\*2\/3 bosses\*\* · 1 wipe/.test(mx.description), `${mx.title} | ${mx.description}`);
+  assert.deepStrictEqual(mx.fields.slice(0, 2).map((x) => x.name), ['🗡️ Bosses', '🗝️ Dungeons too']);
+  assert.ok(/Ala'ro/.test(mx.fields[0].value) && /Lower Blackrock Spire/.test(mx.fields[1].value) && !/Lower Blackrock/.test(mx.fields[0].value));
+
   // ---- /logs ----
   let i = w.interaction('command', 'yumi', { command: 'logs', sub: 'status', opts: {} });
   await handle(i);
-  assert.ok(/connected\*\* to \*\*peon\*\*/.test(i.text()) && /Read 4 log/.test(i.text()), i.text());
+  assert.ok(/connected\*\* to \*\*peon\*\*/.test(i.text()) && /Read 6 log/.test(i.text()), i.text());
   i = w.interaction('command', 'yumi', { command: 'logs', sub: 'weekly', opts: { post: true } });
   await handle(i);
   assert.ok(/Only officers/.test(i.text()));

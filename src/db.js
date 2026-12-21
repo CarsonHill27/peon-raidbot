@@ -441,6 +441,8 @@ const away = {
   clear: (g, u) => db.prepare('DELETE FROM away WHERE guild_id=? AND user_id=?').run(g, u).changes,
 };
 
+// baseline = learned from the first history read, so not a "first kill" worth a shoutout
+addMissingColumns('wcl_kills', { baseline: 'INTEGER NOT NULL DEFAULT 0' });
 // ---------- Warcraft Logs cache (src/reports.js) ----------
 const wcl = {
   report: (code) => db.prepare('SELECT * FROM wcl_reports WHERE code=?').get(code),
@@ -458,10 +460,10 @@ const wcl = {
   kill: (encounterId) => db.prepare('SELECT * FROM wcl_kills WHERE encounter_id=?').get(encounterId),
   kills: () => db.prepare('SELECT * FROM wcl_kills ORDER BY first_ms').all(),
   // Returns true the first time a boss dies. Also keeps the fastest kill time.
-  recordKill: (b, zone, atMs, code) => {
+  recordKill: (b, zone, atMs, code, baseline = false) => {
     const have = db.prepare('SELECT * FROM wcl_kills WHERE encounter_id=?').get(b.encounterID);
     if (!have) {
-      db.prepare('INSERT INTO wcl_kills (encounter_id,name,zone_id,zone_name,first_ms,report_code,best_ms) VALUES (?,?,?,?,?,?,?)').run(b.encounterID, b.name, zone?.id ?? null, zone?.name ?? null, atMs, code, b.killMs);
+      db.prepare('INSERT INTO wcl_kills (encounter_id,name,zone_id,zone_name,first_ms,report_code,best_ms,baseline) VALUES (?,?,?,?,?,?,?,?)').run(b.encounterID, b.name, zone?.id ?? null, zone?.name ?? null, atMs, code, b.killMs, baseline ? 1 : 0);
       return true;
     }
     if (b.killMs != null && (have.best_ms == null || b.killMs < have.best_ms)) db.prepare('UPDATE wcl_kills SET best_ms=? WHERE encounter_id=?').run(b.killMs, b.encounterID);
