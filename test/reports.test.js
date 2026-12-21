@@ -18,6 +18,7 @@ const NOW = Date.UTC(2026, 11, 22, 16, 0); // Tue Dec 22, 11:00 AM New York
 
 // ---- fake Warcraft Logs ----
 const logs = {}; // code → report
+let lastKillIds = null;
 let calls = [];
 const fight = (id, enc, name, kill, start, mins, pct = 0) => ({ id, encounterID: enc, name, kill, startTime: start, endTime: start + mins * 60_000, fightPercentage: pct, bossPercentage: pct, size: 10, difficulty: 3, friendlyPlayers: [1, 2, 3, 4] });
 function addLog(code, startMs, fights, extra = {}) {
@@ -36,6 +37,7 @@ function respond(body) {
   if (query.includes('worldData')) return { worldData: { zone: { id: 1101, name: 'Barrow Deeps', encounters: [{ id: 1, name: 'Ala\'ro' }, { id: 2, name: 'Elder Minderel' }, { id: 3, name: 'The Wild King' }] } } };
   if (query.includes('reports(guildID')) return { reportData: { reports: { data: Object.values(logs).filter((r) => r.startTime >= variables.s).map(({ code, title, startTime, endTime, zone }) => ({ code, title, startTime, endTime, zone })) } } };
   const r = logs[variables.c];
+  if (query.includes('deaths: table')) lastKillIds = variables.k;
   if (query.includes('deaths: table')) {
     const killIds = new Set(variables.k);
     const killed = r.fights.filter((f) => killIds.has(f.id));
@@ -191,6 +193,8 @@ wcl._setFetch(async (url, opts) => ({
   assert.ok(mx.title.startsWith('🧾 Barrow Deeps · ') && /\*\*2\/3 bosses\*\* · 1 wipe/.test(mx.description), `${mx.title} | ${mx.description}`);
   assert.deepStrictEqual(mx.fields.slice(0, 2).map((x) => x.name), ['🗡️ Bosses', '🗝️ Dungeons too']);
   assert.ok(/Ala'ro/.test(mx.fields[0].value) && /Lower Blackrock Spire/.test(mx.fields[1].value) && !/Lower Blackrock/.test(mx.fields[0].value));
+  assert.deepStrictEqual(lastKillIds, [2, 4], 'damage/healing from the raid kills only, not the LBRS run');
+  assert.ok(mx.fields.some((x) => x.name === '💥 Damage (raid kills)'));
 
   // ---- /logs ----
   let i = w.interaction('command', 'yumi', { command: 'logs', sub: 'status', opts: {} });

@@ -77,14 +77,17 @@ async function zoneEncounters(zoneId) {
 }
 
 // Everything a recap needs, in two calls: the fight list, then tables for those fights.
-async function reportDetails(code) {
+// statsFor(fight) picks which kills count for damage/healing/parses (the raid's, not a 20-minute dungeon run's).
+async function reportDetails(code, statsFor = null) {
   const a = await query(`query($c:String!){ reportData { report(code:$c) { code title startTime endTime zone { id name }
     fights(killType: Encounters) { id encounterID name kill startTime endTime fightPercentage bossPercentage size difficulty friendlyPlayers }
     masterData { actors(type: "Player") { id name subType } } } } }`, { c: code });
   const report = a?.reportData?.report;
   if (!report) return null;
   const all = (report.fights || []).map((f) => f.id);
-  const kills = (report.fights || []).filter((f) => f.kill).map((f) => f.id);
+  const killFights = (report.fights || []).filter((f) => f.kill);
+  const picked = statsFor ? killFights.filter(statsFor) : killFights;
+  const kills = (picked.length ? picked : killFights).map((f) => f.id);
   let extra = {};
   if (all.length) {
     const b = await query(`query($c:String!,$all:[Int],$k:[Int]){ reportData { report(code:$c) {

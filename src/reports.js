@@ -104,8 +104,9 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
 
   const dps = top(s.players, 3, (p) => p.dps).map(([n, p], i) => `${['🥇', '🥈', '🥉'][i]} ${name(n)} · ${p.dps.toLocaleString()} dps`);
   const hps = top(s.players, 3, (p) => p.hps).map(([n, p], i) => `${['🥇', '🥈', '🥉'][i]} ${name(n)} · ${p.hps.toLocaleString()} hps`);
-  if (dps.length) e.addFields({ name: '💥 Damage (kills)', value: dps.join('\n'), inline: true });
-  if (hps.length) e.addFields({ name: '💚 Healing (kills)', value: hps.join('\n'), inline: true });
+  const on = !dungeon && s.bosses.some((b) => b.kill && isDungeon(b.zone)) ? 'raid kills' : 'kills';
+  if (dps.length) e.addFields({ name: `💥 Damage (${on})`, value: dps.join('\n'), inline: true });
+  if (hps.length) e.addFields({ name: `💚 Healing (${on})`, value: hps.join('\n'), inline: true });
 
   const parses = Object.entries(s.players).flatMap(([n, p]) => p.parses.map((x) => ({ n, ...x }))).sort((a, b) => b.pct - a.pct);
   const seen = new Set();
@@ -139,9 +140,11 @@ function firstKillMessage(b, s, url) {
 // Reads a log, records kills, and (unless quiet) posts the recap and any first-kill shoutouts.
 // A log that's still growing gets an "in progress" recap and stays unposted, so the final one follows once it stops.
 async function processReport(client, code, { quiet = false, nowMs = Date.now(), baseline = false } = {}) {
-  const r = await wcl.reportDetails(code);
+  const zones = await encounterZones();
+  // Damage/healing/parses from raid kills only, when the night had any (dungeon runs drag the averages down).
+  const r = await wcl.reportDetails(code, (f) => !isDungeon(zones?.get(f.encounterID)));
   if (!r) { cache.done(code, null); return null; }
-  const s = wcl.summarize(r, await encounterZones());
+  const s = wcl.summarize(r, zones);
   // Kills from the first history read are the baseline, not "first kills" (the bot can't know what happened before
   // the guild started logging). After that, any new raid boss kill gets the 🏆 treatment. Dungeons never do.
   const counts = (b) => b.zone && !isDungeon(b.zone);
