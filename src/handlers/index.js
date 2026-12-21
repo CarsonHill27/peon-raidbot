@@ -25,6 +25,7 @@ const COMMANDS = {
   lockouts: (i) => require('./fun').lockoutsCommand(i),
   raidguide: (i) => require('./raidprep').raidGuideCommand(i),
   consumes: (i) => require('./raidprep').consumesCommand(i),
+  logs: (i) => require('./logs').logsCommand(i),
 };
 const BUTTONS = { sh: (i) => require('./raidprep').button(i), rg: (i) => require('./raidprep').button(i), cs: (i) => require('./raidprep').button(i), when: (i) => require('./raid').whenButton(i), su: signup.signupButton, leave: signup.leaveButton, swap: signup.swapButton, note: signup.noteButton, sr: signup.reserveButton, q: extras.questsButton, fin: signup.finishButton, pp: (i) => require('./professions').button(i), cr: (i) => require('./fun').craftButton(i), co: (i) => require('./commissions').button(i), wl: (i) => require('./wishlist').button(i), rs: (i) => require('./rosterboard').button(i) };
 const SELECTS = { cs: (i) => require('./raidprep').select(i), pick: signup.pickSelect, qc: signup.quickClass, qs: signup.quickSpec, poll: extras.pollSelect, pp: (i) => require('./professions').select(i), co: (i) => require('./commissions').select(i), wl: (i) => require('./wishlist').select(i), rs: (i) => require('./rosterboard').select(i) };

@@ -28,6 +28,7 @@ async function sendReminder(client, raid, minutes, firstOne) {
 async function tick(client) {
   const t = now();
   await require('./commissions').tick(client, t, dm).catch((e) => console.error('Commissions tick failed:', e));
+  await require('./reports').tick(client); // #raid-reports: Warcraft Logs recaps + the Tuesday report
   for (const raid of raids.live()) {
     try {
       // 0. "Whenever" interest checks: nothing time-based applies. Close it if nobody set a time within two weeks.

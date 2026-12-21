@@ -1,0 +1,158 @@
+// Warcraft Logs (Forever) API client: OAuth client-credentials token + GraphQL queries, plus the pure functions that
+// turn a report into the numbers the recaps and weekly report use. No Discord code in here.
+//
+// Key: WCL_CLIENT_ID and WCL_CLIENT_SECRET in .env (a "V2 client" made on the Warcraft Logs Forever site).
+// Only public reports are visible to this kind of key, so the guild's logs need to stay public.
+const config = require('./config');
+
+const cfg = () => config.reports?.warcraftLogs || {};
+const hasKey = () => Boolean(process.env.WCL_CLIENT_ID && process.env.WCL_CLIENT_SECRET);
+// Which site to talk to. Forever has its own subdomain; the API shape is the same as every other Warcraft Logs site.
+const hosts = () => [cfg().site || 'forever.warcraftlogs.com', ...(cfg().fallbackSites || [])];
+
+let token = null; // { value, host, expires }
+let fetchImpl = (...a) => fetch(...a); // swapped out in tests
+
+async function getToken() {
+  if (token && token.expires > Date.now() + 60_000) return token;
+  if (!hasKey()) throw new Error('No Warcraft Logs key (WCL_CLIENT_ID / WCL_CLIENT_SECRET)');
+  const basic = Buffer.from(`${process.env.WCL_CLIENT_ID}:${process.env.WCL_CLIENT_SECRET}`).toString('base64');
+  let last;
+  for (const host of hosts()) {
+    try {
+      const res = await fetchImpl(`https://${host}/oauth/token`, {
+        method: 'POST',
+        headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'grant_type=client_credentials',
+      });
+      if (!res.ok) { last = new Error(`token ${host}: HTTP ${res.status}`); continue; }
+      const j = await res.json();
+      token = { value: j.access_token, host, expires: Date.now() + (j.expires_in || 3600) * 1000 };
+      return token;
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('Couldn\'t get a Warcraft Logs token');
+}
+
+async function query(q, variables = {}) {
+  const t = await getToken();
+  const res = await fetchImpl(`https://${t.host}/api/v2/client`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${t.value}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: q, variables }),
+  });
+  if (res.status === 401) token = null;
+  if (!res.ok) throw new Error(`Warcraft Logs API: HTTP ${res.status}`);
+  const j = await res.json();
+  if (j.errors?.length) throw new Error(`Warcraft Logs API: ${j.errors.map((e) => e.message).join('; ')}`);
+  return j.data;
+}
+
+const reportUrl = (code) => `https://${token?.host || hosts()[0]}/reports/${code}`;
+
+// ---------- queries ----------
+async function guildReports(sinceMs, limit = 25) {
+  const d = await query(`query($g:Int!,$s:Float,$l:Int){ reportData { reports(guildID:$g, startTime:$s, limit:$l) {
+    data { code title startTime endTime zone { id name } } } } }`, { g: cfg().guildId, s: sinceMs, l: limit });
+  return d?.reportData?.reports?.data || [];
+}
+
+async function guildInfo() {
+  const d = await query('query($g:Int!){ guildData { guild(id:$g) { id name server { name } faction { name } } } rateLimitData { limitPerHour pointsSpentThisHour } }', { g: cfg().guildId });
+  return { guild: d?.guildData?.guild, rate: d?.rateLimitData };
+}
+
+async function zoneEncounters(zoneId) {
+  const d = await query('query($z:Int!){ worldData { zone(id:$z) { id name encounters { id name } } } }', { z: zoneId });
+  return d?.worldData?.zone || null;
+}
+
+// Everything a recap needs, in two calls: the fight list, then tables for those fights.
+async function reportDetails(code) {
+  const a = await query(`query($c:String!){ reportData { report(code:$c) { code title startTime endTime zone { id name }
+    fights(killType: Encounters) { id encounterID name kill startTime endTime fightPercentage bossPercentage size difficulty }
+    masterData { actors(type: "Player") { id name subType } } } } }`, { c: code });
+  const report = a?.reportData?.report;
+  if (!report) return null;
+  const all = (report.fights || []).map((f) => f.id);
+  const kills = (report.fights || []).filter((f) => f.kill).map((f) => f.id);
+  let extra = {};
+  if (all.length) {
+    const b = await query(`query($c:String!,$all:[Int],$k:[Int]){ reportData { report(code:$c) {
+      deaths: table(dataType: Deaths, fightIDs: $all)
+      ${kills.length ? `damage: table(dataType: DamageDone, fightIDs: $k)
+      healing: table(dataType: Healing, fightIDs: $k)
+      rankings(fightIDs: $k)` : ''} } } }`, { c: code, all, k: kills });
+    extra = b?.reportData?.report || {};
+  }
+  return { ...report, ...extra };
+}
+
+// ---------- crunching (pure) ----------
+const unwrap = (t) => { const x = typeof t === 'string' ? JSON.parse(t) : t; return x?.data ?? x ?? {}; };
+const SKIP = new Set(['Pet', 'NPC', 'Boss']);
+
+// One report → a compact summary that gets stored, so the weekly report needs no extra API calls.
+function summarize(r) {
+  const fights = r.fights || [];
+  const byBoss = new Map();
+  for (const f of fights) {
+    const b = byBoss.get(f.encounterID) || { encounterID: f.encounterID, name: f.name, pulls: 0, kill: false, killMs: null, bestPct: 100, killFightId: null, firstPull: f.startTime, lastEnd: f.endTime };
+    b.pulls++;
+    b.lastEnd = Math.max(b.lastEnd, f.endTime);
+    if (f.kill) { b.kill = true; const ms = f.endTime - f.startTime; if (b.killMs == null || ms < b.killMs) { b.killMs = ms; b.killFightId = f.id; } b.bestPct = 0; }
+    else b.bestPct = Math.min(b.bestPct, f.bossPercentage ?? f.fightPercentage ?? 100);
+    byBoss.set(f.encounterID, b);
+  }
+  const bosses = [...byBoss.values()].sort((a, b) => a.firstPull - b.firstPull);
+  const players = {};
+  const P = (name) => (players[name] ||= { dps: null, hps: null, parses: [], deaths: 0, cls: null });
+  for (const a of r.masterData?.actors || []) { P(a.name).cls = a.subType; }
+
+  // Deaths (every boss pull), and what killed people.
+  const killers = {};
+  let deaths = 0;
+  for (const d of unwrap(r.deaths).entries || []) {
+    if (SKIP.has(d.type)) continue;
+    deaths++;
+    P(d.name).deaths++;
+    const by = d.killingBlow?.name || d.ability?.name;
+    if (by) killers[by] = (killers[by] || 0) + 1;
+  }
+  // Damage and healing on boss kills.
+  const dmg = unwrap(r.damage), heal = unwrap(r.healing);
+  const secs = (t) => Math.max(1, (t.totalTime || 0) / 1000);
+  for (const e of dmg.entries || []) if (!SKIP.has(e.type) && e.total) P(e.name).dps = Math.round(e.total / secs(dmg));
+  for (const e of heal.entries || []) if (!SKIP.has(e.type) && e.total) P(e.name).hps = Math.round(e.total / secs(heal));
+  // Parses (rank %) per boss kill.
+  for (const fight of unwrap(r.rankings) || []) {
+    const boss = fight.encounter?.name;
+    for (const [role, group] of Object.entries(fight.roles || {})) {
+      for (const c of group.characters || []) {
+        if (c.rankPercent == null) continue;
+        P(c.name).parses.push({ boss, pct: Math.round(c.rankPercent), spec: c.spec, role, amount: Math.round(c.amount || 0) });
+        if (!P(c.name).cls && c.class) P(c.name).cls = c.class;
+      }
+    }
+  }
+  const pulls = fights.length;
+  const kills = bosses.filter((b) => b.kill).length;
+  const attendees = Object.keys(players).filter((n) => players[n].dps || players[n].hps || players[n].deaths || players[n].parses.length || (r.masterData?.actors || []).some((a) => a.name === n));
+  return {
+    code: r.code, title: r.title, zone: r.zone ? { id: r.zone.id, name: r.zone.name } : null,
+    startTime: r.startTime, endTime: r.endTime,
+    firstPull: fights.length ? Math.min(...fights.map((f) => f.startTime)) + r.startTime : r.startTime,
+    lastKill: fights.length ? Math.max(...fights.map((f) => f.endTime)) + r.startTime : r.endTime,
+    bosses, kills, wipes: pulls - fights.filter((f) => f.kill).length, pulls, deaths, killers, players, attendees,
+  };
+}
+
+const parseEmoji = (p) => (p >= 99 ? '🌸' : p >= 95 ? '🟠' : p >= 75 ? '🟣' : p >= 50 ? '🔵' : p >= 25 ? '🟢' : '⚪');
+const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+const hm = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+
+module.exports = {
+  hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, reportDetails, summarize, reportUrl,
+  parseEmoji, mmss, hm,
+  _setFetch: (f) => { fetchImpl = f; token = null; },
+};

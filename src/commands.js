@@ -226,10 +226,16 @@ const consumesCmd = new SlashCommandBuilder().setName('consumes').setDescription
   .addBooleanOption((o) => o.setName('share').setDescription('Post it in the channel for everyone (default: just you)'))
   .addBooleanOption((o) => o.setName('budget').setDescription('The cheap list instead — no flasks (default: the full list)'));
 
+const logsCmd = new SlashCommandBuilder().setName('logs').setDescription('Warcraft Logs reports in #raid-reports')
+  .addSubcommand((s) => s.setName('status').setDescription('Is Warcraft Logs hooked up? What has the bot read?'))
+  .addSubcommand((s) => s.setName('weekly').setDescription('The weekly report (officers)')
+    .addBooleanOption((o) => o.setName('post').setDescription('Post it in #raid-reports now (default: just show me a preview)')))
+  .addSubcommand((s) => s.setName('recap').setDescription('Post the recap for the newest log right now, even if it\'s still going (officers)'));
+
 const help = new SlashCommandBuilder().setName('help').setDescription('What this bot can do');
 
 // DKP and attendance can be switched off in config.js (they are, for <peon>) — then they're left out of the menu.
-const all = [char, raid, eventCmd, lfg, craftCmd, lockoutsCmd, raidGuideCmd, consumesCmd, questsCmd, professionsCmd, rosterCmd, sr, loot, dkp, attendance, awayCmd, schedule, me, setup, help]
+const all = [char, raid, eventCmd, lfg, craftCmd, lockoutsCmd, raidGuideCmd, consumesCmd, logsCmd, questsCmd, professionsCmd, rosterCmd, sr, loot, dkp, attendance, awayCmd, schedule, me, setup, help]
   .filter((c) => (c !== dkp || config.features.dkp) && (c !== attendance || config.features.attendance))
   .map((c) => c.toJSON());
 if (!config.features.dkp) {

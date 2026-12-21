@@ -21,6 +21,20 @@ module.exports = {
   // pingable role like "📣 Barrow Deeps · Sun 12/21". It's deleted when the event finishes or is cancelled.
   squadRoles: { enabled: true, color: 0x3498db },
 
+  // 📊 #raid-reports: recaps after every logged session, first-kill shoutouts, and the weekly report (src/reports.js).
+  // Warcraft Logs needs WCL_CLIENT_ID / WCL_CLIENT_SECRET in .env; without them only the bot's own stats are posted.
+  reports: {
+    channelId: '1584403903712075807',
+    weekly: { weekday: 2, hour: 11 }, // Tuesday 11 AM (an hour after reset), covering the 7 days before
+    warcraftLogs: {
+      guildId: 844340, // forever.warcraftlogs.com/guild/id/844340
+      site: 'forever.warcraftlogs.com',
+      fallbackSites: ['www.warcraftlogs.com'],
+      pollMinutes: 10, // how often to look for new logs
+      settleMinutes: 30, // a log counts as "done" once it hasn't grown for this long
+    },
+  },
+
   // Weekly raid reset, in the timezone above. weekday: 1 = Monday … 7 = Sunday.
   // Used only to warn people who sign the same character into the same raid twice in one lockout.
   // Blizzard hasn't published the exact Forever reset time yet — adjust if this guess is off.

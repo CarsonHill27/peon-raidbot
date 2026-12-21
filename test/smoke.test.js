@@ -23,7 +23,7 @@ const now = () => Math.floor(Date.now() / 1000);
 
 (async () => {
   // ---- every slash command and option in commands.js has a handler path we exercise below ----
-  assert.strictEqual(commands.length, 18);
+  assert.strictEqual(commands.length, 19);
   assert.ok(!commands.some((c) => c.name === 'dkp' || c.name === 'attendance'), 'DKP and attendance hidden for a small guild');
 
   // ---- setup ----
@@ -85,8 +85,10 @@ const now = () => Math.floor(Date.now() / 1000);
   assert.deepStrictEqual(i.out[0].list.map((x) => x.value), ['America/Los_Angeles']);
   assert.ok((await cmd('west', 'me', 'timezone', { zone: 'Narnia/Lamppost' })).text().includes("don't know"));
   await cmd('west', 'me', 'timezone', { zone: 'America/Los_Angeles' });
-  await cmd('west', 'raid', 'create', { raid: 'custom', when: '12/20 8pm', title: 'West coast test' }, { admin: true });
-  await officer('raid', 'create', { raid: 'custom', when: '12/20 8pm', title: 'East coast test' });
+  // a date a few days out, so this never goes stale (it used to say 12/20)
+  const soonDay = require('luxon').DateTime.now().setZone('America/New_York').plus({ days: 4 }).toFormat('M/d');
+  await cmd('west', 'raid', 'create', { raid: 'custom', when: `${soonDay} 8pm`, title: 'West coast test' }, { admin: true });
+  await officer('raid', 'create', { raid: 'custom', when: `${soonDay} 8pm`, title: 'East coast test' });
   const tzTest = (t) => raids.upcoming('G1').find((r) => r.title === t);
   assert.strictEqual(tzTest('West coast test').start_ts - tzTest('East coast test').start_ts, 3 * 3600);
   i = await run('autocomplete', 'west', { command: 'raid', sub: 'lock', focused: 'raid', opts: { raid: 'west' } });

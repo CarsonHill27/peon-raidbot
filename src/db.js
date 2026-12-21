@@ -140,6 +140,29 @@ CREATE TABLE IF NOT EXISTS away (
   to_ts INTEGER NOT NULL,
   reason TEXT
 );
+CREATE TABLE IF NOT EXISTS wcl_reports (
+  code TEXT PRIMARY KEY,
+  start_ms INTEGER NOT NULL,
+  end_ms INTEGER NOT NULL,
+  zone_name TEXT,
+  title TEXT,
+  seen_at INTEGER NOT NULL,
+  posted INTEGER NOT NULL DEFAULT 0,
+  summary TEXT
+);
+CREATE TABLE IF NOT EXISTS wcl_kills (
+  encounter_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL,
+  zone_id INTEGER,
+  zone_name TEXT,
+  first_ms INTEGER NOT NULL,
+  report_code TEXT,
+  best_ms INTEGER
+);
+CREATE TABLE IF NOT EXISTS bot_state (
+  key TEXT PRIMARY KEY,
+  value TEXT
+);
 CREATE TABLE IF NOT EXISTS polls (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   guild_id TEXT NOT NULL,
@@ -418,6 +441,38 @@ const away = {
   clear: (g, u) => db.prepare('DELETE FROM away WHERE guild_id=? AND user_id=?').run(g, u).changes,
 };
 
+// ---------- Warcraft Logs cache (src/reports.js) ----------
+const wcl = {
+  report: (code) => db.prepare('SELECT * FROM wcl_reports WHERE code=?').get(code),
+  // Insert or note that the log grew (end time moved), which restarts the "is it done?" clock.
+  saw: (r, t) => {
+    const have = db.prepare('SELECT end_ms FROM wcl_reports WHERE code=?').get(r.code);
+    if (!have) db.prepare('INSERT INTO wcl_reports (code,start_ms,end_ms,zone_name,title,seen_at) VALUES (?,?,?,?,?,?)').run(r.code, r.startTime, r.endTime, r.zone?.name || null, r.title || null, t);
+    else if (have.end_ms !== r.endTime) db.prepare('UPDATE wcl_reports SET end_ms=?, seen_at=?, zone_name=COALESCE(?,zone_name) WHERE code=?').run(r.endTime, t, r.zone?.name || null, r.code);
+  },
+  unposted: () => db.prepare('SELECT * FROM wcl_reports WHERE posted=0 ORDER BY start_ms').all(),
+  done: (code, summary, posted = 1) => db.prepare('UPDATE wcl_reports SET posted=?, summary=? WHERE code=?').run(posted, summary ? JSON.stringify(summary) : null, code),
+  between: (fromMs, toMs) => db.prepare('SELECT * FROM wcl_reports WHERE start_ms>=? AND start_ms<? AND summary IS NOT NULL ORDER BY start_ms').all(fromMs, toMs)
+    .map((r) => ({ ...r, summary: JSON.parse(r.summary) })),
+  count: () => db.prepare('SELECT COUNT(*) n FROM wcl_reports').get().n,
+  kill: (encounterId) => db.prepare('SELECT * FROM wcl_kills WHERE encounter_id=?').get(encounterId),
+  kills: () => db.prepare('SELECT * FROM wcl_kills ORDER BY first_ms').all(),
+  // Returns true the first time a boss dies. Also keeps the fastest kill time.
+  recordKill: (b, zone, atMs, code) => {
+    const have = db.prepare('SELECT * FROM wcl_kills WHERE encounter_id=?').get(b.encounterID);
+    if (!have) {
+      db.prepare('INSERT INTO wcl_kills (encounter_id,name,zone_id,zone_name,first_ms,report_code,best_ms) VALUES (?,?,?,?,?,?,?)').run(b.encounterID, b.name, zone?.id ?? null, zone?.name ?? null, atMs, code, b.killMs);
+      return true;
+    }
+    if (b.killMs != null && (have.best_ms == null || b.killMs < have.best_ms)) db.prepare('UPDATE wcl_kills SET best_ms=? WHERE encounter_id=?').run(b.killMs, b.encounterID);
+    return false;
+  },
+};
+const state = {
+  get: (k) => db.prepare('SELECT value FROM bot_state WHERE key=?').get(k)?.value ?? null,
+  set: (k, v) => db.prepare('INSERT INTO bot_state (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').run(k, v == null ? null : String(v)),
+};
+
 // ---------- schedule polls ----------
 const polls = {
   create: (p) => db.prepare('INSERT INTO polls (guild_id,channel_id,title,options,creator_id) VALUES (@guild_id,@channel_id,@title,@options,@creator_id)').run(p).lastInsertRowid,
@@ -482,4 +537,4 @@ const prefs = {
                                    ON CONFLICT(guild_id,user_id) DO UPDATE SET dm=excluded.dm`).run(g, u, on ? 1 : 0),
 };
 
-module.exports = { db, crafts, voice, chars, raids, signups, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };
+module.exports = { db, crafts, voice, chars, raids, signups, wcl, state, reserves, loot, dkp, attendance, away, polls, settings, prefs, now };
