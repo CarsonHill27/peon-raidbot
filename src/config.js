@@ -24,10 +24,10 @@ module.exports = {
   // 📊 #raid-reports: recaps after every logged session, first-kill shoutouts, and the weekly report (src/reports.js).
   // Warcraft Logs needs WCL_CLIENT_ID / WCL_CLIENT_SECRET in .env; without them only the bot's own stats are posted.
   reports: {
-    channelId: '1584403903712075807',
+    channelId: process.env.REPORTS_CHANNEL_ID || '1584403903712075807',
     weekly: { weekday: 2, hour: 11 }, // Tuesday 11 AM (an hour after reset), covering the 7 days before
     warcraftLogs: {
-      guildId: 844340, // forever.warcraftlogs.com/guild/id/844340
+      guildId: Number(process.env.WCL_GUILD_ID) || 844340, // forever.warcraftlogs.com/guild/id/844340
       site: 'forever.warcraftlogs.com', // data + report links
       tokenSite: 'www.warcraftlogs.com', // the login token must come from the main site
       pollMinutes: 10, // how often to look for new logs

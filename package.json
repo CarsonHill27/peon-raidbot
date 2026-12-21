@@ -1,7 +1,13 @@
 {
   "name": "peon-raidbot",
   "version": "2.0.0",
-  "description": "Discord raid signup, roster, loot and attendance bot for <peon> on WoW: Forever",
+  "description": "Discord bot for a WoW: Forever guild: raid sign-ups, a live roster, crafting orders and raid recaps from Warcraft Logs",
+  "author": "Carson Hill",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/CarsonHill27/peon-raidbot.git"
+  },
   "main": "src/index.js",
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/index.js",
