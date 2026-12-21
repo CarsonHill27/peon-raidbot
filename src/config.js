@@ -28,8 +28,8 @@ module.exports = {
     weekly: { weekday: 2, hour: 11 }, // Tuesday 11 AM (an hour after reset), covering the 7 days before
     warcraftLogs: {
       guildId: 844340, // forever.warcraftlogs.com/guild/id/844340
-      site: 'forever.warcraftlogs.com',
-      fallbackSites: ['www.warcraftlogs.com'],
+      site: 'forever.warcraftlogs.com', // data + report links
+      tokenSite: 'www.warcraftlogs.com', // the login token must come from the main site
       pollMinutes: 10, // how often to look for new logs
       settleMinutes: 30, // a log counts as "done" once it hasn't grown for this long
     },

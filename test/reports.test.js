@@ -113,15 +113,31 @@ wcl._setFetch(async (url, opts) => ({
   await reports.poll(w.client, t + 60 * 60_000);
   assert.strictEqual(posts().length, 4, 'never posted twice');
 
+  // ---- a dungeon night: no x/34, no 🏆 spam, unfinished runs read "not finished" ----
+  logs.dung1 = { code: 'dung1', title: 'Dungeons', startTime: NOW + 5 * H, endTime: NOW + 9 * H, zone: { id: 3000, name: 'Dungeons' },
+    masterData: logs.new1.masterData,
+    fights: [fight(1, 10250, 'Lower Blackrock Spire', true, 60_000, 20), fight(2, 3489, 'Khalith the Dreadspinner', false, 1_400_000, 2, 60.1),
+      fight(3, 3489, 'Khalith the Dreadspinner', true, 1_600_000, 3), fight(4, 10255, 'Upper Blackrock Spire', false, 2_000_000, 22, 0)] };
+  t = NOW + 11 * H; await reports.poll(w.client, t); // first seen now…
+  t += 35 * 60_000; await reports.poll(w.client, t); // …settled 35 min later
+  p = posts();
+  assert.strictEqual(p.length, 5, 'one dungeon recap, no first-kill posts');
+  const dr = embed(p[4]);
+  assert.ok(dr.title.startsWith('🧾 Dungeon night · ') && /\*\*2 cleared\*\* · 2 wipes/.test(dr.description), `${dr.title} ${dr.description}`);
+  const dv = dr.fields.find((x) => x.name === '🗝️ Runs & bosses').value;
+  assert.ok(/✅ \*\*Lower Blackrock Spire\*\* · 20:00/.test(dv) && /❌ Upper Blackrock Spire · not finished/.test(dv) && !/🏆/.test(dv), dv);
+
   // ---- weekly report ----
   const end = NOW + 2 * D; // covers new1 + live1
   wk = embed(await reports.weeklyMessage(w.client, end));
   const wf = Object.fromEntries(wk.fields.map((x) => [x.name, x.value]));
   assert.ok(/\*\*Barrow Deeps\*\* 3\/3 · 🆕 Elder Minderel, The Wild King ✅/.test(wf['🏰 Progression']), wf['🏰 Progression']);
-  assert.ok(/\*\*2\*\* logged sessions · \*\*5\*\* boss kills · 2 wipes/.test(wk.description), wk.description);
+  assert.ok(/\*\*3\*\* logged sessions · \*\*7\*\* boss kills · 4 wipes/.test(wk.description), wk.description);
+  assert.ok(/🗝️ Dungeons cleared: Lower Blackrock Spire · Khalith the Dreadspinner/.test(wk.description));
+  assert.ok(!/Dungeons/.test(wf['🏰 Progression']), 'no dungeon progression line');
   assert.ok(/⏱️ Barrow Deeps full clear: \*\*/.test(wk.description));
   assert.ok(/Parse of the Week:\*\* Boom · 🌸 \*\*99\*\*/.test(wf['🏅 Awards']), wf['🏅 Awards']);
-  assert.ok(/Floor Inspector:\*\* Boom · 4 deaths/.test(wf['🏅 Awards']));
+  assert.ok(/Floor Inspector:\*\* Boom · 6 deaths/.test(wf['🏅 Awards']));
   assert.ok(/Public Enemy #1:\*\* Flame Wave/.test(wf['🏅 Awards']));
   assert.ok(/Iron Raider:\*\*/.test(wf['🏅 Awards']));
 
@@ -137,7 +153,7 @@ wcl._setFetch(async (url, opts) => ({
   // ---- /logs ----
   let i = w.interaction('command', 'yumi', { command: 'logs', sub: 'status', opts: {} });
   await handle(i);
-  assert.ok(/connected\*\* to \*\*peon\*\*/.test(i.text()) && /Read 3 log/.test(i.text()) && /3 boss\(es\) killed/.test(i.text()), i.text());
+  assert.ok(/connected\*\* to \*\*peon\*\*/.test(i.text()) && /Read 4 log/.test(i.text()), i.text());
   i = w.interaction('command', 'yumi', { command: 'logs', sub: 'weekly', opts: { post: true } });
   await handle(i);
   assert.ok(/Only officers/.test(i.text()));

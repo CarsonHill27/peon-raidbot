@@ -7,8 +7,10 @@ const config = require('./config');
 
 const cfg = () => config.reports?.warcraftLogs || {};
 const hasKey = () => Boolean(process.env.WCL_CLIENT_ID && process.env.WCL_CLIENT_SECRET);
-// Which site to talk to. Forever has its own subdomain; the API shape is the same as every other Warcraft Logs site.
-const hosts = () => [cfg().site || 'forever.warcraftlogs.com', ...(cfg().fallbackSites || [])];
+// Forever's data lives on its own subdomain, but the login token has to come from the main site (a token from the
+// Forever site gets a 404 from the Forever API — found by testing, Dec 20 2026). Same API shape as every Warcraft Logs site.
+const site = () => cfg().site || 'forever.warcraftlogs.com';
+const tokenHosts = () => [cfg().tokenSite || 'www.warcraftlogs.com', site()];
 
 let token = null; // { value, host, expires }
 let fetchImpl = (...a) => fetch(...a); // swapped out in tests
@@ -18,7 +20,7 @@ async function getToken() {
   if (!hasKey()) throw new Error('No Warcraft Logs key (WCL_CLIENT_ID / WCL_CLIENT_SECRET)');
   const basic = Buffer.from(`${process.env.WCL_CLIENT_ID}:${process.env.WCL_CLIENT_SECRET}`).toString('base64');
   let last;
-  for (const host of hosts()) {
+  for (const host of tokenHosts()) {
     try {
       const res = await fetchImpl(`https://${host}/oauth/token`, {
         method: 'POST',
@@ -36,7 +38,7 @@ async function getToken() {
 
 async function query(q, variables = {}) {
   const t = await getToken();
-  const res = await fetchImpl(`https://${t.host}/api/v2/client`, {
+  const res = await fetchImpl(`https://${site()}/api/v2/client`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${t.value}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ query: q, variables }),
@@ -48,7 +50,7 @@ async function query(q, variables = {}) {
   return j.data;
 }
 
-const reportUrl = (code) => `https://${token?.host || hosts()[0]}/reports/${code}`;
+const reportUrl = (code) => `https://${site()}/reports/${code}`;
 
 // ---------- queries ----------
 async function guildReports(sinceMs, limit = 25) {
