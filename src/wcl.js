@@ -50,7 +50,8 @@ async function query(q, variables = {}) {
   return j.data;
 }
 
-const reportUrl = (code) => `https://${site()}/reports/${code}`;
+const reportUrl = (code, view = '') => `https://${site()}/reports/${code}${view}`;
+const guildUrl = () => `https://${site()}/guild/id/${cfg().guildId}`;
 
 // ---------- queries ----------
 async function guildReports(sinceMs, limit = 25) {
@@ -196,7 +197,7 @@ const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s /
 const hm = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 
 module.exports = {
-  consumablesOf, hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, allZones, isDungeonName, reportDetails, summarize, reportUrl,
+  guildUrl, consumablesOf, hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, allZones, isDungeonName, reportDetails, summarize, reportUrl,
   parseEmoji, mmss, hm,
   _setFetch: (f) => { fetchImpl = f; token = null; },
 };

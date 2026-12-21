@@ -4,7 +4,7 @@
 //   📈 Weekly  — Tuesday 11 AM: progression, the week's numbers, awards, plus the bot's own stats
 // Warcraft Logs parts switch on when WCL_CLIENT_ID / WCL_CLIENT_SECRET are in .env. The weekly post works without them
 // (it just shows the bot's own stats).
-const { EmbedBuilder } = require('discord.js');
+const { EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { DateTime } = require('luxon');
 const config = require('./config');
 const { wcl: cache, state, raids, signups, db } = require('./db');
@@ -45,6 +45,13 @@ const isDungeon = (zone) => /dungeon/i.test(zone?.name || zone || '');
 // The ability that killed us most. Plain "Melee" only wins if nothing more interesting got anyone.
 const topKiller = (killers) => { const all = Object.entries(killers).sort((a, b) => b[1] - a[1]); return all.find(([k]) => !/^melee$/i.test(k)) || all[0]; };
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// ---------- buttons ----------
+const link = (label, emoji, url) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setEmoji(emoji).setURL(url);
+const press = (id, label, emoji) => new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(id).setLabel(label).setEmoji(emoji);
+const rows = (...groups) => groups.filter((g) => g.length).map((g) => new ActionRowBuilder().addComponents(...g.slice(0, 5)));
+// The bot's raid guide key for a Warcraft Logs zone ("Barrow Deeps" → barrow), if it has one.
+const guideKind = (zone) => { const info = require('./raidinfo'); return Object.keys(info).find((k) => info[k]?.name === zone?.name) || null; };
+const postUrl = (raid) => (raid?.message_id ? `https://discord.com/channels/${raid.guild_id}/${raid.channel_id}/${raid.message_id}` : null);
 const cut = (s, n = 1024) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 // ---------- zone sizes (for "7/8") ----------
@@ -158,7 +165,12 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
     ].filter(Boolean).join('\n') });
   }
   e.setFooter({ text: live ? `Still going, so the final recap posts about ${W().settleMinutes || 30} min after the log stops · ${s.code}` : `Warcraft Logs · ${s.code}` });
-  return { embeds: [e] };
+  const kind = guideKind(s.zone);
+  const ev = postUrl(event);
+  return { embeds: [e], components: rows(
+    [link('Full log', '📊', wcl.reportUrl(s.code)), link('Damage', '💥', wcl.reportUrl(s.code, '?type=damage-done')), link('Deaths', '🪦', wcl.reportUrl(s.code, '?type=deaths')), link('Guild page', '🏰', wcl.guildUrl())],
+    [...(kind ? [press(`rg:k:${kind}`, 'Raid guide', '📖'), press(`cs:k:${kind}`, 'My consumes', '🧪')] : []), ...(ev ? [link('Raid post', '📅', ev)] : [])],
+  ) };
 }
 
 function firstKillMessage(b, s, url) {
@@ -170,7 +182,8 @@ function firstKillMessage(b, s, url) {
       `**${config.guild.name}** killed **${b.name}**${s.zone?.name ? ` in ${s.zone.name}` : ''} for the first time, ${fmtDay(s.firstPull)}.`,
       `Kill time **${wcl.mmss(b.killMs)}** after ${b.pulls} pull${b.pulls === 1 ? '' : 's'} that night. GG! 🎉`,
       raiders.length ? `\n-# ${cut(raiders.join(' · '), 900)}` : null,
-    ].filter(Boolean).join('\n'))] };
+    ].filter(Boolean).join('\n'))],
+  components: rows([link('Watch the kill', '🎬', wcl.reportUrl(s.code, `?fight=${b.killFightId}`)), link('Guild page', '🏰', wcl.guildUrl())]) };
 }
 
 // Reads a log, records kills, and (unless quiet) posts the recap and any first-kill shoutouts.
@@ -350,7 +363,12 @@ async function weeklyMessage(client, endMs = Date.now()) {
     e.addFields({ name: '🔜 Coming up', value: cut(soon.map((r) => `• **${r.title}** · <t:${r.start_ts}:F> · ${signups.forRaid(r.id).filter((x) => x.status !== 'absent').length} signed up`).join('\n')) });
   }
   e.setDescription(desc.join('\n\n') || '\u200b');
-  return { embeds: [e] };
+  const latest = logs.at(-1);
+  const kinds = [...new Set(kills.map((k) => guideKind({ name: k.zone_name })).filter(Boolean))].slice(0, 2);
+  const btns = wcl.hasKey() || kills.length ? [link('Guild page', '🏰', wcl.guildUrl())] : [];
+  if (latest) btns.push(link('Latest log', '📊', wcl.reportUrl(latest.code)));
+  for (const k of kinds) btns.push(press(`rg:k:${k}`, `${require('./raidinfo')[k].name} guide`, '📖'));
+  return { embeds: [e], components: rows(btns) };
 }
 
 // Posts the weekly report once, at the configured weekday/hour.
