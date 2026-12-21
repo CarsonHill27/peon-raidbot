@@ -115,13 +115,11 @@ wcl._setFetch(async (url, opts) => ({
   const byLabel = Object.fromEntries(rb.map((b) => [b.label, b]));
   assert.ok(byLabel['Full log'].url.endsWith('/reports/new1') && /type=damage-done/.test(byLabel.Damage.url) && /type=deaths/.test(byLabel.Deaths.url));
   assert.ok(byLabel['Guild page'].url.endsWith('/guild/id/844340'));
-  assert.strictEqual(byLabel['Raid guide'].custom_id, 'rg:k:barrow');
-  assert.strictEqual(byLabel['My consumes'].custom_id, 'cs:k:barrow');
+  assert.ok(!byLabel['Raid guide'] && !byLabel['My consumes'] && rb.every((b) => b.url), 'link buttons only');
   assert.ok(!byLabel['Raid post'], 'no button to a raid post that was never posted');
+  // the by-name guide/consumes buttons still work (kept for later use)
   let bi = w.interaction('button', 'u-boom', { customId: 'rg:k:barrow' }); await handle(bi);
-  assert.ok(/Barrow Deeps/.test(JSON.stringify(bi.out[0])), 'guide opens from the recap');
-  bi = w.interaction('button', 'u-boom', { customId: 'cs:k:barrow' }); await handle(bi);
-  assert.ok(/Rogue|Combat/.test(JSON.stringify(bi.out[0])) && bi.out[0].ephemeral !== false, 'their own consumables, privately');
+  assert.ok(/Barrow Deeps/.test(JSON.stringify(bi.out[0])));
 
   // ---- a log that's still growing waits; once it settles it's posted ----
   addLog('live1', NOW + 10 * 60_000, [fight(1, 1, 'Ala\'ro', true, 60_000, 2), fight(2, 2, 'Elder Minderel', true, 300_000, 4), fight(3, 3, 'The Wild King', true, 700_000, 6)], { boomPct: 99.2 });
@@ -187,7 +185,7 @@ wcl._setFetch(async (url, opts) => ({
   assert.strictEqual(posts().length, before + 1);
   assert.ok(embed(posts().at(-1)).title.startsWith('📈 Weekly report · '));
   assert.deepStrictEqual(btn(posts().at(-1)).map((b) => b.label).slice(0, 1), ['Guild page']);
-  assert.ok(btn(posts().at(-1)).some((b) => b.custom_id === 'rg:k:barrow' && b.label === 'Barrow Deeps guide'));
+  assert.ok(btn(posts().at(-1)).every((b) => b.url), 'weekly: link buttons only');
 
   // ---- /logs recap while a log is still going: "in progress" now, the final one automatically later ----
   for (const k of Object.keys(logs)) delete logs[k]; // only this one on the site now

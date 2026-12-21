@@ -47,10 +47,7 @@ const topKiller = (killers) => { const all = Object.entries(killers).sort((a, b)
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // ---------- buttons ----------
 const link = (label, emoji, url) => new ButtonBuilder().setStyle(ButtonStyle.Link).setLabel(label).setEmoji(emoji).setURL(url);
-const press = (id, label, emoji) => new ButtonBuilder().setStyle(ButtonStyle.Secondary).setCustomId(id).setLabel(label).setEmoji(emoji);
 const rows = (...groups) => groups.filter((g) => g.length).map((g) => new ActionRowBuilder().addComponents(...g.slice(0, 5)));
-// The bot's raid guide key for a Warcraft Logs zone ("Barrow Deeps" → barrow), if it has one.
-const guideKind = (zone) => { const info = require('./raidinfo'); return Object.keys(info).find((k) => info[k]?.name === zone?.name) || null; };
 const postUrl = (raid) => (raid?.message_id ? `https://discord.com/channels/${raid.guild_id}/${raid.channel_id}/${raid.message_id}` : null);
 const cut = (s, n = 1024) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -165,12 +162,10 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
     ].filter(Boolean).join('\n') });
   }
   e.setFooter({ text: live ? `Still going, so the final recap posts about ${W().settleMinutes || 30} min after the log stops · ${s.code}` : `Warcraft Logs · ${s.code}` });
-  const kind = guideKind(s.zone);
+  // Link buttons only (Carson: no guide/consumes buttons on reports).
   const ev = postUrl(event);
-  return { embeds: [e], components: rows(
-    [link('Full log', '📊', wcl.reportUrl(s.code)), link('Damage', '💥', wcl.reportUrl(s.code, '?type=damage-done')), link('Deaths', '🪦', wcl.reportUrl(s.code, '?type=deaths')), link('Guild page', '🏰', wcl.guildUrl())],
-    [...(kind ? [press(`rg:k:${kind}`, 'Raid guide', '📖'), press(`cs:k:${kind}`, 'My consumes', '🧪')] : []), ...(ev ? [link('Raid post', '📅', ev)] : [])],
-  ) };
+  return { embeds: [e], components: rows([link('Full log', '📊', wcl.reportUrl(s.code)), link('Damage', '💥', wcl.reportUrl(s.code, '?type=damage-done')),
+    link('Deaths', '🪦', wcl.reportUrl(s.code, '?type=deaths')), link('Guild page', '🏰', wcl.guildUrl()), ...(ev ? [link('Raid post', '📅', ev)] : [])]) };
 }
 
 function firstKillMessage(b, s, url) {
@@ -364,10 +359,8 @@ async function weeklyMessage(client, endMs = Date.now()) {
   }
   e.setDescription(desc.join('\n\n') || '\u200b');
   const latest = logs.at(-1);
-  const kinds = [...new Set(kills.map((k) => guideKind({ name: k.zone_name })).filter(Boolean))].slice(0, 2);
   const btns = wcl.hasKey() || kills.length ? [link('Guild page', '🏰', wcl.guildUrl())] : [];
   if (latest) btns.push(link('Latest log', '📊', wcl.reportUrl(latest.code)));
-  for (const k of kinds) btns.push(press(`rg:k:${k}`, `${require('./raidinfo')[k].name} guide`, '📖'));
   return { embeds: [e], components: rows(btns) };
 }
 
