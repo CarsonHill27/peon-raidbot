@@ -151,7 +151,8 @@ wcl._setFetch(async (url, opts) => ({
   wk = embed(await reports.weeklyMessage(w.client, end));
   const wf = Object.fromEntries(wk.fields.map((x) => [x.name, x.value]));
   assert.ok(/\*\*Barrow Deeps\*\* 3\/3 · 🆕 The Wild King ✅/.test(wf['🏰 Progression']), wf['🏰 Progression']);
-  assert.ok(/\*\*3\*\* logged sessions · \*\*7\*\* boss kills · 4 wipes/.test(wk.description), wk.description);
+  assert.ok(/\*\*3\*\* logged sessions · \*\*5\*\* raid boss kills · \*\*2\*\* dungeon clears · 4 wipes/.test(wk.description), wk.description);
+  assert.strictEqual(reports._topKiller({ Melee: 9, 'Flame Wave': 2 })[0], 'Flame Wave', 'Melee only wins if nothing else killed anyone');
   assert.ok(/🗝️ Dungeons cleared: Lower Blackrock Spire · Khalith the Dreadspinner/.test(wk.description));
   assert.ok(!/Dungeons/.test(wf['🏰 Progression']), 'no dungeon progression line');
   assert.ok(/⏱️ Barrow Deeps full clear: \*\*/.test(wk.description));

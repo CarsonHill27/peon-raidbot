@@ -42,6 +42,9 @@ const top = (obj, n, key) => Object.entries(obj).filter(([, v]) => key(v) != nul
 // Warcraft Logs puts every 5-man in one "Dungeons" zone (34 entries, whole runs and single bosses mixed), so dungeons
 // get no "x/y", no first-kill shoutouts, and no progression line — just what was cleared.
 const isDungeon = (zone) => /dungeon/i.test(zone?.name || zone || '');
+// The ability that killed us most. Plain "Melee" only wins if nothing more interesting got anyone.
+const topKiller = (killers) => { const all = Object.entries(killers).sort((a, b) => b[1] - a[1]); return all.find(([k]) => !/^melee$/i.test(k)) || all[0]; };
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const cut = (s, n = 1024) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
 // ---------- zone sizes (for "7/8") ----------
@@ -148,7 +151,7 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
 
   if (s.deaths) {
     const floor = top(s.players, 1, (p) => p.deaths)[0];
-    const killer = Object.entries(s.killers).sort((a, b) => b[1] - a[1])[0];
+    const killer = topKiller(s.killers);
     e.addFields({ name: '🪦 Deaths', value: [
       floor ? `Floor inspector: **${who(floor[0])}** (${floor[1].deaths})` : null,
       killer ? `Top killer: **${killer[0]}** (${killer[1]})` : null,
@@ -258,7 +261,10 @@ async function weeklyMessage(client, endMs = Date.now()) {
   if (logs.length) {
     const sum = (f) => logs.reduce((n, s) => n + f(s), 0);
     const time = sum((s) => Math.max(0, s.lastKill - s.firstPull));
-    desc.push(`**${logs.length}** logged session${logs.length === 1 ? '' : 's'} · **${sum((s) => s.kills)}** boss kills · ${sum((s) => s.wipes)} wipes · ${wcl.hm(time)} raiding · ${sum((s) => s.deaths)} deaths`);
+    const dungRuns = sum((s) => s.bosses.filter((b) => b.kill && isDungeon(b.zone ?? s.zone)).length);
+    const raidKills = sum((s) => s.kills) - dungRuns;
+    desc.push([`**${logs.length}** logged session${logs.length === 1 ? '' : 's'}`, `**${raidKills}** raid boss kill${raidKills === 1 ? '' : 's'}`,
+      dungRuns ? `**${dungRuns}** dungeon clear${dungRuns === 1 ? '' : 's'}` : null, plural(sum((s) => s.wipes), 'wipe'), `${wcl.hm(time)} raiding`, plural(sum((s) => s.deaths), 'death')].filter(Boolean).join(' · '));
 
     // Fastest full clear per zone this week (every boss killed in one log)
     const clears = [];
@@ -296,7 +302,7 @@ async function weeklyMessage(client, endMs = Date.now()) {
     if (fl) awards.push(`🪦 **Floor Inspector:** ${who(fl[0])} · ${fl[1].deaths} death${fl[1].deaths === 1 ? '' : 's'}`);
     const killers = {};
     for (const s of logs) for (const [k, n] of Object.entries(s.killers)) killers[k] = (killers[k] || 0) + n;
-    const kk = Object.entries(killers).sort((a, b) => b[1] - a[1])[0];
+    const kk = topKiller(killers);
     if (kk) awards.push(`☠️ **Public Enemy #1:** ${kk[0]} · killed us ${kk[1]} time${kk[1] === 1 ? '' : 's'}`);
     // Most improved: average parse this week vs last week (2+ parses both weeks)
     const avg = (xs) => xs.reduce((n, x) => n + x.pct, 0) / xs.length;
@@ -366,4 +372,4 @@ async function tick(client) {
   try { await weeklyTick(client); } catch (e) { console.warn('Weekly report failed:', e.message); }
 }
 
-module.exports = { _namer: namer, isDungeon, encounterZones, _resetZones: () => { encMap = null; }, tick, poll, seed, processReport, recapMessage, firstKillMessage, weeklyMessage, weeklyTick, zoneTotal, matchingEvent, channel };
+module.exports = { _namer: namer, _topKiller: topKiller, isDungeon, encounterZones, _resetZones: () => { encMap = null; }, tick, poll, seed, processReport, recapMessage, firstKillMessage, weeklyMessage, weeklyTick, zoneTotal, matchingEvent, channel };
