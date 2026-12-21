@@ -94,7 +94,8 @@ async function reportDetails(code, statsFor = null) {
       deaths: table(dataType: Deaths, fightIDs: $all)
       ${kills.length ? `damage: table(dataType: DamageDone, fightIDs: $k)
       healing: table(dataType: Healing, fightIDs: $k)
-      rankings(fightIDs: $k)` : ''} } } }`, { c: code, all, k: kills });
+      rankings(fightIDs: $k)
+      combatants: events(dataType: CombatantInfo, fightIDs: $k, limit: 5000) { data }` : ''} } } }`, { c: code, all, k: kills });
     extra = b?.reportData?.report || {};
   }
   return { ...report, ...extra };
@@ -102,10 +103,21 @@ async function reportDetails(code, statsFor = null) {
 
 // ---------- crunching (pure) ----------
 const unwrap = (t) => { const x = typeof t === 'string' ? JSON.parse(t) : t; return x?.data ?? x ?? {}; };
+const list = (t) => { const x = unwrap(t); return Array.isArray(x) ? x : []; }; // missing table → empty list
 const SKIP = new Set(['Pet', 'NPC', 'Boss']);
 
 // One report → a compact summary that gets stored, so the weekly report needs no extra API calls.
 const isDungeonName = (n) => /dungeon/i.test(n || '');
+
+// Buff names as Warcraft Logs Forever shows them at the start of a pull (checked against a real log, Dec 20 2026).
+const FLASK = /flask|^distilled wisdom$|^supreme power$|^chromatic resistance$|^petrification$/i;
+const ELIXIR = /elixir|^greater (arcane|agility|strength|intellect|defense|armor|firepower)$|^(shadow|fire|frost|holy|arcane|nature) power$|^mana regeneration$|^spirit of zanza$|^juju (power|might)$|^winterfall firewater$|^giants$|^agility$|^strength$|^greater stoneshield$/i;
+const FOOD = /^well fed$|^mana regeneration \(food\)$|^increased stamina$|^increased intellect$/i;
+// Which consumables one player had up at the start of one pull.
+function consumablesOf(auras) {
+  const names = (auras || []).map((a) => a.name || '').filter(Boolean);
+  return { flask: names.some((n) => FLASK.test(n)), elixirs: names.filter((n) => !FLASK.test(n) && ELIXIR.test(n)).length, food: names.some((n) => FOOD.test(n)) };
+}
 // encZone: Map(encounterID → { id, name }) from allZones(); without it every boss gets the log's own zone.
 function summarize(r, encZone = null) {
   const fights = r.fights || [];
@@ -142,7 +154,7 @@ function summarize(r, encZone = null) {
   for (const e of dmg.entries || []) if (!SKIP.has(e.type) && e.total) P(e.name).dps = Math.round(e.total / secs(dmg));
   for (const e of heal.entries || []) if (!SKIP.has(e.type) && e.total) P(e.name).hps = Math.round(e.total / secs(heal));
   // Parses (rank %) per boss kill.
-  for (const fight of unwrap(r.rankings) || []) {
+  for (const fight of list(r.rankings)) {
     const boss = fight.encounter?.name;
     for (const [role, group] of Object.entries(fight.roles || {})) {
       for (const c of group.characters || []) {
@@ -151,6 +163,15 @@ function summarize(r, encZone = null) {
         if (!P(c.name).cls && c.class) P(c.name).cls = c.class;
       }
     }
+  }
+  // Consumables at the start of each counted kill (the ones the damage/healing tables used).
+  const actorName = new Map((r.masterData?.actors || []).map((a) => [a.id, a.name]));
+  for (const ev of list(r.combatants)) {
+    const n = actorName.get(ev.sourceID);
+    if (!n || !players[n]) continue;
+    const c = consumablesOf(ev.auras);
+    const x = (players[n].cons ||= { pulls: 0, flask: 0, elixirs: 0, food: 0 });
+    x.pulls++; if (c.flask) x.flask++; if (c.elixirs) x.elixirs++; if (c.food) x.food++;
   }
   const pulls = fights.length;
   const kills = bosses.filter((b) => b.kill).length;
@@ -175,7 +196,7 @@ const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s /
 const hm = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 
 module.exports = {
-  hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, allZones, isDungeonName, reportDetails, summarize, reportUrl,
+  consumablesOf, hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, allZones, isDungeonName, reportDetails, summarize, reportUrl,
   parseEmoji, mmss, hm,
   _setFetch: (f) => { fetchImpl = f; token = null; },
 };

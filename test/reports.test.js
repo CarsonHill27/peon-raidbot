@@ -45,6 +45,9 @@ function respond(body) {
       deaths: table([{ name: 'Boom', type: 'Rogue', killingBlow: { name: 'Flame Wave' } }, { name: 'Boom', type: 'Rogue', killingBlow: { name: 'Flame Wave' } }, { name: 'Wind', type: 'Mage', killingBlow: { name: 'Thorns' } }]),
       damage: table([{ name: 'Boom', type: 'Rogue', total: 600_000 }, { name: 'Wind', type: 'Mage', total: 540_000 }, { name: 'Logan', type: 'Warrior', total: 300_000 }]),
       healing: table([{ name: 'Yumi', type: 'Shaman', total: 420_000 }]),
+      // buffs at the pull: Boom has it all, Yumi flask+food, Wind an elixir only, Logan nothing (and the townie isn't checked)
+      combatants: { data: killed.flatMap((f) => [[1, ['Battle Stance', 'Flask of the Titans', 'Elixir of the Mongoose', 'Well Fed']], [2, ['Distilled Wisdom', 'Well Fed', 'Well Fed XP Boost']], [3, ['Elixir of the Owl']], [4, ['Prayer of Fortitude']]]
+        .map(([src, names]) => ({ type: 'combatantinfo', fight: f.id, sourceID: src, auras: names.map((n) => ({ name: n })) }))) },
       rankings: { data: killed.map((f) => ({ fightID: f.id, encounter: { id: f.encounterID, name: f.name }, roles: {
         dps: { characters: [{ name: 'Boom', class: 'Rogue', spec: 'Combat', rankPercent: r.boomPct ?? 96.4, amount: 1000 }, { name: 'Wind', class: 'Mage', spec: 'Frost', rankPercent: 61, amount: 900 }] },
         healers: { characters: [{ name: 'Yumi', class: 'Shaman', spec: 'Restoration', rankPercent: 88, amount: 700 }] } } })) },
@@ -77,6 +80,8 @@ wcl._setFetch(async (url, opts) => ({
   ]);
   // a bot event that night, to link to
   chars.upsert('G1', 'lead', { name: 'Lead', cls: 'Warrior', spec: 'Protection', role: 'tank' });
+  chars.upsert('G1', 'u-boom', { name: 'Boom', cls: 'Rogue', spec: 'Combat', role: 'melee' }); // exact name
+  chars.upsert('G1', 'u-wind', { name: 'Wind Wildhardt', cls: 'Mage', spec: 'Frost', role: 'ranged' }); // first name matches "Wind"
   const evId = raids.create({ guild_id: 'G1', channel_id: 'C1', title: 'Barrow Deeps', kind: 'barrow', start_ts: Math.floor((NOW - 30 * H) / 1000), duration_min: 180, leader_id: 'lead', size: 10, cap_tank: 2, cap_healer: 2, cap_dps: 6 });
   await reports.poll(w.client, NOW);
   assert.ok(state.get('wcl_seeded'));
@@ -94,10 +99,15 @@ wcl._setFetch(async (url, opts) => ({
   assert.ok(/✅ \*\*Ala'ro\*\* · 3:00/.test(f['🗡️ Bosses']));
   assert.ok(/✅ \*\*Elder Minderel\*\* · 5:00 · 2 pulls/.test(f['🗡️ Bosses']) && !/FIRST KILL/.test(f['🗡️ Bosses']), f['🗡️ Bosses']);
   assert.ok(/❌ The Wild King · best 22% · 1 pull/.test(f['🗡️ Bosses']));
-  assert.ok(/🥇 Boom · 1,000 dps/.test(f['💥 Damage (kills)']), f['💥 Damage (kills)']);
+  assert.ok(/🥇 <@u-boom> \(Boom\) · 1,000 dps/.test(f['💥 Damage (kills)']), f['💥 Damage (kills)']);
+  assert.ok(/🥈 <@u-wind> \(Wind\)/.test(f['💥 Damage (kills)']) && /🥇 Yumi · 700 hps/.test(f['💚 Healing (kills)']), 'unmatched names stay plain');
+  const cons = f['🧪 Consumables (at the pull)'];
+  assert.ok(/Flask \*\*2\/4\*\* · Elixirs \*\*2\/4\*\* · Well Fed \*\*2\/4\*\*/.test(cons), cons);
+  assert.ok(/🚫 No flask: <@u-wind> \(Wind\) 0\/2 · Logan 0\/2/.test(cons) && /🚫 No elixirs: Yumi 0\/2 · Logan 0\/2/.test(cons) && /🚫 Not fed: <@u-wind> \(Wind\) 0\/2 · Logan 0\/2/.test(cons), cons);
+  assert.ok(/🔥 \*\*record\*\* \(was 4:00\)/.test(f['🗡️ Bosses']), 'Ala\'ro 3:00 beat the old log\'s 4:00');
   assert.ok(/🥇 Yumi · 700 hps/.test(f['💚 Healing (kills)']));
-  assert.ok(/🟠 Boom · \*\*96\*\*/.test(f['🎯 Best parses']), f['🎯 Best parses']);
-  assert.ok(/Floor inspector: \*\*Boom\*\* \(2\)/.test(f['🪦 Deaths']) && /Top killer: \*\*Flame Wave\*\* \(2\)/.test(f['🪦 Deaths']), f['🪦 Deaths']);
+  assert.ok(/🟠 <@u-boom> \(Boom\) · \*\*96\*\*/.test(f['🎯 Best parses']), f['🎯 Best parses']);
+  assert.ok(/Floor inspector: \*\*<@u-boom> \(Boom\)\*\* \(2\)/.test(f['🪦 Deaths']) && /Top killer: \*\*Flame Wave\*\* \(2\)/.test(f['🪦 Deaths']), f['🪦 Deaths']);
 
   // ---- a log that's still growing waits; once it settles it's posted ----
   addLog('live1', NOW + 10 * 60_000, [fight(1, 1, 'Ala\'ro', true, 60_000, 2), fight(2, 2, 'Elder Minderel', true, 300_000, 4), fight(3, 3, 'The Wild King', true, 700_000, 6)], { boomPct: 99.2 });
@@ -114,6 +124,7 @@ wcl._setFetch(async (url, opts) => ({
   assert.strictEqual(p.length, 3, 'settled → recap + Wild King first kill (a real first, after the baseline)');
   assert.ok(/\*\*3\/3 bosses\*\* · 0 wipes/.test(embed(p[1]).description));
   assert.ok(/🏆 \*\*The Wild King\*\* · 6:00 · \*\*FIRST KILL!\*\*/.test(embed(p[1]).fields[0].value), embed(p[1]).fields[0].value);
+  assert.ok(/✅ \*\*Ala'ro\*\* · 2:00 · 🔥 \*\*record\*\* \(was 3:00\)/.test(embed(p[1]).fields[0].value) && /Elder Minderel\*\* · 4:00 · 🔥 \*\*record\*\* \(was 5:00\)/.test(embed(p[1]).fields[0].value), embed(p[1]).fields[0].value);
   const shout = embed(p[2]);
   assert.strictEqual(shout.title, '🏆 FIRST KILL: The Wild King!');
   assert.ok(/after 1 pull/.test(shout.description) && /Boom · Logan · Wind · Yumi/.test(shout.description) && !/Townie/.test(shout.description));
@@ -144,8 +155,10 @@ wcl._setFetch(async (url, opts) => ({
   assert.ok(/🗝️ Dungeons cleared: Lower Blackrock Spire · Khalith the Dreadspinner/.test(wk.description));
   assert.ok(!/Dungeons/.test(wf['🏰 Progression']), 'no dungeon progression line');
   assert.ok(/⏱️ Barrow Deeps full clear: \*\*/.test(wk.description));
-  assert.ok(/Parse of the Week:\*\* Boom · 🌸 \*\*99\*\*/.test(wf['🏅 Awards']), wf['🏅 Awards']);
-  assert.ok(/Floor Inspector:\*\* Boom · 6 deaths/.test(wf['🏅 Awards']));
+  assert.ok(/Parse of the Week:\*\* <@u-boom> \(Boom\) · 🌸 \*\*99\*\*/.test(wf['🏅 Awards']), wf['🏅 Awards']);
+  assert.ok(/Floor Inspector:\*\* <@u-boom> \(Boom\) · 6 deaths/.test(wf['🏅 Awards']));
+  assert.ok(/🧪 \*\*Always Flasked:\*\* <@u-boom> \(Boom\) · Yumi/.test(wf['🏅 Awards']) && /🙈 \*\*Flask\? What Flask\?\*\* <@u-wind> \(Wind\) · flasked 0\//.test(wf['🏅 Awards']), wf['🏅 Awards']);
+  assert.ok(/🔥 New records: \*\*Ala'ro\*\* 2:00 \(was 3:00\)/.test(wk.description), wk.description);
   assert.ok(/Public Enemy #1:\*\* Flame Wave/.test(wf['🏅 Awards']));
   assert.ok(/Iron Raider:\*\*/.test(wf['🏅 Awards']));
 

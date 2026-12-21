@@ -442,7 +442,7 @@ const away = {
 };
 
 // baseline = learned from the first history read, so not a "first kill" worth a shoutout
-addMissingColumns('wcl_kills', { baseline: 'INTEGER NOT NULL DEFAULT 0' });
+addMissingColumns('wcl_kills', { baseline: 'INTEGER NOT NULL DEFAULT 0', best_code: 'TEXT', prev_best_ms: 'INTEGER' }); // best_code/prev_best_ms: who set the record, and the time it beat
 // ---------- Warcraft Logs cache (src/reports.js) ----------
 const wcl = {
   report: (code) => db.prepare('SELECT * FROM wcl_reports WHERE code=?').get(code),
@@ -463,10 +463,14 @@ const wcl = {
   recordKill: (b, zone, atMs, code, baseline = false) => {
     const have = db.prepare('SELECT * FROM wcl_kills WHERE encounter_id=?').get(b.encounterID);
     if (!have) {
-      db.prepare('INSERT INTO wcl_kills (encounter_id,name,zone_id,zone_name,first_ms,report_code,best_ms,baseline) VALUES (?,?,?,?,?,?,?,?)').run(b.encounterID, b.name, zone?.id ?? null, zone?.name ?? null, atMs, code, b.killMs, baseline ? 1 : 0);
+      db.prepare('INSERT INTO wcl_kills (encounter_id,name,zone_id,zone_name,first_ms,report_code,best_ms,baseline,best_code) VALUES (?,?,?,?,?,?,?,?,?)').run(b.encounterID, b.name, zone?.id ?? null, zone?.name ?? null, atMs, code, b.killMs, baseline ? 1 : 0, code);
       return true;
     }
-    if (b.killMs != null && (have.best_ms == null || b.killMs < have.best_ms)) db.prepare('UPDATE wcl_kills SET best_ms=? WHERE encounter_id=?').run(b.killMs, b.encounterID);
+    // A faster kill from a different log is a new record (the same log re-read, e.g. in-progress → final, just updates it).
+    if (b.killMs != null && (have.best_ms == null || b.killMs < have.best_ms)) {
+      if (have.best_code === code) db.prepare('UPDATE wcl_kills SET best_ms=? WHERE encounter_id=?').run(b.killMs, b.encounterID);
+      else db.prepare('UPDATE wcl_kills SET best_ms=?, prev_best_ms=?, best_code=? WHERE encounter_id=?').run(b.killMs, have.best_ms, code, b.encounterID);
+    }
     return false;
   },
 };

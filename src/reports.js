@@ -22,6 +22,22 @@ async function channel(client) {
 const fmtDay = (ms) => DateTime.fromMillis(ms, { zone: config.timezone }).toFormat('ccc LLL d');
 const fmtTime = (ms) => DateTime.fromMillis(ms, { zone: config.timezone }).toFormat('h:mm a');
 const name = (s) => s.replace(/[*_`~|]/g, '');
+// "@Carson (Yumi Zumi)": a log name matched to whoever has that character on the roster (alts too). Spaces and
+// punctuation don't matter ("Yumi Zumi" = "YumiZumi"); a unique first name also matches. Unmatched names stay plain.
+const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
+function namer(gid) {
+  const full = new Map(), first = new Map();
+  if (gid) for (const c of db.prepare('SELECT user_id, name FROM characters WHERE guild_id=?').all(gid)) {
+    full.set(norm(c.name), c.user_id);
+    const f = norm(String(c.name).split(/\s+/)[0]);
+    first.set(f, first.has(f) && first.get(f) !== c.user_id ? null : c.user_id);
+  }
+  return (n) => {
+    const u = full.get(norm(n)) || first.get(norm(String(n).split(/\s+/)[0]));
+    return u ? `<@${u}> (${name(n)})` : name(n);
+  };
+}
+const guildOf = (ch) => ch?.guildId || ch?.guild?.id || db.prepare('SELECT guild_id FROM characters LIMIT 1').get()?.guild_id || null;
 const top = (obj, n, key) => Object.entries(obj).filter(([, v]) => key(v) != null && key(v) > 0).sort((a, b) => key(b[1]) - key(a[1])).slice(0, n);
 // Warcraft Logs puts every 5-man in one "Dungeons" zone (34 entries, whole runs and single bosses mixed), so dungeons
 // get no "x/y", no first-kill shoutouts, and no progression line — just what was cleared.
@@ -72,7 +88,7 @@ function matchingEvent(s) {
 }
 
 // ---------- 🧾 recap ----------
-function recapMessage(s, { url, firsts = [], total = null, event = null, live = false } = {}) {
+function recapMessage(s, { url, firsts = [], total = null, event = null, live = false, who = name, records = {} } = {}) {
   const dungeon = isDungeon(s.zone);
   const zone = dungeon ? 'Dungeons' : s.zone?.name || s.title || 'Raid';
   const span = Math.max(0, s.lastKill - s.firstPull);
@@ -88,7 +104,8 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
     ].filter(Boolean).join('\n'));
 
   const bossLines = s.bosses.map((b) => {
-    if (b.kill) return `${firsts.includes(b.encounterID) ? '🏆' : '✅'} **${b.name}** · ${wcl.mmss(b.killMs)}${b.pulls > 1 ? ` · ${b.pulls} pulls` : ''}${firsts.includes(b.encounterID) ? ' · **FIRST KILL!**' : ''}`;
+    const rec = records[b.encounterID] != null ? ` · 🔥 **record** (was ${wcl.mmss(records[b.encounterID])})` : '';
+    if (b.kill) return `${firsts.includes(b.encounterID) ? '🏆' : '✅'} **${b.name}** · ${wcl.mmss(b.killMs)}${b.pulls > 1 ? ` · ${b.pulls} pulls` : ''}${firsts.includes(b.encounterID) ? ' · **FIRST KILL!**' : rec}`;
     // Whole-dungeon runs have no boss health, so 0% there means "didn't finish", not "almost had it".
     const how = b.bestPct > 0 && b.bestPct < 100 ? `best ${Math.round(b.bestPct)}%` : 'not finished';
     return `❌ ${b.name} · ${how} · ${b.pulls} pull${b.pulls === 1 ? '' : 's'}`;
@@ -102,8 +119,8 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
     e.addFields({ name: label, value: cut(groups.get(z).join('\n')) });
   }
 
-  const dps = top(s.players, 3, (p) => p.dps).map(([n, p], i) => `${['🥇', '🥈', '🥉'][i]} ${name(n)} · ${p.dps.toLocaleString()} dps`);
-  const hps = top(s.players, 3, (p) => p.hps).map(([n, p], i) => `${['🥇', '🥈', '🥉'][i]} ${name(n)} · ${p.hps.toLocaleString()} hps`);
+  const dps = top(s.players, 3, (p) => p.dps).map(([n, p], i) => `${['🥇', '🥈', '🥉'][i]} ${who(n)} · ${p.dps.toLocaleString()} dps`);
+  const hps = top(s.players, 3, (p) => p.hps).map(([n, p], i) => `${['🥇', '🥈', '🥉'][i]} ${who(n)} · ${p.hps.toLocaleString()} hps`);
   const on = !dungeon && s.bosses.some((b) => b.kill && isDungeon(b.zone)) ? 'raid kills' : 'kills';
   if (dps.length) e.addFields({ name: `💥 Damage (${on})`, value: dps.join('\n'), inline: true });
   if (hps.length) e.addFields({ name: `💚 Healing (${on})`, value: hps.join('\n'), inline: true });
@@ -111,13 +128,29 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
   const parses = Object.entries(s.players).flatMap(([n, p]) => p.parses.map((x) => ({ n, ...x }))).sort((a, b) => b.pct - a.pct);
   const seen = new Set();
   const best = parses.filter((x) => (seen.has(x.n) ? false : seen.add(x.n))).slice(0, 3);
-  if (best.length) e.addFields({ name: '🎯 Best parses', value: best.map((x) => `${wcl.parseEmoji(x.pct)} ${name(x.n)} · **${x.pct}** on ${x.boss}`).join('\n'), inline: true });
+  if (best.length) e.addFields({ name: '🎯 Best parses', value: best.map((x) => `${wcl.parseEmoji(x.pct)} ${who(x.n)} · **${x.pct}** on ${x.boss}`).join('\n'), inline: true });
+
+  // 🧪 Who showed up flasked, elixir'd and fed (buffs at the start of each counted kill). Half the pulls or more counts.
+  const cons = Object.entries(s.players).filter(([, p]) => p.cons?.pulls);
+  if (cons.length) {
+    const ok = (p, k) => p.cons[k] * 2 >= p.cons.pulls;
+    const frac = (p, k) => `${p.cons[k]}/${p.cons.pulls}`;
+    const noFlask = cons.filter(([, p]) => !ok(p, 'flask'));
+    const noElix = cons.filter(([, p]) => !ok(p, 'elixirs'));
+    const noFood = cons.filter(([, p]) => !ok(p, 'food'));
+    const lines = [`Flask **${cons.length - noFlask.length}/${cons.length}** · Elixirs **${cons.length - noElix.length}/${cons.length}** · Well Fed **${cons.length - noFood.length}/${cons.length}**`];
+    if (noFlask.length) lines.push(`🚫 No flask: ${noFlask.map(([n, p]) => `${who(n)} ${frac(p, 'flask')}`).join(' · ')}`);
+    if (noElix.length) lines.push(`🚫 No elixirs: ${noElix.map(([n, p]) => `${who(n)} ${frac(p, 'elixirs')}`).join(' · ')}`);
+    if (noFood.length) lines.push(`🚫 Not fed: ${noFood.map(([n, p]) => `${who(n)} ${frac(p, 'food')}`).join(' · ')}`);
+    if (!noFlask.length && !noElix.length && !noFood.length) lines.push('✨ Everyone flasked, elixir\'d and fed. Love to see it.');
+    e.addFields({ name: '🧪 Consumables (at the pull)', value: cut(lines.join('\n')) });
+  }
 
   if (s.deaths) {
     const floor = top(s.players, 1, (p) => p.deaths)[0];
     const killer = Object.entries(s.killers).sort((a, b) => b[1] - a[1])[0];
     e.addFields({ name: '🪦 Deaths', value: [
-      floor ? `Floor inspector: **${name(floor[0])}** (${floor[1].deaths})` : null,
+      floor ? `Floor inspector: **${who(floor[0])}** (${floor[1].deaths})` : null,
       killer ? `Top killer: **${killer[0]}** (${killer[1]})` : null,
     ].filter(Boolean).join('\n') });
   }
@@ -152,13 +185,16 @@ async function processReport(client, code, { quiet = false, nowMs = Date.now(), 
   for (const b of s.bosses.filter((x) => x.kill)) if (cache.recordKill(b, b.zone, s.startTime + b.lastEnd, code, baseline) && !baseline && counts(b)) fresh.push(b.encounterID);
   // 🏆 on the recap for every real first kill in this log (including ones already shouted out on an earlier pass)
   const firsts = s.bosses.filter((b) => { const k = b.kill && cache.kill(b.encounterID); return k && counts(b) && k.report_code === code && !k.baseline; }).map((b) => b.encounterID);
+  // 🔥 kill-time records this log set (beat a time from an earlier log)
+  const records = {};
+  for (const b of s.bosses.filter((x) => x.kill)) { const k = cache.kill(b.encounterID); if (k?.best_code === code && k.prev_best_ms != null && k.best_ms === b.killMs) records[b.encounterID] = k.prev_best_ms; }
   if (!s.pulls) { cache.done(code, s); return s; } // trash-only log: keep it, no post
   const live = nowMs - s.endTime < (W().settleMinutes || 30) * 60_000;
   if (!quiet) {
     const ch = await channel(client);
     if (ch) {
       const url = wcl.reportUrl(code);
-      await ch.send(recapMessage(s, { url, firsts, total: await zoneTotal(s.zone?.id), event: matchingEvent(s), live }));
+      await ch.send(recapMessage(s, { url, firsts, records, total: await zoneTotal(s.zone?.id), event: matchingEvent(s), live, who: namer(guildOf(ch)) }));
       for (const id of fresh) await ch.send(firstKillMessage(s.bosses.find((b) => b.encounterID === id), s, url));
     }
   }
@@ -197,6 +233,7 @@ async function seed(client, nowMs) {
 
 // ---------- 📈 weekly ----------
 async function weeklyMessage(client, endMs = Date.now()) {
+  const who = namer(guildOf(await channel(client)));
   const startMs = endMs - 7 * 86400_000;
   const prevStart = startMs - 7 * 86400_000;
   const logs = cache.between(startMs, endMs).map((r) => r.summary);
@@ -234,6 +271,9 @@ async function weeklyMessage(client, endMs = Date.now()) {
     for (const c of clears) if (!bestClear[c.zone] || c.ms < bestClear[c.zone]) bestClear[c.zone] = c.ms;
     const clearLines = Object.entries(bestClear).map(([z, ms]) => `⏱️ ${z} full clear: **${wcl.hm(ms)}**`);
     if (clearLines.length) desc.push(clearLines.join('\n'));
+    const codes = new Set(logs.map((s) => s.code));
+    const recs = cache.kills().filter((k) => codes.has(k.best_code) && k.prev_best_ms != null);
+    if (recs.length) desc.push(`🔥 New records: ${recs.map((k) => `**${k.name}** ${wcl.mmss(k.best_ms)} (was ${wcl.mmss(k.prev_best_ms)})`).join(' · ')}`);
     const dung = [...new Set(logs.flatMap((s) => s.bosses.filter((b) => b.kill && isDungeon(b.zone ?? s.zone)).map((b) => b.name)))];
     if (dung.length) desc.push(`🗝️ Dungeons cleared: ${dung.join(' · ')}`);
 
@@ -242,17 +282,18 @@ async function weeklyMessage(client, endMs = Date.now()) {
     for (const s of logs) for (const [n, p] of Object.entries(s.players)) {
       const a = (players[n] ||= { parses: [], dps: 0, hps: 0, deaths: 0, nights: 0 });
       a.parses.push(...p.parses); a.dps = Math.max(a.dps, p.dps || 0); a.hps = Math.max(a.hps, p.hps || 0); a.deaths += p.deaths;
+      if (p.cons) { a.cp = (a.cp || 0) + p.cons.pulls; a.cf = (a.cf || 0) + p.cons.flask; }
       if (s.attendees.includes(n)) a.nights++;
     }
     const awards = [];
     const allParses = Object.entries(players).flatMap(([n, p]) => p.parses.map((x) => ({ n, ...x }))).sort((a, b) => b.pct - a.pct);
-    if (allParses[0]) awards.push(`🎯 **Parse of the Week:** ${name(allParses[0].n)} · ${wcl.parseEmoji(allParses[0].pct)} **${allParses[0].pct}** on ${allParses[0].boss}`);
+    if (allParses[0]) awards.push(`🎯 **Parse of the Week:** ${who(allParses[0].n)} · ${wcl.parseEmoji(allParses[0].pct)} **${allParses[0].pct}** on ${allParses[0].boss}`);
     const dk = top(players, 1, (p) => p.dps)[0];
-    if (dk) awards.push(`💥 **Damage King:** ${name(dk[0])} · ${dk[1].dps.toLocaleString()} dps`);
+    if (dk) awards.push(`💥 **Damage King:** ${who(dk[0])} · ${dk[1].dps.toLocaleString()} dps`);
     const hk = top(players, 1, (p) => p.hps)[0];
-    if (hk) awards.push(`💚 **Top Healer:** ${name(hk[0])} · ${hk[1].hps.toLocaleString()} hps`);
+    if (hk) awards.push(`💚 **Top Healer:** ${who(hk[0])} · ${hk[1].hps.toLocaleString()} hps`);
     const fl = top(players, 1, (p) => p.deaths)[0];
-    if (fl) awards.push(`🪦 **Floor Inspector:** ${name(fl[0])} · ${fl[1].deaths} death${fl[1].deaths === 1 ? '' : 's'}`);
+    if (fl) awards.push(`🪦 **Floor Inspector:** ${who(fl[0])} · ${fl[1].deaths} death${fl[1].deaths === 1 ? '' : 's'}`);
     const killers = {};
     for (const s of logs) for (const [k, n] of Object.entries(s.killers)) killers[k] = (killers[k] || 0) + n;
     const kk = Object.entries(killers).sort((a, b) => b[1] - a[1])[0];
@@ -263,9 +304,15 @@ async function weeklyMessage(client, endMs = Date.now()) {
     for (const s of prev) for (const [n, p] of Object.entries(s.players)) (before[n] ||= []).push(...p.parses);
     const improved = Object.entries(players).filter(([n, p]) => p.parses.length >= 2 && (before[n] || []).length >= 2)
       .map(([n, p]) => ({ n, up: Math.round(avg(p.parses) - avg(before[n])) })).sort((a, b) => b.up - a.up)[0];
-    if (improved && improved.up > 0) awards.push(`📈 **Most Improved:** ${name(improved.n)} · +${improved.up} avg parse vs last week`);
+    if (improved && improved.up > 0) awards.push(`📈 **Most Improved:** ${who(improved.n)} · +${improved.up} avg parse vs last week`);
     const iron = top(players, 1, (p) => p.nights)[0];
-    if (iron && logs.length > 1) awards.push(`🛡️ **Iron Raider:** ${name(iron[0])} · in ${iron[1].nights}/${logs.length} logs`);
+    if (iron && logs.length > 1) awards.push(`🛡️ **Iron Raider:** ${who(iron[0])} · in ${iron[1].nights}/${logs.length} logs`);
+    // 🧪 flask awards: always flasked, and the person who skipped it most
+    const fl2 = Object.entries(players).filter(([, p]) => p.cp);
+    const always = fl2.filter(([, p]) => p.cf === p.cp).map(([n]) => who(n));
+    if (always.length) awards.push(`🧪 **Always Flasked:** ${always.join(' · ')}`);
+    const worst = fl2.filter(([, p]) => p.cf < p.cp).sort((a, b) => (a[1].cf / a[1].cp) - (b[1].cf / b[1].cp))[0];
+    if (worst) awards.push(`🙈 **Flask? What Flask?** ${who(worst[0])} · flasked ${worst[1].cf}/${worst[1].cp} pulls`);
     if (awards.length) e.addFields({ name: '🏅 Awards', value: cut(awards.join('\n')) });
   } else if (wcl.hasKey()) desc.push('No logged raids this week. Go kill something! 🗡️');
   else desc.push('-# Warcraft Logs isn\'t hooked up yet, so this is just the bot\'s side.');
@@ -319,4 +366,4 @@ async function tick(client) {
   try { await weeklyTick(client); } catch (e) { console.warn('Weekly report failed:', e.message); }
 }
 
-module.exports = { isDungeon, encounterZones, _resetZones: () => { encMap = null; }, tick, poll, seed, processReport, recapMessage, firstKillMessage, weeklyMessage, weeklyTick, zoneTotal, matchingEvent, channel };
+module.exports = { _namer: namer, isDungeon, encounterZones, _resetZones: () => { encMap = null; }, tick, poll, seed, processReport, recapMessage, firstKillMessage, weeklyMessage, weeklyTick, zoneTotal, matchingEvent, channel };
