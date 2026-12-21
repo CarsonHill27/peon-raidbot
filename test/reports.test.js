@@ -20,15 +20,16 @@ const NOW = Date.UTC(2026, 11, 22, 16, 0); // Tue Dec 22, 11:00 AM New York
 const logs = {}; // code → report
 let lastKillIds = null;
 let calls = [];
-const fight = (id, enc, name, kill, start, mins, pct = 0) => ({ id, encounterID: enc, name, kill, startTime: start, endTime: start + mins * 60_000, fightPercentage: pct, bossPercentage: pct, size: 10, difficulty: 3, friendlyPlayers: [1, 2, 3, 4] });
+const fight = (id, enc, name, kill, start, mins, pct = 0) => ({ id, encounterID: enc, name, kill, startTime: start, endTime: start + mins * 60_000, fightPercentage: pct, bossPercentage: pct, size: 10, difficulty: 3, friendlyPlayers: [1, 2, 3, 4, 5] });
 function addLog(code, startMs, fights, extra = {}) {
   logs[code] = { code, title: `Barrow ${code}`, startTime: startMs, endTime: startMs + 3 * H, zone: { id: 1101, name: 'Barrow Deeps' }, fights,
-    masterData: { actors: [...['Boom', 'Yumi', 'Wind', 'Logan'].map((n, i) => ({ id: i + 1, name: n, subType: ['Rogue', 'Shaman', 'Mage', 'Warrior'][i] })), { id: 99, name: 'Townie', subType: 'Priest' }] }, ...extra };
+    masterData: { actors: [...['Boom', 'Yumi', 'Wind', 'Logan', 'Randy'].map((n, i) => ({ id: i + 1, name: n, subType: ['Rogue', 'Shaman', 'Mage', 'Warrior', 'Hunter'][i] })), { id: 99, name: 'Townie', subType: 'Priest' }] }, ...extra };
 }
 const table = (entries, totalTime = 600_000) => ({ data: { entries, totalTime } });
 function respond(body) {
   const { query, variables } = body;
   calls.push(query.replace(/\s+/g, ' ').slice(0, 40));
+  if (query.includes('members(')) return { guildData: { guild: { members: { has_more_pages: false, data: ['Boom', 'Yumi', 'Wind', 'Logan'].map((name) => ({ name })) } } } };
   if (query.includes('guildData')) return { guildData: { guild: { id: 844340, name: 'peon', server: { name: 'Forever-East' }, faction: { name: 'Alliance' } } }, rateLimitData: { limitPerHour: 3600, pointsSpentThisHour: 12 } };
   if (query.includes('zones {')) return { worldData: { zones: [
     { id: 1101, name: 'Barrow Deeps', encounters: [{ id: 1, name: 'Ala\'ro' }, { id: 2, name: 'Elder Minderel' }, { id: 3, name: 'The Wild King' }] },
@@ -42,14 +43,15 @@ function respond(body) {
     const killIds = new Set(variables.k);
     const killed = r.fights.filter((f) => killIds.has(f.id));
     return { reportData: { report: {
-      deaths: table([{ name: 'Boom', type: 'Rogue', killingBlow: { name: 'Flame Wave' } }, { name: 'Boom', type: 'Rogue', killingBlow: { name: 'Flame Wave' } }, { name: 'Wind', type: 'Mage', killingBlow: { name: 'Thorns' } }]),
-      damage: table([{ name: 'Boom', type: 'Rogue', total: 600_000 }, { name: 'Wind', type: 'Mage', total: 540_000 }, { name: 'Logan', type: 'Warrior', total: 300_000 }]),
+      deaths: table([{ name: 'Randy', type: 'Hunter', killingBlow: { name: 'Void Bolt' } }, { name: 'Randy', type: 'Hunter', killingBlow: { name: 'Void Bolt' } }, { name: 'Randy', type: 'Hunter', killingBlow: { name: 'Void Bolt' } },
+        { name: 'Boom', type: 'Rogue', killingBlow: { name: 'Flame Wave' } }, { name: 'Boom', type: 'Rogue', killingBlow: { name: 'Flame Wave' } }, { name: 'Wind', type: 'Mage', killingBlow: { name: 'Thorns' } }]),
+      damage: table([{ name: 'Randy', type: 'Hunter', total: 900_000 }, { name: 'Boom', type: 'Rogue', total: 600_000 }, { name: 'Wind', type: 'Mage', total: 540_000 }, { name: 'Logan', type: 'Warrior', total: 300_000 }]),
       healing: table([{ name: 'Yumi', type: 'Shaman', total: 420_000 }]),
       // buffs at the pull: Boom has it all, Yumi flask+food, Wind an elixir only, Logan nothing (and the townie isn't checked)
-      combatants: { data: killed.flatMap((f) => [[1, ['Battle Stance', 'Flask of the Titans', 'Elixir of the Mongoose', 'Well Fed']], [2, ['Distilled Wisdom', 'Well Fed', 'Well Fed XP Boost']], [3, ['Elixir of the Owl']], [4, ['Prayer of Fortitude']]]
+      combatants: { data: killed.flatMap((f) => [[1, ['Battle Stance', 'Flask of the Titans', 'Elixir of the Mongoose', 'Well Fed']], [2, ['Distilled Wisdom', 'Well Fed', 'Well Fed XP Boost']], [3, ['Elixir of the Owl']], [4, ['Prayer of Fortitude']], [5, []]]
         .map(([src, names]) => ({ type: 'combatantinfo', fight: f.id, sourceID: src, auras: names.map((n) => ({ name: n })) }))) },
       rankings: { data: killed.map((f) => ({ fightID: f.id, encounter: { id: f.encounterID, name: f.name }, roles: {
-        dps: { characters: [{ name: 'Boom', class: 'Rogue', spec: 'Combat', rankPercent: r.boomPct ?? 96.4, amount: 1000 }, { name: 'Wind', class: 'Mage', spec: 'Frost', rankPercent: 61, amount: 900 }] },
+        dps: { characters: [{ name: 'Randy', class: 'Hunter', spec: 'Marksmanship', rankPercent: 100, amount: 2000 }, { name: 'Boom', class: 'Rogue', spec: 'Combat', rankPercent: r.boomPct ?? 96.4, amount: 1000 }, { name: 'Wind', class: 'Mage', spec: 'Frost', rankPercent: 61, amount: 900 }] },
         healers: { characters: [{ name: 'Yumi', class: 'Shaman', spec: 'Restoration', rankPercent: 88, amount: 700 }] } } })) },
     } } };
   }
@@ -93,7 +95,8 @@ wcl._setFetch(async (url, opts) => ({
   assert.ok(recap.title.startsWith('🧾 Barrow Deeps · '), recap.title);
   assert.ok(recap.url.endsWith('/reports/new1'));
   assert.ok(/\*\*2\/3 bosses\*\* · 2 wipes/.test(recap.description), recap.description);
-  assert.ok(/^.*\n4 raiders · /.test(recap.description), 'only people in the group count (not the townie)');
+  assert.ok(/^.*\n4 raiders \(\+1 pug\) · 3 deaths/.test(recap.description), 'our 4 + the pug noted; the townie isn\'t counted; the pug\'s deaths aren\'t ours');
+  assert.ok(!JSON.stringify(recap).includes('Randy'), 'the pug is nowhere in the recap');
   assert.ok(new RegExp(`Bot event: \\*\\*Barrow Deeps\\*\\* \\(#${evId}\\)`).test(recap.description), 'linked to the bot event');
   const f = Object.fromEntries(recap.fields.map((x) => [x.name, x.value]));
   assert.ok(/✅ \*\*Ala'ro\*\* · 3:00/.test(f['🗡️ Bosses']));
@@ -225,10 +228,24 @@ wcl._setFetch(async (url, opts) => ({
   assert.deepStrictEqual(lastKillIds, [2, 4], 'damage/healing from the raid kills only, not the LBRS run');
   assert.ok(mx.fields.some((x) => x.name === '💥 Damage (raid kills)'));
 
+  // ---- a guildie's pug run (1 of us + 4 randoms) uploaded to the guild: no recap, no progression ----
+  for (const k of Object.keys(logs)) delete logs[k];
+  const pugAt = Date.now() + 5 * D;
+  logs.pugrun = { code: 'pugrun', title: 'Onyxia pug', startTime: pugAt, endTime: pugAt + H, zone: { id: 1102, name: 'Onyxia\'s Lair' },
+    masterData: { actors: [{ id: 1, name: 'Boom', subType: 'Rogue' }, ...[6, 7, 8, 9].map((id) => ({ id, name: `Rando${id}`, subType: 'Hunter' }))] },
+    fights: [{ ...fight(1, 4, 'Onyxia', true, 60_000, 5), friendlyPlayers: [1, 6, 7, 8, 9] }] };
+  const killsBefore = cache.kills().length;
+  n = posts().length;
+  state.set('wcl_last_poll', 0); await reports.poll(w.client, pugAt + 2 * H);
+  state.set('wcl_last_poll', 0); await reports.poll(w.client, pugAt + 3 * H);
+  assert.strictEqual(posts().length, n, 'mostly randoms → no recap');
+  assert.strictEqual(cache.kills().length, killsBefore, '…and it doesn\'t count toward progression');
+  assert.ok(JSON.parse(cache.report('pugrun').summary).notOurs);
+
   // ---- /logs ----
   let i = w.interaction('command', 'yumi', { command: 'logs', sub: 'status', opts: {} });
   await handle(i);
-  assert.ok(/connected\*\* to \*\*peon\*\*/.test(i.text()) && /Read 6 log/.test(i.text()), i.text());
+  assert.ok(/connected\*\* to \*\*peon\*\*/.test(i.text()) && /Read 7 log/.test(i.text()), i.text());
   i = w.interaction('command', 'yumi', { command: 'logs', sub: 'weekly', opts: { post: true } });
   await handle(i);
   assert.ok(/Only officers/.test(i.text()));

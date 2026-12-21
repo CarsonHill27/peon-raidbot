@@ -22,6 +22,18 @@ async function channel(client) {
 const fmtDay = (ms) => DateTime.fromMillis(ms, { zone: config.timezone }).toFormat('ccc LLL d');
 const fmtTime = (ms) => DateTime.fromMillis(ms, { zone: config.timezone }).toFormat('h:mm a');
 const name = (s) => s.replace(/[*_`~|]/g, '');
+// The in-game guild roster from Warcraft Logs, refreshed every 6 hours (kept in bot_state so a restart doesn't refetch).
+let members = null;
+async function guildNames(force = false) {
+  const saved = members || JSON.parse(state.get('wcl_members') || 'null');
+  if (!force && saved && Date.now() - saved.at < 6 * 3600_000) return (members = saved).names;
+  try {
+    const names = await wcl.guildMembers();
+    if (names.length) { members = { at: Date.now(), names }; state.set('wcl_members', JSON.stringify(members)); }
+  } catch (e) { console.warn('Couldn\'t load the guild roster from Warcraft Logs:', e.message); }
+  return (members || saved)?.names || [];
+}
+
 // "@Carson (Yumi Zumi)": a log name matched to whoever has that character on the roster (alts too). Spaces and
 // punctuation don't matter ("Yumi Zumi" = "YumiZumi"); a unique first name also matches. Unmatched names stay plain.
 const norm = (x) => String(x || '').toLowerCase().replace(/[^a-z]/g, '');
@@ -37,6 +49,33 @@ function namer(gid) {
     return u ? `<@${u}> (${name(n)})` : name(n);
   };
 }
+// Who's "ours": in the in-game guild (per Warcraft Logs) or on the bot's roster. Everyone else is a pug. With no list
+// at all (no roster, no API), everyone counts, so a hiccup never blanks a recap.
+async function people(gid) {
+  const who = namer(gid);
+  const guild = new Set((await guildNames()).map(norm));
+  const roster = gid ? db.prepare('SELECT name FROM characters WHERE guild_id=?').all(gid).map((c) => norm(c.name)) : [];
+  const rosterNames = new Set(roster);
+  const known = guild.size || roster.length;
+  const ours = (n) => !known || guild.has(norm(n)) || rosterNames.has(norm(n)) || who(n) !== name(n);
+  return { who, ours };
+}
+
+// A copy of a log's summary with only our people in the personal stats (damage, healing, parses, consumables,
+// deaths, awards). Boss kills, wipes and times stay as they are: that's the group's.
+function oursOnly(s, ours) {
+  const players = Object.fromEntries(Object.entries(s.players).filter(([n]) => ours(n)));
+  const pugs = s.attendees.filter((n) => !ours(n)).length;
+  const deaths = Object.values(players).reduce((n, p) => n + (p.deaths || 0), 0);
+  // what killed *us* (older summaries have no per-person list, so fall back to the whole group's)
+  const haveKb = Object.values(s.players).some((p) => p.killedBy);
+  const killers = {};
+  if (haveKb) for (const p of Object.values(players)) for (const [k, n] of Object.entries(p.killedBy || {})) killers[k] = (killers[k] || 0) + n;
+  return { ...s, players, attendees: s.attendees.filter(ours), pugs, deaths: haveKb ? deaths : s.deaths, killers: haveKb ? killers : s.killers };
+}
+// Enough of us to be "our" night: 5 people, or half the group if it's smaller (3 of a 5-man).
+const isOurNight = (s, ours) => { const n = s.attendees.filter(ours).length; return n >= Math.min(5, Math.ceil(s.attendees.length / 2)); };
+
 const guildOf = (ch) => ch?.guildId || ch?.guild?.id || db.prepare('SELECT guild_id FROM characters LIMIT 1').get()?.guild_id || null;
 const top = (obj, n, key) => Object.entries(obj).filter(([, v]) => key(v) != null && key(v) > 0).sort((a, b) => key(b[1]) - key(a[1])).slice(0, n);
 // Warcraft Logs puts every 5-man in one "Dungeons" zone (34 entries, whole runs and single bosses mixed), so dungeons
@@ -106,7 +145,7 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
     .setURL(url)
     .setDescription([
       `${prog} · ${s.wipes} wipe${s.wipes === 1 ? '' : 's'} · ${wcl.hm(span)} (${fmtTime(s.firstPull)}–${fmtTime(s.lastKill)})`,
-      `${s.attendees.length} raiders · ${s.deaths} death${s.deaths === 1 ? '' : 's'}`,
+      `${s.attendees.length} raider${s.attendees.length === 1 ? '' : 's'}${s.pugs ? ` (+${s.pugs} pug${s.pugs === 1 ? '' : 's'})` : ''} · ${s.deaths} death${s.deaths === 1 ? '' : 's'}`,
       event ? `📅 Bot event: **${event.title}** (#${event.id})` : null,
     ].filter(Boolean).join('\n'));
 
@@ -188,7 +227,12 @@ async function processReport(client, code, { quiet = false, nowMs = Date.now(), 
   // Damage/healing/parses from raid kills only, when the night had any (dungeon runs drag the averages down).
   const r = await wcl.reportDetails(code, (f) => !isDungeon(zones?.get(f.encounterID)));
   if (!r) { cache.done(code, null); return null; }
-  const s = wcl.summarize(r, zones);
+  const full = wcl.summarize(r, zones);
+  const ch = quiet ? null : await channel(client);
+  const { who, ours } = await people(guildOf(ch));
+  // Mostly randoms (a guildie's pug run uploaded to the guild): keep it out of everything. No recap, no progression.
+  if (full.pulls && !isOurNight(full, ours)) { cache.done(code, { ...full, notOurs: true }); return full; }
+  const s = oursOnly(full, ours);
   // Kills from the first history read are the baseline, not "first kills" (the bot can't know what happened before
   // the guild started logging). After that, any new raid boss kill gets the 🏆 treatment. Dungeons never do.
   const counts = (b) => b.zone && !isDungeon(b.zone);
@@ -199,17 +243,16 @@ async function processReport(client, code, { quiet = false, nowMs = Date.now(), 
   // 🔥 kill-time records this log set (beat a time from an earlier log)
   const records = {};
   for (const b of s.bosses.filter((x) => x.kill)) { const k = cache.kill(b.encounterID); if (k?.best_code === code && k.prev_best_ms != null && k.best_ms === b.killMs) records[b.encounterID] = k.prev_best_ms; }
-  if (!s.pulls) { cache.done(code, s); return s; } // trash-only log: keep it, no post
+  if (!s.pulls) { cache.done(code, full); return s; } // trash-only log: keep it, no post
   const live = nowMs - s.endTime < (W().settleMinutes || 30) * 60_000;
   if (!quiet) {
-    const ch = await channel(client);
     if (ch) {
       const url = wcl.reportUrl(code);
-      await ch.send(recapMessage(s, { url, firsts, records, total: await zoneTotal(s.zone?.id), event: matchingEvent(s), live, who: namer(guildOf(ch)) }));
+      await ch.send(recapMessage(s, { url, firsts, records, total: await zoneTotal(s.zone?.id), event: matchingEvent(s), live, who }));
       for (const id of fresh) await ch.send(firstKillMessage(s.bosses.find((b) => b.encounterID === id), s, url));
     }
   }
-  cache.done(code, s, live && !quiet ? 0 : 1);
+  cache.done(code, full, live && !quiet ? 0 : 1); // stored whole; filtered again when shown (the roster can change)
   return s;
 }
 
@@ -244,11 +287,12 @@ async function seed(client, nowMs) {
 
 // ---------- 📈 weekly ----------
 async function weeklyMessage(client, endMs = Date.now()) {
-  const who = namer(guildOf(await channel(client)));
+  const { who, ours } = await people(guildOf(await channel(client)));
   const startMs = endMs - 7 * 86400_000;
   const prevStart = startMs - 7 * 86400_000;
-  const logs = cache.between(startMs, endMs).map((r) => r.summary);
-  const prev = cache.between(prevStart, startMs).map((r) => r.summary);
+  const mine = (list) => list.map((r) => r.summary).filter((s) => !s.notOurs).map((s) => oursOnly(s, ours)); // our nights, our people
+  const logs = mine(cache.between(startMs, endMs));
+  const prev = mine(cache.between(prevStart, startMs));
   const e = new EmbedBuilder().setColor(GREEN)
     .setTitle(`📈 Weekly report · ${fmtDay(startMs)} – ${fmtDay(endMs - 1)}`);
   const desc = [];
@@ -383,4 +427,4 @@ async function tick(client) {
   try { await weeklyTick(client); } catch (e) { console.warn('Weekly report failed:', e.message); }
 }
 
-module.exports = { _namer: namer, _topKiller: topKiller, isDungeon, encounterZones, _resetZones: () => { encMap = null; }, tick, poll, seed, processReport, recapMessage, firstKillMessage, weeklyMessage, weeklyTick, zoneTotal, matchingEvent, channel };
+module.exports = { people, oursOnly, isOurNight, guildNames, _namer: namer, _topKiller: topKiller, isDungeon, encounterZones, _resetZones: () => { encMap = null; }, tick, poll, seed, processReport, recapMessage, firstKillMessage, weeklyMessage, weeklyTick, zoneTotal, matchingEvent, channel };

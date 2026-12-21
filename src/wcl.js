@@ -72,6 +72,18 @@ async function allZones() {
   return (d?.worldData?.zones || []).map((z) => ({ id: z.id, name: z.name, encounters: (z.encounters || []).map((e) => ({ id: e.id, name: e.name })) }));
 }
 
+// The in-game guild roster as Warcraft Logs knows it (synced from the game). Names only.
+async function guildMembers() {
+  const names = [];
+  for (let page = 1; page <= 10; page++) {
+    const d = await query('query($g:Int!,$p:Int){ guildData { guild(id:$g) { members(limit: 100, page: $p) { has_more_pages data { name } } } } }', { g: cfg().guildId, p: page });
+    const m = d?.guildData?.guild?.members;
+    names.push(...(m?.data || []).map((x) => x.name));
+    if (!m?.has_more_pages) break;
+  }
+  return names;
+}
+
 async function zoneEncounters(zoneId) {
   const d = await query('query($z:Int!){ worldData { zone(id:$z) { id name encounters { id name } } } }', { z: zoneId });
   return d?.worldData?.zone || null;
@@ -147,7 +159,7 @@ function summarize(r, encZone = null) {
     deaths++;
     P(d.name).deaths++;
     const by = d.killingBlow?.name || d.ability?.name;
-    if (by) killers[by] = (killers[by] || 0) + 1;
+    if (by) { killers[by] = (killers[by] || 0) + 1; const kb = (P(d.name).killedBy ||= {}); kb[by] = (kb[by] || 0) + 1; }
   }
   // Damage and healing on boss kills.
   const dmg = unwrap(r.damage), heal = unwrap(r.healing);
@@ -197,7 +209,7 @@ const mmss = (ms) => { const s = Math.round(ms / 1000); return `${Math.floor(s /
 const hm = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
 
 module.exports = {
-  guildUrl, consumablesOf, hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, allZones, isDungeonName, reportDetails, summarize, reportUrl,
+  guildMembers, guildUrl, consumablesOf, hasKey, query, getToken, guildReports, guildInfo, zoneEncounters, allZones, isDungeonName, reportDetails, summarize, reportUrl,
   parseEmoji, mmss, hm,
   _setFetch: (f) => { fetchImpl = f; token = null; },
 };
