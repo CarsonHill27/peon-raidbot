@@ -27,6 +27,7 @@ module.exports = {
     channelId: process.env.REPORTS_CHANNEL_ID || '1584403903712075807',
     weekly: { weekday: 2, hour: 11 }, // Tuesday 11 AM (an hour after reset), covering the 7 days before
     // Secret/optional bosses: shown when killed, but never part of "8/8" or a full clear (Barrow Deeps has 8 + Umbrinoth).
+    // Warcraft Logs lists him as a 9th boss, so without this a full clear reads 8/9.
     optionalBosses: ['Umbrinoth'],
     warcraftLogs: {
       guildId: Number(process.env.WCL_GUILD_ID) || 844340, // forever.warcraftlogs.com/guild/id/844340

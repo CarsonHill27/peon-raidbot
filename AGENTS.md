@@ -44,7 +44,7 @@ Live build 1.60.1.71619. Blizzard's newest hotfix list is Dec 18. Small unlisted
 | Hyjal Summit | 20 | 13 | Open |
 | Onyxia's Lair | 40 | 1 | Drakefire Amulet in everyone's bags |
 
-- Umbrinoth is the secret boss behind Sonya. He doesn't count toward the achievement or toward "8/8" in reports. It isn't confirmed whether Warcraft Logs lists him in the Barrow zone; the code handles both.
+- Umbrinoth is the secret boss behind Sonya. He doesn't count toward the achievement or toward "8/8" in reports. Warcraft Logs lists him as a 9th Barrow boss (confirmed Dec 27), so counting its list directly gives 5/9 where it should say 5/8. Use `bossCount()` and `mainKills()` in `src/reports.js`.
 - The Dec 16 hotfix cut trash and boss health in every raid. Older tactics pages may describe harder fights.
 - Two new raids (10 and 20 players) are planned for spring 2027 and a Molten Core revamp for summer 2027. Zul'Gurub isn't announced.
 
@@ -59,6 +59,20 @@ Live build 1.60.1.71619. Blizzard's newest hotfix list is Dec 18. Small unlisted
 - World buffs don't work in raids.
 - Flask prices (Dec 24–26, Americas AH): Titans, Supreme Power and Distilled Wisdom 14–18g, Chromatic 10–12g, Natural 23–50g. If they climb, set `defaultTier` in `src/consumes.js` to `'budget'`.
 
+## What updates by itself, and what doesn't
+
+Pushing to GitHub doesn't change the live bot. It runs on its own server and needs a deploy.
+
+After a deploy and restart:
+
+- **New straight away:** anything opened from a button or command (raid guide, My consumes, shopping list), and every new order, recap and quest sheet.
+- **Redrawn by the bot:** the order board, wishlist, roster and calendar.
+- **Stays as it was posted:** 🧺 Mats posts, quest sheets, gather lists, shared guides and shopping lists, recaps and weekly reports. The bot never edits these.
+
+So after a data fix, check the bot's older posts for the wrong info. If Carson wants them corrected, edit the message in place with a one-off REST script, which doesn't ping anyone or need the bot stopped. Confirm the bot wrote the message, change only what's wrong, and delete the script afterwards. An order's post is deleted once it's delivered or cancelled, so only open orders have a 🧺 Mats post.
+
+As of Dec 27, 2026, everything in this file is live. There were no open orders, and the old Barrow quest sheet, the Dec 20 recap and the Dec 15–22 weekly report have been corrected.
+
 ## Updating game data
 
 1. Read [Blizzard's hotfix notes](https://worldofwarcraft.blizzard.com/en-us/news/24315281) for anything newer than the date above, then [foreverchanges.pro](https://foreverchanges.pro/patch-notes) for changes Blizzard didn't list.
@@ -67,6 +81,7 @@ Live build 1.60.1.71619. Blizzard's newest hotfix list is Dec 18. Small unlisted
 4. Change the data, then the same fact everywhere else it appears. A flask number can be in `consumes.js`, `raidinfo.js`, `config.js` and `docs/GUIDE.md`.
 5. Update `updated` in `src/raidinfo.js`, the "checked" date in this file, and the upkeep notes in `docs/GUIDE.md`.
 6. Run `npm test`. It catches cut-off guide text, missing recipes, two elixirs in one slot, and old numbers creeping back.
+7. Once it's deployed, look for older posts that still show the old info (see the section above).
 
 Easy to trip on:
 
