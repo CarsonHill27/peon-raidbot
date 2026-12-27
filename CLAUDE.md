@@ -1,5 +1,9 @@
 # CLAUDE.md
 
+The current game facts, their sources and the steps for updating them are in AGENTS.md:
+
+@AGENTS.md
+
 Notes for Claude Code working in this repo. Private deploy details (server address, key path) are in `CLAUDE.local.md`, which stays on Carson's PC and out of git. If it's missing, ask before deploying.
 
 ## What this is
@@ -71,7 +75,7 @@ Keep jokes light and aimed at the game, never mean to a person. Plain words over
 
 ## Tests
 
-`npm test` runs 11 offline suites against a fake Discord (`test/fake.js`). It has threads, forums, roles and members. Run it before every commit. New features get tests. If you change user-facing wording, update the assertions that quote it. Date-dependent tests must compute dates relative to now (a hard-coded "12/20" broke once).
+`npm test` runs 10 offline suites against a fake Discord (`test/fake.js`). It has threads, forums, roles and members. Run it before every commit. New features get tests. If you change user-facing wording, update the assertions that quote it. Date-dependent tests must compute dates relative to now (a hard-coded "12/20" broke once).
 
 ## Secrets and safety
 
