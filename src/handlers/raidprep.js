@@ -51,7 +51,7 @@ function consumesMessage(g, key, { who = null, pick = true, tier = cons.defaultT
   const s = settings.get(g);
   const order = s.orders_board_id ? `\n⚗️ Need some made? Press **Order** on the [crafting board](https://discord.com/channels/${g}/${s.orders_board_id}).` : '';
   const head = tier === 'full'
-    ? '🏆 **Full list**: everything, flasks included (they\'re ~20g now). 💰 Budget is a button away for cheap nights.'
+    ? '🏆 **Full list**: everything, flasks included (~15g each now). 💰 Budget is a button away for cheap nights.'
     : `💰 **Budget list** — ${cons.budgetRule}`;
   const e = new EmbedBuilder().setColor(tier === 'full' ? 0x9b59b6 : 0x2ecc71).setTitle(`🧪 ${b.label} — ${cons.tiers[tier]} consumables`)
     .setDescription(`${who ? `For **${view.plain(who.name, 24)}** · ${who.spec} ${who.class}\n` : ''}${head}\n-# ${cons.rules.join('\n-# ')}${order}`);
@@ -191,7 +191,7 @@ function gatherMessage(raid, tier = cons.defaultTier) {
   const e = new EmbedBuilder().setColor(0x16a085).setTitle(`🧺 Mats to gather for ${raid.title}`)
     .setDescription([
       `For the ${cons.tiers[tier]} shopping list (${whenText(raid)}). Everything the crafted items need, added up.`,
-      '-# Zones are where it\'s common, not the only spots. Stonescale Oil / Fire Oil are counted as the fish they\'re made from.',
+      '-# Zones are where it\'s common, not the only spots. Oils count as the fish and herbs they\'re made from.',
     ].join('\n'));
   for (const [label, rows] of groups) {
     let chunk = [];
@@ -202,7 +202,7 @@ function gatherMessage(raid, tier = cons.defaultTier) {
   }
   if (missing.length) e.addFields({ name: '❓ No recipe on file yet', value: view.cut(missing.join(', '), 1000) });
   if (!groups.length) e.addFields({ name: 'Nothing to gather', value: 'Nothing on this list is crafted.' });
-  e.setFooter({ text: `Forever recipes from wowf.io · ${view.TAG}` });
+  e.setFooter({ text: `Forever recipes checked Dec 26 · ${view.TAG}` });
   return { embeds: [e], allowedMentions: { parse: [] } };
 }
 

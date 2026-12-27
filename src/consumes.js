@@ -2,8 +2,11 @@
 // posts and /consumes. Two tiers: 🏆 full (these `builds` — the default since Dec 19) and 💰 budget (further down). Built from Wowhead's Forever consumables guide and swingtimer.com's Forever sims (Dec 2026) —
 // edit freely as the guild learns what works.
 //
-// raidFlask: the new Natural Flasks (+60 Stamina everywhere, plus a bonus that only works in Hyjal Summit, Barrow Deeps and
-// Mount Hyjal (Aggression +4% crit, Accuracy +5% hit, Precision −5% dodged/parried, Swiftness +5% haste).
+// raidFlask: the new Natural Flasks: +30 Stamina everywhere, plus a 2% bonus that only works in Hyjal Summit, Barrow Deeps
+// and Mount Hyjal (Aggression crit, Accuracy hit, Precision less dodged/parried, Swiftness haste). Live values, checked
+// Dec 26; the +60 Stamina / 4–5% numbers some guides still show are from the beta.
+// Dec 22 (not in the official notes, found in the game data): Dragonbreath Chili, Shadow Oil and Frost Oil stopped scaling
+// with spell power. Ret and Enhancement moved to sharpening stones, and casters dropped the chili.
 // No Brilliant oils: both formulas need Zandalar Tribe rep, which comes from Zul'Gurub — not in Forever yet (Dec 2026).
 // Put them back in the weapon slots if ZG comes out.
 const link = (name) => `https://www.wowhead.com/forever/search?q=${encodeURIComponent(name)}`;
@@ -11,11 +14,11 @@ const link = (name) => `https://www.wowhead.com/forever/search?q=${encodeURIComp
 const HEALER = {
   role: 'healer',
   flask: ['Flask of Distilled Wisdom'],
-  raidFlask: 'Flask of Natural Aggression or Flask of Natural Swiftness',
+  raidFlask: 'Flask of Natural Aggression or Flask of Natural Swiftness (only if you never run dry)',
   elixirs: ['Greater Mageblood Elixir', 'Greater Cleric\'s Elixir', 'Elixir of the Owl (+25 Int, +2% crit — counts for heals)'],
   food: ['Sage\'s Tea'],
   weapon: ['Lesser Mana Oil'],
-  potions: ['Major Mana Potion'],
+  potions: ['Major Mana Potion', 'Major Mender\'s Potion (+88 healing for 30 sec, if mana is fine)'],
   extras: ['Demonic Rune', 'Dark Rune', 'Cerebral Cortex Compound'],
 };
 const CASTER = (school) => ({
@@ -41,7 +44,7 @@ const TANK = (weapon) => ({
 const builds = {
   warrior_dps: {
     label: 'Warrior — Arms / Fury', cls: 'Warrior', role: 'melee',
-    flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision',
+    flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision or Flask of Natural Accuracy (if you\'re short on hit)',
     elixirs: ['Elixir of the Mongoose', 'Juju Power', 'Juju Might'],
     food: ['Smoked Desert Dumplings', 'Dragonbreath Chili'],
     weapon: ['Dense Sharpening Stone or Dense Weightstone (main hand — weightstone for maces)'],
@@ -51,7 +54,7 @@ const builds = {
   warrior_tank: { label: 'Warrior — Protection', cls: 'Warrior', ...TANK(['Dense Sharpening Stone']), potions: ['Greater Stoneshield Potion', 'Mighty Rage Potion', 'Major Healing Potion'] },
   rogue: {
     label: 'Rogue', cls: 'Rogue', role: 'melee',
-    flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision',
+    flask: ['Flask of the Titans'], raidFlask: 'Flask of Natural Precision or Flask of Natural Accuracy (if you\'re short on hit)',
     elixirs: ['Elixir of the Mongoose', 'Elixir of Greater Strength', 'Juju Might'],
     food: ['Swiftstrike Steak', 'Dragonbreath Chili'],
     weapon: ['Instant Poison VI (main hand)', 'Deadly Poison IV (off hand)', 'Dense Sharpening Stone (main hand — stacks with the poison)'],
@@ -93,20 +96,20 @@ const builds = {
   },
   paladin_ret: {
     label: 'Paladin — Retribution', cls: 'Paladin', role: 'melee',
-    flask: ['Flask of Supreme Power'], raidFlask: 'Flask of Natural Precision',
+    flask: ['Flask of Supreme Power'], raidFlask: 'Flask of Natural Accuracy (only if you\'re short on hit)',
     elixirs: ['Elixir of the Mongoose', 'Elixir of Holy Power', 'Greater Arcane Elixir'],
     food: ['Lobster Stew', 'Dragonbreath Chili'],
-    weapon: ['Shadow Oil'],
+    weapon: ['Dense Sharpening Stone or Dense Weightstone (weightstone for maces)'],
     potions: ['Major Mana Potion', 'Major Spellblasting Potion'],
     extras: ['Juju Power', 'R.O.I.D.S.', 'Juju Might'],
   },
   shaman_ele: { label: 'Shaman — Elemental', cls: 'Shaman', ...CASTER(['Elixir of Nature Power']), food: ['Baked Salmon'] },
   shaman_enh: {
     label: 'Shaman — Enhancement', cls: 'Shaman', role: 'melee',
-    flask: ['Flask of Supreme Power'], raidFlask: 'Flask of Natural Precision',
+    flask: ['Flask of Supreme Power'], raidFlask: 'Flask of Natural Accuracy (only if you\'re short on hit)',
     elixirs: ['Elixir of the Mongoose', 'Elixir of Nature Power', 'Juju Power'],
     food: ['Baked Salmon', 'Dragonbreath Chili'],
-    weapon: ['Frost Oil (main hand)'],
+    weapon: ['Dense Sharpening Stone or Dense Weightstone (main hand — stacks with Windfury)'],
     potions: ['Major Mana Potion'],
     extras: ['R.O.I.D.S.', 'Juju Might', 'Goblin Sapper Charge (engineers)'],
   },
@@ -117,7 +120,8 @@ const builds = {
 // "Good enough" consumables a small guild can actually keep up with: cheap on the auction house, or a trainer/vendor
 // recipe our crafters can learn, or free (healthstones, runes, poisons, mana gems). Prices: flasks were 35–60g on
 // raid day (Dec 9), ~24–32g after the Dec 11 recipe cuts, and ~19–22g on the Americas AH by Dec 18 after the Dec 17
-// hotfix doubled herbs per node (Natural flasks ~29–37g) — cheap enough that 🏆 full is now the default.
+// hotfix doubled herbs per node: cheap enough that 🏆 full is now the default. Dec 24–26: Titans, Supreme Power and
+// Distilled Wisdom ~14–18g, Chromatic ~10–12g, Natural flasks ~23–50g.
 // No flask on budget nights (they need Black Lotus) — the 🏆 full list (above) has them for progression bosses.
 // Grindable-but-free stays in: Juju (Winterspring), the Blasted Lands buffs (repeatable quests), Winterfall Firewater,
 // runes, sappers for our engineers. What's cut is the stuff that's pricey for what it gives.
@@ -131,7 +135,7 @@ const B_HEALER = {
 };
 const B_CASTER = (school = []) => ({
   elixirs: ['Arcane Elixir (trainer recipe)', ...school, 'Greater Mageblood Elixir (if you run dry)'],
-  food: ['Baked Salmon', 'Dragonbreath Chili (stacks with food, scales with spell power)'],
+  food: ['Baked Salmon'],
   weapon: ['Wizard Oil'],
   potions: ['Superior Mana Potion'],
   extras: ['Dark Rune or Demonic Rune (drops — save them up)', 'Cerebral Cortex Compound (Blasted Lands)', ...FREE],
@@ -213,7 +217,7 @@ const rules = [
   'One flask (2 hrs, lasts through death). **Elixirs stack if they give different stats** — only one per stat (Juju Power = Strength; Juju Might and firewater share the attack power slot).',
   'Only one 2% crit elixir counts (Mongoose, Grizzly, Owl, Sages, Whale). Intellect elixirs don\'t stack with Arcane Intellect, Spirit with Divine Spirit.',
   'One Well Fed food + **Dragonbreath Chili** + one drink (Rumsey Rum or Kreeg\'s Stout). One Blasted Lands buff total.',
-  'One oil or stone, main hand / two-hander only — it stacks with imbues (poisons, Windfury, Spellstone).',
+  'One oil or stone (30 min; an oil has 5 charges), main hand / two-hander only — it stacks with imbues (poisons, Windfury, Spellstone).',
   'Elixirs drop on death, so bring spares. Potions share a 2-min cooldown; runes, healthstones, mana gems and Thistle Tea share another.',
 ];
 

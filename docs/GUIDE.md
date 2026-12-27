@@ -76,24 +76,34 @@ A Discord raid bot for **<peon>** (Alliance, RP-PvP) on WoW: Forever. It handles
 
 **Finished posts get deleted.** When an order is delivered, its record goes to #crafting-archive (with no link to the post) and the forum post is deleted. A cancelled order's post is deleted too, with no archive entry. If the bot can't delete a post, it closes and locks it instead.
 
-**🧺 Mats.** Every order whose recipe we know gets a second post in its thread with the materials it takes for that amount and where each one comes from: 🎣 fish (with the zone, and the time window for Nightfin 6pm–midnight / Sunscale 6am–noon server time), 🌿 herbs by zone, ⛏️ ore, ✨ disenchant mats, 🥩 drops, 🛒 vendor stuff. Stonescale Oil and Fire Oil are counted as the fish they're made from. On a raid's 🧾 shopping list, **🧺 Mats to gather** adds it all up for the whole raid, grouped by who gathers it. That list also gets posted with the orders when you press 🛒. Recipes and sources live in `src/mats.js`, from Forever data (wowf.io, wow.gg, metaforge), warcraft.wiki.gg herb zones and Icy Veins' Forever fishing guide. Forever changes this caught:
+**🧺 Mats.** Every order whose recipe we know gets a second post in its thread with the materials it takes for that amount and where each one comes from: 🎣 fish (with the zone, and the time window for Nightfin 6pm–midnight / Sunscale 6am–noon server time), 🌿 herbs by zone, ⛏️ ore, ✨ disenchant mats, 🥩 drops, 🛒 vendor stuff. Stonescale Oil and Fire Oil are counted as the fish they're made from. On a raid's 🧾 shopping list, **🧺 Mats to gather** adds it all up for the whole raid, grouped by who gathers it. That list also gets posted with the orders when you press 🛒. Recipes and sources live in `src/mats.js`, from Forever data (foreverchanges.pro, wowf.io, wow.gg, metaforge), warcraft.wiki.gg herb zones and Icy Veins' Forever fishing guide. Forever changes this caught:
 - Major Healing Potion is First Aid now (anyone can make it), so it's off the alchemy desk.
 - Elixir of Superior Defense is now **Elixir of Greater Defense**.
 - Greater Firepower is gone (that item is Elixir of Holy Power now; fire gets the small Elixir of Fire Power).
 - Nightfin Soup is +22 spell damage (caster food), so healers get Sage's Tea.
 - The raid flasks are **Flask of Natural Accuracy/Aggression/Precision/Swiftness**.
 
-Swiftstrike Steak has no published recipe yet, so it shows under "No recipe on file". Elixir of Greater Strength turned out to be Classic's Elixir of Giants under a new name.
+Only the transmutes, Philosopher's Stone, Goblin Jumper Cables XL and Bottomless Bag have no mats on file. Elixir of Greater Strength turned out to be Classic's Elixir of Giants under a new name.
+
+**Raid and consumables upkeep (Dec 26).** Everything was checked against the live client data (build 1.60.1.71619) and Blizzard's hotfix notes, whose newest list is Dec 18:
+- **Umbrinoth:** Barrow Deeps has a secret 9th boss, and the raid guide has a box on how to find and fight him. He's optional, so recaps and the weekly report still count Barrow out of 8 and show "+ Umbrinoth 😈" when he dies. The list is `reports.optionalBosses` in `src/config.js`.
+- **Prison bosses:** newer tactics for Ravus and Darlissa, Del'lynar and Sonya. The Barrow and Hyjal guides also say which protection potion helps on which boss.
+- **Quests:** the Brooch quest and The Darkened Glaive are on Barrow's quest sheet. The Wild King Must Die has had a reward since Dec 15.
+- **Natural flasks:** +30 Stamina and 2% (crit, hit, less dodged/parried or haste). The +60 Stamina and 4–5% we had were beta numbers.
+- **Spell power scaling:** Dragonbreath Chili, Shadow Oil and Frost Oil lost it on Dec 22. Blizzard didn't list that change; it was found in the game data. Ret and Enhancement now get sharpening stones, and casters no longer get the chili.
+- **Healers:** Major Mender's Potion (+88 healing for 30 sec) is on the 🏆 full list.
+- **Mats:** Stonescale, Fire, Shadow and Frost Oil make 2 per craft and Chimaerok Chops makes 5, so gather lists used to ask for too much. Natural flask orders now get their 🧺 Mats post (the names didn't match before). Another 25 recipes are on file, including the protection potions, Swiftstrike Steak, Devilsaur gear and Runecloth Bags.
+- **Desk tooltips:** vague ones ("+healing") now have numbers.
+- **Couldn't check:** Wowhead blocks automated reads, so compare against its Forever pages by hand when something looks off.
 
 **Data upkeep (Dec 15).** Checked every desk item against Forever's own item data:
 - **Renames:** Elixir of Giants → Elixir of Greater Strength, Mageblood Potion → Mageblood Elixir, and the +120 health elixir is Lesser Fortitude now.
-- **Natural flasks:** +60 Stamina anywhere, plus +4% crit, +5% hit, 5% less dodged/parried or +5% haste inside Hyjal, Barrow Deeps and Mount Hyjal.
-- **Potions:** Major Mana 1800, Superior Mana 1200, Mighty Rage +60 rage. Greater Fire Protection absorbs 2600 and lasts 2 min, not 1 hr.
+- **Potions:** Major Mana 1350–2250, Superior Mana 900–1500, Mighty Rage +45–75 rage. Greater Fire Protection absorbs 1950–3250 and lasts 2 min, not 1 hr.
 - **Food:** Grilled Squid +1% crit, Runn Tum +15 Int, Monster Omelet +15 Stam, Tender Wolf Steak +15 Agi.
 - **Mats:** recipes for the renamed elixirs and the menu foods are in `src/mats.js`.
 - **Raid guides:** the Dec 14 hotfixes are in, and the guides note that world buffs don't work in raids.
 
-**🏆 Full is the default (Dec 19).** Every consumables list now opens on the 🏆 full list, flasks included: My consumes, `/consumes`, and the officer shopping list, gather list and 🛒 order button. 💰 Budget is the toggle (`/consumes budget:true`). Flasks got cheap, about 19–22g on the Americas AH by Dec 18, down from 35–60g on raid day. That's thanks to the Dec 11 recipe cuts and the Dec 17 hotfix that doubled herbs per node and added a bonus Black Lotus chance. If prices climb again, flip `defaultTier` in `src/consumes.js` back to `'budget'`.
+**🏆 Full is the default (Dec 19).** Every consumables list now opens on the 🏆 full list, flasks included: My consumes, `/consumes`, and the officer shopping list, gather list and 🛒 order button. 💰 Budget is the toggle (`/consumes budget:true`). Flasks got cheap, about 19–22g on the Americas AH by Dec 18, down from 35–60g on raid day. That's thanks to the Dec 11 recipe cuts and the Dec 17 hotfix that doubled herbs per node and added a bonus Black Lotus chance. By Dec 26 the common ones were around 14–18g. If prices climb again, flip `defaultTier` in `src/consumes.js` back to `'budget'`.
 
 **Crit elixir + no Brilliant oils (Dec 19).** Healers and casters now get **Elixir of the Owl** (+25 Int, +2% crit) on top of Mageblood/Cleric's or Arcane. It's the 2% crit slot, so it stacks, and only one crit elixir counts. **Brilliant Mana Oil and Brilliant Wizard Oil are gone** from every list and from the Enchanting desk: both formulas need Zandalar Tribe rep, which comes from Zul'Gurub, and ZG isn't in Forever yet. Lesser Mana Oil / Wizard Oil fill the slot. Put the Brilliant oils back if ZG comes out.
 
@@ -119,7 +129,7 @@ On PC, Discord shows these as side-by-side columns. On phones it stacks them, so
 
 Mooncloth shows its 3-day cooldown, and the Hyjal encounter is now named Sylvestris and Stormwraith.
 
-**Crafting orders.** Every crafting profession has an order desk: Alchemy, Enchanting, Blacksmithing, Engineering, Leatherworking, Tailoring, Cooking, and **Fishing** for ordering high-end fish (Stonescale Eel, Nightfin Snapper, Mightfish, Sagefish, Oily Blackmouth, Firefin Snapper…). A desk added to the config gets its forum tag automatically on the next restart. Each has a short menu of common orders with a one-line "what it does" (Major Mana Potion: restores 1800 mana), plus "Something else" to type anything. `/setup commissions` takes up to three channels:
+**Crafting orders.** Every crafting profession has an order desk: Alchemy, Enchanting, Blacksmithing, Engineering, Leatherworking, Tailoring, Cooking, and **Fishing** for ordering high-end fish (Stonescale Eel, Nightfin Snapper, Mightfish, Sagefish, Oily Blackmouth, Firefin Snapper…). A desk added to the config gets its forum tag automatically on the next restart. Each has a short menu of common orders with a one-line "what it does" (Major Mana Potion: restores 1350–2250 mana), plus "Something else" to type anything. `/setup commissions` takes up to three channels:
 
 - **forum** — the orders forum. Every order becomes its own post, tagged with its profession and its status (Open → Being made → Ready → Delivered). A pinned "📌 Order board — start here" post at the top has the buttons. People can also just make a post themselves (title = what they need, like "Major Mana Potion x5" or "5x Dense Weightstone", tagged with the profession) and the bot replies under it with the order card. No tag? The bot asks which crafter it's for. Deleting a post cancels its order. The bot adds the tags itself; status tags are bot-only so they can't be faked.
 - **archive** — every delivered order gets a short record here (who ordered, who made it, how long it took, link to the post), and its forum post is deleted. Cancelled orders are deleted without a record. The archive never pings anyone.
@@ -212,10 +222,10 @@ To ship a change: upload the folder to the server and run `deploy/server-setup.s
 
 Everything you'd want to change is in `src/config.js`, written to be readable without knowing code: raid sizes and role caps, the class and spec list, the icon used for each class and role (swap in custom server emojis), default reminder times, the weekly reset day, the dungeon list, and loot types. The quest sheets live in `src/quests.js`, one readable line per quest. Fix or add lines there as the guild learns more. When Blizzard adds raids, add a line there and run `npm run deploy` so it appears in the raid picker.
 
-Two things in there are educated guesses to adjust once you know better:
+Two settings worth knowing about:
 
-- **Role caps** (Onyxia 4 tanks / 10 healers / 26 DPS, Hyjal 3/5/12, Barrow 2/3/5).
-- **Weekly reset** — set to Tuesday 10am Eastern. Blizzard has only said Forever raids reset weekly, not the exact time. It's only used for the "same lockout" warning.
+- **Role caps** (Onyxia 4 tanks / 10 healers / 26 DPS, Hyjal 3/5/12, Barrow 2/2/6). These are our guess at a good group, so change them if ours works better another way.
+- **Weekly reset** — set to Tuesday 10am Eastern. That's Blizzard's published time for the Americas (7am Pacific). The raid guides' "next reset" line, `/lockouts` and the "same lockout" warning use it.
 
 `npm test` runs an offline rehearsal, a pretend guild week covering every command, button and pop-up, without touching Discord.
 
@@ -224,7 +234,7 @@ Two things in there are educated guesses to adjust once you know better:
 **📊 #raid-reports (Dec 20).** A read-only channel the bot posts to (everyone can read and react):
 - **🧾 Recap after every logged session.** Every 10 minutes the bot checks the guild's Warcraft Logs (forever.warcraftlogs.com/guild/id/844340). Once a log hasn't grown for 30 minutes, it posts: bosses killed / wiped (with best % on wipes), kill times, pulls, total time, top 3 damage and healing on kills, best parses, deaths (floor inspector + what killed us most), and a link to that night's bot event.
 - **🏆 First kill shoutouts** the first time the guild kills a boss, with the kill time and everyone who was there.
-- **📈 Weekly report, Tuesdays 11 AM** (an hour after reset): progression per raid (like 7/8, new kills marked 🆕), sessions / kills / wipes / time raided, fastest full clear, and awards. The awards are Parse of the Week, Damage King, Top Healer, Floor Inspector, Public Enemy #1 (the ability that killed us most), Most Improved (average parse vs last week) and Iron Raider. It also has a "This week on the bot" section (events run, who showed up most, craft orders delivered) and "Coming up". Without a Warcraft Logs key it still posts the bot's side.
+- **📈 Weekly report, Tuesdays 11 AM** (an hour after reset): progression per raid (like 7/8, new kills marked 🆕, optional bosses shown as a bonus), sessions / kills / wipes / time raided, fastest full clear, and awards. The awards are Parse of the Week, Damage King, Top Healer, Floor Inspector, Public Enemy #1 (the ability that killed us most), Most Improved (average parse vs last week) and Iron Raider. It also has a "This week on the bot" section (events run, who showed up most, craft orders delivered) and "Coming up". Without a Warcraft Logs key it still posts the bot's side.
 - The first time the key is in, the bot reads the last 60 days of logs **quietly** to learn the guild's progression. It only recaps logs that ended in the last 36 hours, so the channel doesn't get flooded.
 - `/logs status` (anyone), `/logs weekly` (officers: private preview, or `post:true`), `/logs recap` (officers: post the newest log's recap now).
 - **Guild only.** "Ours" = anyone in the in-game guild (Warcraft Logs keeps the guild's roster, refreshed every 6 hours) or on the bot's roster. Pugs are left out of every personal stat and award (the header just says "+2 pugs"). A log with fewer than 5 of us (or under half of a smaller group) gets no recap and doesn't count toward progression.

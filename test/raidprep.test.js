@@ -22,12 +22,19 @@ const G = 'G1';
   assert.ok(bd.fields.some((f) => f.name === '⚔️ Behind the Brooch door' && f.value.includes('Sonya Darkhallow')));
   assert.ok(bd.fields.find((f) => f.name === '🚪 Getting there').value.includes('/way 49.8 47.2'));
   assert.ok(bd.fields.find((f) => f.name === '⚔️ Behind the Brooch door').value.includes('Ravus and Darlissa') && bd.fields.find((f) => f.name === '⚔️ Open from day one').value.includes('Well of Sorrow'));
-  assert.ok(bd.footer.text.startsWith('Updated Dec 19'));
+  assert.ok(bd.footer.text.startsWith('Updated Dec 26'));
+  // the secret 9th boss has his own box, and isn't mixed in with the main 8
+  assert.ok(bd.fields.some((f) => f.name.includes('Umbrinoth') && f.name.includes('optional') && f.value.includes('resurrection')));
+  assert.strictEqual(info.barrow.sections.slice(0, 2).reduce((n, s) => n + s.bosses.length, 0), config.raids.barrow.bosses, 'the main 8');
   const hj = prep.guideMessage('hyjal').embeds[0].toJSON();
   for (const k of ['barrow', 'hyjal', 'onyxia']) for (const f of prep.guideMessage(k).embeds[0].toJSON().fields) assert.ok(!f.value.endsWith('…'), `${k}: "${f.name}" got cut off`);
   assert.strictEqual(hj.fields.filter((f) => f.name.startsWith('⚔️')).reduce((n, f) => n + f.value.split('\n').filter((l) => l.startsWith('• ')).length, 0), 13, 'all 13 Hyjal bosses');
   assert.deepStrictEqual(hj.fields.filter((f) => f.name.startsWith('⚔️')).map((f) => f.name), ['⚔️ Start — The Rootspire', '⚔️ Verdant Labyrinth (east)', '⚔️ Undergrove (north)', '⚔️ Southern Peaks (south)', '⚔️ Finale — back on The Rootspire']);
   assert.ok(JSON.stringify(hj.fields).includes('no longer comes from disenchanting'));
+  // live Natural Flask numbers (+30 Stamina, 2%), not the beta's +60 / 4–5%
+  const flaskInfo = Object.entries(config.commissions.Alchemy.info).filter(([k]) => k.startsWith('Flask of Natural'));
+  assert.ok(flaskInfo.length === 4 && flaskInfo.every(([, v]) => v.startsWith('+30 Stamina') && v.includes('2%')), JSON.stringify(flaskInfo));
+  assert.ok(!/60 Stamina/.test(JSON.stringify(info)));
   // every raid preset has a guide
   for (const k of Object.keys(config.raids)) assert.ok(info[k], `guide for ${k}`);
 
@@ -250,11 +257,20 @@ const G = 'G1';
   const allItems = new Set();
   for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) for (const [cat] of cons.categories) for (const x of cons.listFor(key, tier, 'onyxia')[cat] || []) allItems.add(x.replace(/\s*\(.*\)$/, ''));
   const noRecipe = [...allItems].filter((n) => cons.sourceOf(n).desk && !mats.recipeFor(n));
-  assert.deepStrictEqual(noRecipe.sort(), ['Swiftstrike Steak'], 'only Swiftstrike Steak has no published Forever recipe yet');
+  assert.deepStrictEqual(noRecipe, [], 'everything on a list has its recipe on file');
   // every item on every order desk that a guild crafter makes has its mats on file
-  const deskItems = Object.entries(config.commissions).filter(([d]) => ['Alchemy', 'Cooking'].includes(d)).flatMap(([, d]) => Object.values(d.menu).flat());
-  const noDeskRecipe = deskItems.filter((n) => !mats.recipeFor(n));
-  assert.ok(noDeskRecipe.length <= 25, `desk items without recipes: ${noDeskRecipe.join(', ')}`);
+  const deskItems = Object.entries(config.commissions).filter(([d]) => !['Enchanting', 'Fishing'].includes(d)).flatMap(([, d]) => Object.values(d.menu).flat());
+  const noDeskRecipe = deskItems.filter((n) => !mats.recipeFor(n) && !n.startsWith('Transmute:'));
+  assert.deepStrictEqual(noDeskRecipe, ['Philosopher\'s Stone', 'Goblin Jumper Cables XL', 'Bottomless Bag'], 'desk items without mats on file');
+  // natural flask orders get a mats post, and oils count 2 per craft (6 Stonescale Oil for a Titans = 3 eels, not 6)
+  assert.ok(mats.orderMatsText('Flask of Natural Precision', 1).includes('Marefoil'));
+  assert.strictEqual(mats.matsFor('Flask of the Titans', 1).get('Stonescale Eel'), 3);
+  // Dec 22: chili, Shadow Oil and Frost Oil stopped scaling with spell power
+  for (const key of Object.keys(cons.builds)) for (const tier of ['budget', 'full']) {
+    const l = JSON.stringify(cons.listFor(key, tier));
+    assert.ok(!/Shadow Oil|Frost Oil|scales with spell power/.test(l), `${key} ${tier}: old spell power pick`);
+    if (['caster', 'healer'].includes(cons.builds[key].role)) assert.ok(!l.includes('Dragonbreath'), `${key} ${tier}: chili`);
+  }
   for (const [, [, ms]] of Object.entries(mats.recipes)) for (const [m] of ms) assert.ok(mats.sources[m] || mats.recipes[m], `${m} has a source`);
   const big = prep.shoppingMessage(raids.get(r.id));
   const bigE = big.embeds[0].toJSON?.() || big.embeds[0];

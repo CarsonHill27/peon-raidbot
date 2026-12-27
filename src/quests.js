@@ -28,13 +28,16 @@ const instances = {
     quests: [],
   },
   barrow: {
-    name: 'Barrow Deeps', type: 'raid', where: 'Mount Hyjal /way 70 62 · Winterspring (Kel\'Theril) /way 51 47 · Blackmaw Hold portal', link: 'https://www.warcrafttavern.com/forever/guides/barrow-deeps/',
-    note: 'No attunement. The last three bosses sit behind a door that needs the **Brooch of the Wardens**: the first five bosses each drop a fragment, and you need enough **Watchers** reputation (quartermaster Nelanna Keeneye, Winterspring) to forge it. Turn in Unsullied Owl Statuettes from the raid for 1,500 rep each. No quest chain published yet — add any you find to `src/quests.js`.',
-    quests: [],
+    name: 'Barrow Deeps', type: 'raid', where: 'Mount Hyjal /way 70 62 · Winterspring (Kel\'Theril) /way 49.8 47.2 · Blackmaw Hold portal', link: 'https://www.warcrafttavern.com/forever/guides/barrow-deeps/',
+    note: 'No attunement. The last three bosses sit behind a door that needs the **Brooch of the Wardens**: the first five bosses each drop a fragment, and whoever forges it needs **Honored** with the Watchers (quartermaster Nelanna Keeneye, Winterspring). Unsullied Owl Statuettes from the raid give 1,500 rep each.',
+    quests: [
+      { n: 'Secret of the Barrow Deeps', l: 60, g: 'Corrupted Gemstone, made from the five boss fragments', in: true, o: 'Take it to Thera Duskwhisper (Winterspring) with 2 Arcanite Bars, a Greater Eternal Essence and an Intricate Filigree; gives the Brooch' },
+      { n: 'The Darkened Glaive', l: 60, g: 'Sonya\'s Darkened Glaive, a drop from Sonya Darkhallow', in: true, o: 'Maerion Thaelemaches (Mount Hyjal) → Lorekeeper Lydros (Dire Maul library) → kill Umbrinoth, the secret boss, with the glaive equipped' },
+    ],
   },
   hyjal: {
     name: 'Hyjal Summit', type: 'raid', where: 'Summit of Mount Hyjal, near Nordrassil — fly Everlook → Tainted Foothills → Summit of Eternity', link: 'https://www.warcrafttavern.com/forever/guides/raids/',
-    note: 'No attunement. Quests: **The Gods of the Summit** (+200 Cenarion Circle, +200 Guardians of Hyjal) and **The Wild King Must Die** (+200 Guardians of Hyjal). For the walk in through Darkwhisper Gorge, grab **Shroud of the Winter Wilds** from Evie Whirlbrew in Everlook (aggro-shrinking potions).',
+    note: 'No attunement. Quests: **The Gods of the Summit** (+200 Cenarion Circle, +200 Guardians of Hyjal) and **The Wild King Must Die** (+200 Guardians of Hyjal, plus a reward since Dec 15; if you finished it earlier, see Rix Xizzix in Booty Bay). For the walk in through Darkwhisper Gorge, grab **Shroud of the Winter Wilds** from Evie Whirlbrew in Everlook (aggro-shrinking potions).',
     quests: [],
   },
 

@@ -2,8 +2,9 @@
 // order and the raid gather list. WoW: Forever recipes (several changed from Classic: Crystal Vials, new Merchant's
 // Favor recipes, Major Healing Potion moved to First Aid), from wowf.io's Forever item pages, wow.gg's Forever recipe
 // list and metaforge, Dec 2026. Herb zones from warcraft.wiki.gg's "Herbs by area"; fish from Icy Veins' Forever
-// fishing guide; time-of-day fish from warcraft.wiki.gg. Dec 11 hotfix cut many flask/elixir/potion reagents —
-// applied here (Blizzard's hotfix notes via classicwowforever.com). Edit freely as the guild learns more.
+// fishing guide; time-of-day fish from warcraft.wiki.gg. Dec 11 hotfix cut many flask/elixir/potion reagents (applied).
+// Every recipe checked Dec 26 against live client data (foreverchanges.pro, build 1.60.1.71619). Item names must match the
+// order desks in src/config.js exactly, or orders get no 🧺 Mats post. Edit freely as the guild learns more.
 
 // item → [profession, [[material, count], ...], makes (default 1), note]
 const recipes = {
@@ -29,6 +30,7 @@ const recipes = {
   'Mageblood Elixir': ['Alchemy', [['Dreamfoil', 1], ['Plaguebloom', 2], ['Crystal Vial', 1]]],
   'Elixir of Fortitude': ['Alchemy', [['Goldthorn', 4], ['Leaded Vial', 1]]],
   'Elixir of the Grizzly': ['Alchemy', [['Gromsblood', 2], ['Blindweed', 1], ['Crystal Vial', 1]]],
+  'Elixir of Greater Intellect': ['Alchemy', [['Blindweed', 1], ['Khadgar\'s Whisker', 1], ['Crystal Vial', 1]]],
   'Gift of Arthas': ['Alchemy', [['Arthas\' Tears', 1], ['Blindweed', 1], ['Crystal Vial', 1]]],
   // Alchemy — potions
   'Superior Mana Potion': ['Alchemy', [['Sungrass', 1], ['Blindweed', 1], ['Crystal Vial', 1]]],
@@ -37,6 +39,17 @@ const recipes = {
   'Great Rage Potion': ['Alchemy', [['Large Fang', 1], ['Kingsblood', 1], ['Leaded Vial', 1]]],
   'Mighty Rage Potion': ['Alchemy', [['Gromsblood', 2], ['Crystal Vial', 1]]],
   'Greater Fire Protection Potion': ['Alchemy', [['Elemental Fire', 1], ['Dreamfoil', 1], ['Crystal Vial', 1]]],
+  'Greater Nature Protection Potion': ['Alchemy', [['Elemental Earth', 1], ['Dreamfoil', 1], ['Crystal Vial', 1]]],
+  'Greater Shadow Protection Potion': ['Alchemy', [['Shadow Oil', 1], ['Dreamfoil', 1], ['Crystal Vial', 1]]],
+  'Greater Frost Protection Potion': ['Alchemy', [['Elemental Water', 1], ['Dreamfoil', 1], ['Crystal Vial', 1]]],
+  'Greater Arcane Protection Potion': ['Alchemy', [['Dream Dust', 1], ['Dreamfoil', 1], ['Crystal Vial', 1]]],
+  'Greater Mana Potion': ['Alchemy', [['Goldthorn', 1], ['Khadgar\'s Whisker', 1], ['Leaded Vial', 1]]],
+  'Major Rejuvenation Potion': ['Alchemy', [['Heart of the Wild', 1], ['Dreamfoil', 4], ['Golden Sansam', 4], ['Imbued Vial', 1]]],
+  'Free Action Potion': ['Alchemy', [['Blackmouth Oil', 2], ['Stranglekelp', 1], ['Leaded Vial', 1]]],
+  'Limited Invulnerability Potion': ['Alchemy', [['Blindweed', 2], ['Ghost Mushroom', 1], ['Crystal Vial', 1]]],
+  'Restorative Potion': ['Alchemy', [['Elemental Earth', 1], ['Goldthorn', 1], ['Crystal Vial', 1]]],
+  'Swiftness Potion': ['Alchemy', [['Swiftthistle', 1], ['Briarthorn', 1], ['Empty Vial', 1]]],
+  'Major Mender\'s Potion': ['Alchemy', [['Dreamfoil', 2], ['Sungrass', 1], ['Crystal Vial', 1]]],
   'Major Frenzy Potion': ['Alchemy', [['Plaguebloom', 2], ['Blindweed', 2], ['Crystal Vial', 1]]],
   'Major Spellblasting Potion': ['Alchemy', [['Dreamfoil', 2], ['Mountain Silversage', 1], ['Crystal Vial', 1]]],
   'Superior Frenzy Potion': ['Alchemy', [['Blindweed', 3], ['Firebloom', 2], ['Crystal Vial', 1]]],
@@ -47,15 +60,17 @@ const recipes = {
   'Flask of Supreme Power': ['Alchemy', [['Dreamfoil', 20], ['Mountain Silversage', 6], ['Black Lotus', 1], ['Crystal Vial', 1]]],
   'Flask of Distilled Wisdom': ['Alchemy', [['Dreamfoil', 20], ['Icecap', 6], ['Black Lotus', 1], ['Crystal Vial', 1]]],
   'Flask of Chromatic Resistance': ['Alchemy', [['Icecap', 20], ['Mountain Silversage', 6], ['Black Lotus', 1], ['Crystal Vial', 1]]],
-  'Natural Flask of Accuracy': ['Alchemy', [['Death Lotus', 1], ['Demonsage', 12], ['Golden Sansam', 9], ['Imbued Vial', 1]]],
-  'Natural Flask of Aggression': ['Alchemy', [['Death Lotus', 1], ['Demonsage', 18], ['Mountain Silversage', 6], ['Imbued Vial', 1]]],
-  'Natural Flask of Precision': ['Alchemy', [['Death Lotus', 1], ['Marefoil', 12], ['Dreamfoil', 9], ['Imbued Vial', 1]]],
-  'Natural Flask of Swiftness': ['Alchemy', [['Death Lotus', 1], ['Marefoil', 18], ['Icecap', 6], ['Imbued Vial', 1]]],
-  // Alchemy — oils (and the in-between oils other recipes use)
-  'Frost Oil': ['Alchemy', [['Khadgar\'s Whisker', 4], ['Wintersbite', 2], ['Leaded Vial', 1]]],
-  'Shadow Oil': ['Alchemy', [['Fadeleaf', 4], ['Grave Moss', 4], ['Leaded Vial', 1]]],
-  'Stonescale Oil': ['Alchemy', [['Stonescale Eel', 1], ['Leaded Vial', 1]]],
-  'Fire Oil': ['Alchemy', [['Firefin Snapper', 2], ['Empty Vial', 1]]],
+  'Flask of Petrification': ['Alchemy', [['Stonescale Oil', 30], ['Mountain Silversage', 10], ['Black Lotus', 1], ['Crystal Vial', 1]]],
+  'Flask of Natural Accuracy': ['Alchemy', [['Death Lotus', 1], ['Demonsage', 12], ['Golden Sansam', 9], ['Imbued Vial', 1]]],
+  'Flask of Natural Aggression': ['Alchemy', [['Death Lotus', 1], ['Demonsage', 18], ['Mountain Silversage', 6], ['Imbued Vial', 1]]],
+  'Flask of Natural Precision': ['Alchemy', [['Death Lotus', 1], ['Marefoil', 12], ['Dreamfoil', 9], ['Imbued Vial', 1]]],
+  'Flask of Natural Swiftness': ['Alchemy', [['Death Lotus', 1], ['Marefoil', 18], ['Icecap', 6], ['Imbued Vial', 1]]],
+  // Alchemy — oils (and the in-between oils other recipes use). All but Blackmouth make 2 per craft in Forever.
+  'Frost Oil': ['Alchemy', [['Khadgar\'s Whisker', 4], ['Wintersbite', 2], ['Leaded Vial', 1]], 2],
+  'Shadow Oil': ['Alchemy', [['Fadeleaf', 4], ['Grave Moss', 4], ['Leaded Vial', 1]], 2],
+  'Stonescale Oil': ['Alchemy', [['Stonescale Eel', 1], ['Leaded Vial', 1]], 2],
+  'Fire Oil': ['Alchemy', [['Firefin Snapper', 2], ['Empty Vial', 1]], 2],
+  'Blackmouth Oil': ['Alchemy', [['Oily Blackmouth', 2], ['Empty Vial', 1]]],
   // Enchanting
   'Wizard Oil': ['Enchanting', [['Illusion Dust', 3], ['Firebloom', 2], ['Crystal Vial', 1]]],
   'Lesser Mana Oil': ['Enchanting', [['Dream Dust', 1], ['Purple Lotus', 1], ['Crystal Vial', 1]]],
@@ -74,20 +89,32 @@ const recipes = {
   'Monster Omelet': ['Cooking', [['Giant Egg', 1], ['Soothing Spices', 2]]],
   'Tender Wolf Steak': ['Cooking', [['Tender Wolf Meat', 1], ['Soothing Spices', 1]]],
   'Grilled Squid': ['Cooking', [['Raw Winter Squid', 1], ['Soothing Spices', 1]]],
-  'Dirge\'s Kickin\' Chimaerok Chops': ['Cooking', [['Chimaerok Tenderloin', 1], ['Goblin Rocket Fuel', 1], ['Deeprock Salt', 1], ['Hot Spices', 1]]],
+  'Dirge\'s Kickin\' Chimaerok Chops': ['Cooking', [['Chimaerok Tenderloin', 1], ['Goblin Rocket Fuel', 1], ['Deeprock Salt', 1], ['Hot Spices', 1]], 5],
+  'Swiftstrike Steak': ['Cooking', [['Tiger Meat', 3], ['Soothing Spices', 2]], 1, 'cook it at an Iron Oven (camp object)'],
   'Thistle Tea': ['Cooking', [['Swiftthistle', 1], ['Refreshing Spring Water', 1]]],
   // Blacksmithing / Engineering
   'Dense Sharpening Stone': ['Blacksmithing', [['Dense Stone', 1]]],
   'Dense Weightstone': ['Blacksmithing', [['Dense Stone', 1]]],
+  'Elemental Sharpening Stone': ['Blacksmithing', [['Elemental Earth', 2], ['Dense Stone', 3]], 1, 'the plans were a Molten Core drop in Classic, so check that one of our smiths has them'],
   'Goblin Sapper Charge': ['Engineering', [['Solid Blasting Powder', 3], ['Unstable Trigger', 1], ['Mageweave Cloth', 1]]],
+  'Thorium Grenade': ['Engineering', [['Thorium Bar', 3], ['Thorium Widget', 1], ['Dense Blasting Powder', 3], ['Runecloth', 3]], 3],
+  'Dense Dynamite': ['Engineering', [['Dense Blasting Powder', 2], ['Runecloth', 3]], 2],
+  'Thorium Shells': ['Engineering', [['Thorium Bar', 2], ['Dense Blasting Powder', 1]], 200],
+  // Leatherworking / Tailoring
+  'Rugged Armor Kit': ['Leatherworking', [['Rugged Leather', 5]]],
+  'Devilsaur Gauntlets': ['Leatherworking', [['Devilsaur Leather', 8], ['Rugged Leather', 30], ['Rune Thread', 1]]],
+  'Devilsaur Leggings': ['Leatherworking', [['Devilsaur Leather', 14], ['Rugged Leather', 30], ['Cured Rugged Hide', 1], ['Rune Thread', 1]]],
+  'Runecloth Bag': ['Tailoring', [['Bolt of Runecloth', 5], ['Rugged Leather', 2], ['Rune Thread', 1]]],
+  'Mooncloth': ['Tailoring', [['Felcloth', 2]]],
+  'Bolt of Runecloth': ['Tailoring', [['Runecloth', 5]]],
 };
 // In-between materials a crafter makes on the way (counted as what they're made from).
-const intermediate = new Set(['Stonescale Oil', 'Fire Oil']);
+const intermediate = new Set(['Stonescale Oil', 'Fire Oil', 'Shadow Oil', 'Blackmouth Oil', 'Bolt of Runecloth']);
 
 // Where each material comes from: [kind, where]. Kinds group the gather list.
 const kinds = {
   fish: '🎣 Fishing', herb: '🌿 Herbalism', ore: '⛏️ Mining', dust: '✨ Disenchanting', drop: '🥩 Drops & meat',
-  cloth: '🧵 Cloth', made: '🔧 Crafter-made parts', vendor: '🛒 Vendor',
+  skin: '🔪 Skinning', cloth: '🧵 Cloth', made: '🔧 Crafter-made parts', vendor: '🛒 Vendor',
 };
 const sources = {
   // fish (Icy Veins' Forever fishing guide; time windows from warcraft.wiki.gg)
@@ -98,6 +125,7 @@ const sources = {
   'Stonescale Eel': ['fish', 'Azshara, Tanaris and Feralas coasts (look for Stonescale Eel swarms)'],
   'Raw Winter Squid': ['fish', 'coastal water — a winter catch'],
   'Firefin Snapper': ['fish', 'Wetlands, Tanaris and Stranglethorn coasts (Firefin schools)'],
+  'Oily Blackmouth': ['fish', 'coastal water (look for Oily Blackmouth schools)'],
   // herbs (warcraft.wiki.gg "Herbs by area"; Forever herbs from wow-professions.com)
   'Sungrass': ['herb', 'Felwood, Un\'Goro, Feralas, Azshara, Silithus · Hinterlands, Blasted Lands, Burning Steppes'],
   'Blindweed': ['herb', 'Un\'Goro Crater, Swamp of Sorrows'],
@@ -122,6 +150,8 @@ const sources = {
   'Demonsage': ['herb', 'Mount Hyjal — rare glowing Mountain Silversage'],
   'Marefoil': ['herb', 'Mount Hyjal — rare glowing Dreamfoil'],
   'Death Lotus': ['herb', 'Mount Hyjal — any herb, needs the Lotus Claw glove enchant'],
+  'Stranglekelp': ['herb', 'underwater along most coasts'],
+  'Briarthorn': ['herb', 'Barrens, Ashenvale, Stonetalon · Westfall, Redridge, Duskwood, Loch Modan'],
   // mining
   'Thorium Ore': ['ore', 'Thorium veins — Un\'Goro, Felwood, Winterspring, Silithus · Burning Steppes, Searing Gorge, Plaguelands'],
   'Dense Stone': ['ore', 'from Thorium veins (same places as Thorium Ore)'],
@@ -131,6 +161,10 @@ const sources = {
   'Large Brilliant Shard': ['dust', 'disenchant level 56+ blues'],
   // drops
   'Elemental Fire': ['drop', 'fire elementals — Searing Gorge, Burning Steppes, Un\'Goro'],
+  'Elemental Earth': ['drop', 'earth elementals'],
+  'Elemental Water': ['drop', 'water elementals'],
+  'Heart of the Wild': ['drop', 'treants and plant creatures around level 50+, or the AH'],
+  'Tiger Meat': ['drop', 'big cats in Winterspring'],
   'Large Fang': ['drop', 'wolves and big cats'],
   'Turtle Meat': ['drop', 'turtles'],
   'Sandworm Meat': ['drop', 'sandworms in Silithus'],
@@ -142,8 +176,17 @@ const sources = {
   'Mystery Meat': ['drop', 'most level 40+ beasts'],
   'Small Flame Sac': ['drop', 'dragon whelps — or the AH'],
   'Mageweave Cloth': ['cloth', 'humanoids around level 35–45'],
+  'Runecloth': ['cloth', 'humanoids around level 50–60'],
+  'Felcloth': ['cloth', 'satyrs and demons in Felwood and Azshara'],
+  // skinning
+  'Rugged Leather': ['skin', 'most level 50+ beasts'],
+  'Devilsaur Leather': ['skin', 'devilsaurs in Un\'Goro Crater'],
   // made by an engineer on the way
   'Solid Blasting Powder': ['made', 'engineers make it from Solid Stone (Mithril veins)'],
+  'Dense Blasting Powder': ['made', 'engineers make it from Dense Stone (Thorium veins)'],
+  'Thorium Widget': ['made', 'engineers make it'],
+  'Thorium Bar': ['made', 'miners smelt it from Thorium Ore'],
+  'Cured Rugged Hide': ['made', 'leatherworkers cure it'],
   'Unstable Trigger': ['made', 'engineers make it'],
   'Goblin Rocket Fuel': ['made', 'engineers make it'],
   // vendors
@@ -151,6 +194,7 @@ const sources = {
   'Imbued Vial': ['vendor', 'alchemy/trade supply vendors'],
   'Leaded Vial': ['vendor', 'alchemy/trade supply vendors'],
   'Empty Vial': ['vendor', 'alchemy/trade supply vendors'],
+  'Rune Thread': ['vendor', 'tailoring/trade supply vendors'],
   'Soothing Spices': ['vendor', 'cooking supply vendors'],
   'Hot Spices': ['vendor', 'cooking supply vendors'],
   'Refreshing Spring Water': ['vendor', 'food & drink vendors'],
@@ -195,7 +239,7 @@ function orderMatsText(item, qty) {
     ...byKind(m).map(([x, n]) => line(x, n)),
     r.note ? `⚠️ ${r.note}` : null,
     via.length ? `-# ${via.join(' and ')} counted as what it's made from (the crafter makes it on the way).` : null,
-    `-# ${r.profession === 'First Aid' ? 'First Aid — anyone can learn it (all healing potions moved there in Forever)' : r.profession} · Forever recipe data (wowf.io) · zones are where it's common, not the only spots`,
+    `-# ${r.profession === 'First Aid' ? 'First Aid — anyone can learn it (all healing potions moved there in Forever)' : r.profession} · Forever recipe data · zones are where it's common, not the only spots`,
   ].filter(Boolean).join('\n');
 }
 
