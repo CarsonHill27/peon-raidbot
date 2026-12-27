@@ -105,6 +105,17 @@ async function zoneTotal(zoneId) {
   } catch { return null; }
 }
 
+// Optional bosses (config.reports.optionalBosses) are a bonus: they never count toward "7/8" or a full clear, whether
+// or not Warcraft Logs lists them in the raid's zone.
+const isOptional = (bossName) => (C().optionalBosses || []).some((o) => String(bossName || '').toLowerCase().includes(o.toLowerCase()));
+const bossCount = (total) => (total?.encounters || []).filter((e) => !isOptional(e.name)).length;
+const bonusText = (names) => (names.length ? ` + ${names.join(', ')} 😈` : '');
+// One log's main-raid kills: { kills: counted ones, bonus: [names of optional bosses killed] }.
+function mainKills(s) {
+  const bonus = s.bosses.filter((b) => b.kill && isOptional(b.name) && (s.raidKills == null || b.zone?.id === s.zone?.id)).map((b) => b.name);
+  return { kills: (s.raidKills ?? s.kills) - bonus.length, bonus };
+}
+
 // encounterID → { id, name } of its zone, cached for a day.
 let encMap = null, encAt = 0;
 async function encounterZones() {
@@ -138,8 +149,9 @@ function recapMessage(s, { url, firsts = [], total = null, event = null, live = 
   const dungeon = isDungeon(s.zone);
   const zone = dungeon ? 'Dungeons' : s.zone?.name || s.title || 'Raid';
   const span = Math.max(0, s.lastKill - s.firstPull);
-  const mainKills = s.raidKills ?? s.kills;
-  const prog = !dungeon && total?.encounters?.length ? `**${mainKills}/${total.encounters.length} bosses**` : `**${mainKills} ${dungeon ? 'cleared' : `boss${mainKills === 1 ? '' : 'es'} down`}**`;
+  const { kills, bonus } = mainKills(s);
+  const of = dungeon ? 0 : bossCount(total);
+  const prog = `${of ? `**${kills}/${of} bosses**` : `**${kills} ${dungeon ? 'cleared' : `boss${kills === 1 ? '' : 'es'} down`}**`}${bonusText(bonus)}`;
   const e = new EmbedBuilder().setColor(firsts.length ? GOLD : BLUE)
     .setTitle(`🧾 ${zone} · ${fmtDay(s.firstPull)}${live ? ' · in progress' : ''}`)
     .setURL(url)
@@ -300,13 +312,13 @@ async function weeklyMessage(client, endMs = Date.now()) {
   // Progression (all-time kills by zone)
   const kills = cache.kills();
   const zones = new Map();
-  for (const k of kills) { const z = zones.get(k.zone_id) || { name: k.zone_name, ids: new Set(), fresh: [] }; z.ids.add(k.encounter_id); if (k.first_ms >= startMs && !k.baseline) z.fresh.push(k.name); zones.set(k.zone_id, z); }
+  for (const k of kills) { const z = zones.get(k.zone_id) || { name: k.zone_name, ids: new Set(), fresh: [], bonus: [] }; if (isOptional(k.name)) z.bonus.push(k.name); else z.ids.add(k.encounter_id); if (k.first_ms >= startMs && !k.baseline) z.fresh.push(k.name); zones.set(k.zone_id, z); }
   const progLines = [];
   for (const [id, z] of zones) {
     if (isDungeon(z.name)) continue; // dungeons get their own line below
     const total = await zoneTotal(id);
-    const n = total?.encounters?.length;
-    progLines.push(`**${z.name || 'Unknown'}** ${n ? `${z.ids.size}/${n}` : `${z.ids.size} killed`}${z.fresh.length ? ` · 🆕 ${z.fresh.join(', ')}` : ''}${n && z.ids.size >= n ? ' ✅' : ''}`);
+    const n = bossCount(total);
+    progLines.push(`**${z.name || 'Unknown'}** ${n ? `${z.ids.size}/${n}` : `${z.ids.size} killed`}${bonusText(z.bonus)}${z.fresh.length ? ` · 🆕 ${z.fresh.join(', ')}` : ''}${n && z.ids.size >= n ? ' ✅' : ''}`);
   }
   if (progLines.length) e.addFields({ name: '🏰 Progression', value: cut(progLines.join('\n')) });
 
@@ -323,7 +335,7 @@ async function weeklyMessage(client, endMs = Date.now()) {
     for (const s of logs) {
       if (isDungeon(s.zone)) continue;
       const total = await zoneTotal(s.zone?.id);
-      if (total?.encounters?.length && (s.raidKills ?? s.kills) >= total.encounters.length) clears.push({ zone: s.zone.name, ms: s.lastKill - s.firstPull });
+      if (bossCount(total) && mainKills(s).kills >= bossCount(total)) clears.push({ zone: s.zone.name, ms: s.lastKill - s.firstPull });
     }
     const bestClear = {};
     for (const c of clears) if (!bestClear[c.zone] || c.ms < bestClear[c.zone]) bestClear[c.zone] = c.ms;

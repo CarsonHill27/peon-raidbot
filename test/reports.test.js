@@ -32,10 +32,10 @@ function respond(body) {
   if (query.includes('members(')) return { guildData: { guild: { members: { has_more_pages: false, data: ['Boom', 'Yumi', 'Wind', 'Logan'].map((name) => ({ name })) } } } };
   if (query.includes('guildData')) return { guildData: { guild: { id: 844340, name: 'peon', server: { name: 'Forever-East' }, faction: { name: 'Alliance' } } }, rateLimitData: { limitPerHour: 3600, pointsSpentThisHour: 12 } };
   if (query.includes('zones {')) return { worldData: { zones: [
-    { id: 1101, name: 'Barrow Deeps', encounters: [{ id: 1, name: 'Ala\'ro' }, { id: 2, name: 'Elder Minderel' }, { id: 3, name: 'The Wild King' }] },
+    { id: 1101, name: 'Barrow Deeps', encounters: [{ id: 1, name: 'Ala\'ro' }, { id: 2, name: 'Elder Minderel' }, { id: 3, name: 'The Wild King' }, { id: 9, name: 'Umbrinoth' }] }, // the optional boss is listed but never counted
     { id: 1102, name: 'Onyxia\'s Lair', encounters: [{ id: 4, name: 'Onyxia' }] },
     { id: 3000, name: 'Dungeons', encounters: [{ id: 10250, name: 'Lower Blackrock Spire' }, { id: 10255, name: 'Upper Blackrock Spire' }, { id: 3489, name: 'Khalith the Dreadspinner' }] }] } };
-  if (query.includes('worldData')) return { worldData: { zone: { id: 1101, name: 'Barrow Deeps', encounters: [{ id: 1, name: 'Ala\'ro' }, { id: 2, name: 'Elder Minderel' }, { id: 3, name: 'The Wild King' }] } } };
+  if (query.includes('worldData')) return { worldData: { zone: { id: 1101, name: 'Barrow Deeps', encounters: [{ id: 1, name: 'Ala\'ro' }, { id: 2, name: 'Elder Minderel' }, { id: 3, name: 'The Wild King' }, { id: 9, name: 'Umbrinoth' }] } } };
   if (query.includes('reports(guildID')) return { reportData: { reports: { data: Object.values(logs).filter((r) => r.startTime >= variables.s).map(({ code, title, startTime, endTime, zone }) => ({ code, title, startTime, endTime, zone })) } } };
   const r = logs[variables.c];
   if (query.includes('deaths: table')) lastKillIds = variables.k;
@@ -249,6 +249,30 @@ wcl._setFetch(async (url, opts) => ({
   i = w.interaction('command', 'lead', { command: 'logs', sub: 'weekly', opts: {}, admin: true });
   await handle(i);
   assert.ok(/Preview/.test(i.text()) && i.out.at(-1).embeds, 'preview is private');
+
+  // ---- the optional boss (Umbrinoth): a full clear is still 3/3, and he's a bonus on top ----
+  assert.deepStrictEqual(config.reports.optionalBosses, ['Umbrinoth']);
+  for (const k of Object.keys(logs)) delete logs[k];
+  const umAt = Date.now() + 20 * D;
+  addLog('umb1', umAt, [fight(1, 1, 'Ala\'ro', true, 60_000, 4), fight(2, 2, 'Elder Minderel', true, 600_000, 5), fight(3, 3, 'The Wild King', true, 1_200_000, 6), fight(4, 9, 'Umbrinoth', true, 2_400_000, 8)]);
+  n = posts().length;
+  state.set('wcl_last_poll', 0); await reports.poll(w.client, umAt + 4 * H);
+  state.set('wcl_last_poll', 0); await reports.poll(w.client, umAt + 5 * H);
+  assert.strictEqual(posts().length, n + 2, 'recap + his first kill still gets a shoutout');
+  const um = embed(posts().at(-2));
+  assert.ok(/\*\*3\/3 bosses\*\* \+ Umbrinoth 😈 · 0 wipes/.test(um.description), um.description);
+  assert.ok(/🏆 \*\*Umbrinoth\*\*/.test(um.fields[0].value) && embed(posts().at(-1)).title === '🏆 FIRST KILL: Umbrinoth!');
+  const uw = embed(await reports.weeklyMessage(w.client, umAt + 2 * D));
+  assert.ok(/\*\*Barrow Deeps\*\* 3\/3 \+ Umbrinoth 😈 · 🆕 Umbrinoth ✅/.test(uw.fields.find((x) => x.name === '🏰 Progression').value), uw.fields[0].value);
+  assert.ok(/⏱️ Barrow Deeps full clear/.test(uw.description));
+  // skipping a real boss and killing him instead isn't a full clear
+  for (const k of Object.keys(logs)) delete logs[k];
+  const um2 = umAt + 20 * D;
+  addLog('umb2', um2, [fight(1, 1, 'Ala\'ro', true, 60_000, 4), fight(2, 2, 'Elder Minderel', true, 600_000, 5), fight(4, 9, 'Umbrinoth', true, 2_400_000, 9)]);
+  state.set('wcl_last_poll', 0); await reports.poll(w.client, um2 + 4 * H);
+  state.set('wcl_last_poll', 0); await reports.poll(w.client, um2 + 5 * H);
+  assert.ok(/\*\*2\/3 bosses\*\* \+ Umbrinoth 😈/.test(embed(posts().at(-1)).description), embed(posts().at(-1)).description);
+  assert.ok(!/full clear/.test(embed(await reports.weeklyMessage(w.client, um2 + 2 * D)).description));
 
   console.log('✅ #raid-reports work (history read, recaps, first kills, settling, weekly report, /logs)');
 })().catch((e) => { console.error(e); process.exit(1); });
